@@ -82,6 +82,15 @@ def upgrade() -> None:
 
     if "tasks" in tables and "reminded_at" not in _columns("tasks"):
         op.add_column("tasks", sa.Column("reminded_at", sa.DateTime(timezone=True), nullable=True))
+    if "tasks" in tables:
+        task_columns = _columns("tasks")
+        if "recurrence_rule" not in task_columns:
+            op.add_column(
+                "tasks",
+                sa.Column("recurrence_rule", sa.String(16), nullable=False, server_default="none"),
+            )
+        if "recurrence_until" not in task_columns:
+            op.add_column("tasks", sa.Column("recurrence_until", sa.Date(), nullable=True))
 
     if "sales_targets" not in tables:
         op.create_table(
@@ -122,8 +131,14 @@ def downgrade() -> None:
         op.drop_table("message_templates")
     if "sales_targets" in tables:
         op.drop_table("sales_targets")
-    if "tasks" in tables and "reminded_at" in _columns("tasks"):
-        op.drop_column("tasks", "reminded_at")
+    if "tasks" in tables:
+        task_columns = _columns("tasks")
+        if "recurrence_until" in task_columns:
+            op.drop_column("tasks", "recurrence_until")
+        if "recurrence_rule" in task_columns:
+            op.drop_column("tasks", "recurrence_rule")
+        if "reminded_at" in task_columns:
+            op.drop_column("tasks", "reminded_at")
     if "deals" in tables and "closed_at" in _columns("deals"):
         op.drop_column("deals", "closed_at")
     if "clients" in tables:
