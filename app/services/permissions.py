@@ -11,7 +11,7 @@ ROLE_DEFAULTS: dict[str, set[str]] = {
         "team.manage", "analytics.view", "templates.manage", "templates.view",
     },
     "manager": {
-        "clients.view_own", "clients.create", "clients.note",
+        "clients.view_own", "clients.create", "clients.note", "clients.edit_own",
         "deals.view_own", "deals.create", "deals.edit_own",
         "tasks.view_own", "tasks.create", "tasks.complete_own",
         "analytics.view_own", "templates.view",
