@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from openpyxl import load_workbook
 
-from app.services.import_export import build_clients_xlsx, parse_client_file
+from app.services.import_export import build_clients_xlsx, parse_client_file, safe_csv_cell
 
 
 def test_parse_csv_with_semicolon_and_b2b_type():
@@ -14,6 +14,23 @@ def test_parse_csv_with_semicolon_and_b2b_type():
     assert rows[0]["type"] == "company"
     assert rows[0]["name"] == "ООО Ромашка"
     assert rows[1]["type"] == "person"
+
+
+def test_parse_company_column_named_company_without_name_header():
+    data = "Компания;Телефон;Контакт\nООО Ромашка;+79990000000;Иванов\n".encode()
+    rows = parse_client_file("companies.csv", data)
+    assert rows[0]["name"] == "ООО Ромашка"
+    assert rows[0]["company"] == "ООО Ромашка"
+    assert rows[0]["type"] == "company"
+
+
+def test_safe_csv_cell_prevents_spreadsheet_formulas():
+    assert safe_csv_cell("=1+1") == "'=1+1"
+    assert safe_csv_cell("  +SUM(A1:A2)") == "'  +SUM(A1:A2)"
+    assert safe_csv_cell("-10") == "'-10"
+    assert safe_csv_cell("@command") == "'@command"
+    assert safe_csv_cell("Обычный текст") == "Обычный текст"
+    assert safe_csv_cell(123) == 123
 
 
 def test_reject_csv_without_name_column():
