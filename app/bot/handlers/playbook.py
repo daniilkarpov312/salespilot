@@ -16,12 +16,12 @@ class ObjectionForm(StatesGroup):
 
 @router.message(Command("playbook"))
 @router.message(F.text.in_({"🛡 Возражения", "🎯 Библиотека возражений"}))
-async def playbook_handler(message: Message, state: FSMContext) -> None:
+async def playbook_handler(message: Message, state: FSMContext | None = None) -> None:
     items = list_objections()
     lines = ["📚 Библиотека работы с возражениями:"]
     lines.extend(f"• {item['title']}" for item in items)
     lines.append("\\nОпиши возражение клиента своими словами — подберу ответ и следующий шаг.")
-    await state.set_state(ObjectionForm.query)
+    if state is not None:\n        await state.set_state(ObjectionForm.query)
     await send_screen(message, "\\n".join(lines))
 
 
@@ -51,7 +51,7 @@ async def objection_text_handler(message: Message, state: FSMContext) -> None:
 
 
 @router.message(Command("objection"))
-async def objection_command_handler(message: Message) -> None:
+async def objection_handler(message: Message) -> None:
     query = (message.text or "").partition(" ")[2].strip()
     item = find_objection(query) if query else None
     if item is None:
