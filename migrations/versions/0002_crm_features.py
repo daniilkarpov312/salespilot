@@ -77,6 +77,8 @@ def upgrade() -> None:
 
     if "deals" in tables and "closed_at" not in _columns("deals"):
         op.add_column("deals", sa.Column("closed_at", sa.DateTime(timezone=True), nullable=True))
+    if "deals" in tables:
+        op.execute("UPDATE deals SET closed_at = created_at WHERE stage = 'won' AND closed_at IS NULL")
 
     if "tasks" in tables and "reminded_at" not in _columns("tasks"):
         op.add_column("tasks", sa.Column("reminded_at", sa.DateTime(timezone=True), nullable=True))
