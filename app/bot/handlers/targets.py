@@ -1,0 +1,80 @@
+from decimal import Decimal, InvalidOperation
+
+from aiogram import Router
+from aiogram.filters import Command
+from aiogram.types import Message
+
+from app.database.session import SessionFactory
+from app.services.sales_targets import get_sales_target_progress, set_sales_target
+
+router = Router(name="targets")
+
+
+def _parse_rubles(value: str) -> int:
+    try:
+        amount = Decimal(value.replace(",", "."))
+    except InvalidOperation as exc:
+        raise ValueError("Укажи сумму числом, например 150000 или 150000.50.") from exc
+    if not amount.is_finite() or amount < 0 or amount > Decimal("1000000000"):
+        raise ValueError("Сумма плана должна быть от 0 до 1 000 000 000 ₽.")
+    return int(amount * 100)
+
+
+@router.message(Command("settarget"))
+async def set_target_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    parts = (message.text or "").split()
+    if len(parts) == 2:
+        target_id = None
+        amount_text = parts[1]
+    elif len(parts) == 3 and parts[1].isdigit():
+        target_id = int(parts[1])
+        amount_text = parts[2]
+    else:
+        await message.answer("Формат: /settarget СУММА\nДля сотрудника: /settarget TELEGRAM_ID СУММА")
+        return
+    try:
+        amount_minor = _parse_rubles(amount_text)
+        async with SessionFactory() as session:
+            target = await set_sales_target(
+                session, message.from_user.id, amount_minor, target_id
+            )
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    await message.answer(
+        f"🎯 План установлен: {target.amount_target_minor / 100:,.2f} ₽ "
+        f"на период {target.period_start:%d.%m}–{target.period_end:%d.%m}.".replace(",", " ")
+    )
+
+
+@router.message(Command("target"))
+async def show_target_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    parts = (message.text or "").split()
+    target_id = int(parts[1]) if len(parts) == 2 and parts[1].isdigit() else None
+    if len(parts) > 2 or (len(parts) == 2 and target_id is None):
+        await message.answer("Формат: /target или /target TELEGRAM_ID")
+        return
+    try:
+        async with SessionFactory() as session:
+            progress = await get_sales_target_progress(session, message.from_user.id, target_id)
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    if progress is None:
+        await message.answer("Сначала выполни /start.")
+        return
+    if progress["target_minor"] == 0:
+        await message.answer("План на этот месяц ещё не установлен. Установить: /settarget 150000")
+        return
+    await message.answer(
+        f"🎯 План · {progress['user']}\n"
+        f"Период: {progress['period_start']:%d.%m}–{progress['period_end']:%d.%m}\n\n"
+        f"План: {progress['target_minor'] / 100:,.2f} ₽\n"
+        f"Продажи: {progress['sold_minor'] / 100:,.2f} ₽\n"
+        f"Закрыто сделок: {progress['deals_count']}\n"
+        f"Выполнение: {progress['progress']}%".replace(",", " ")
+    )
