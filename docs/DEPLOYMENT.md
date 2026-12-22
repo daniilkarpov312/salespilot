@@ -16,7 +16,7 @@ Do not commit a real `.env` file or Telegram token.
 1. Build the repository using the included Dockerfile.
 2. Configure the environment variables above in the hosting dashboard.
 3. Attach a persistent PostgreSQL database.
-4. Start the container. Its command runs `alembic upgrade head` and then `python main.py`.
+4. Start the container. The application applies Alembic migrations automatically before polling starts.
 5. Check the worker logs for the startup message and verify the bot responds to `/start`.
 
 ## Worker deployment without Docker
@@ -24,7 +24,7 @@ Do not commit a real `.env` file or Telegram token.
 Use the repository root as the working directory.
 
 - Install dependencies: `pip install -r requirements.txt`.
-- Start command: `alembic upgrade head && python main.py`.
+- Start command: `python main.py` (migrations run automatically on startup).
 - Process type: persistent worker / background process.
 
 ## Backups
