@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
 
@@ -39,6 +39,7 @@ class Membership(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     can_view_all_clients: Mapped[bool] = mapped_column(Boolean, default=False)
     can_manage_team: Mapped[bool] = mapped_column(Boolean, default=False)
+    permissions: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class Client(Base):
