@@ -1,0 +1,34 @@
+from app.database.models import Membership
+
+
+ROLE_DEFAULTS: dict[str, set[str]] = {
+    "owner": {"*"},
+    "admin": {
+        "clients.view_all", "clients.create", "clients.edit_all", "clients.archive",
+        "clients.import", "clients.export", "deals.view_all", "deals.create",
+        "deals.edit_all", "tasks.view_all", "tasks.create", "tasks.complete_all",
+        "team.manage", "analytics.view",
+    },
+    "manager": {
+        "clients.view_own", "clients.create", "deals.view_own", "deals.create",
+        "tasks.view_own", "tasks.create", "tasks.complete_own",
+    },
+    "observer": {"clients.view_own", "deals.view_own", "tasks.view_own"},
+}
+
+
+def has_permission(membership: Membership, permission: str) -> bool:
+    """Resolve an explicit per-member override before the role defaults."""
+    if membership.role == "owner":
+        return True
+    overrides = membership.permissions or {}
+    if permission in overrides:
+        return bool(overrides[permission])
+    defaults = ROLE_DEFAULTS.get(membership.role, set())
+    if "*" in defaults or permission in defaults:
+        return True
+    if permission.endswith(".view_own"):
+        return permission.rsplit(".", 1)[0] + ".view_all" in defaults
+    if permission.endswith(".complete_own"):
+        return permission.rsplit(".", 1)[0] + ".complete_all" in defaults
+    return False
