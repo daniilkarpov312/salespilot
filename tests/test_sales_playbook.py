@@ -5,7 +5,7 @@ def test_sales_objection_playbook_matches_common_phrases():
     expensive = find_objection("Клиент говорит: для нас это слишком дорого")
     assert expensive is not None
     assert expensive["key"] == "дорого"
-    assert "с чем вы сравниваете" in expensive["question"]
+    assert "С чем вы сравниваете" in expensive["question"]
 
     competitor = find_objection("У конкурентов дешевле")
     assert competitor is not None
