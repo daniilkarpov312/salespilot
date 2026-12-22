@@ -7,6 +7,17 @@ from aiogram.types import Message
 
 logger = logging.getLogger(__name__)
 
+NAVIGATION_BUTTONS = {
+    "/start", "🏠 Главная", "👥 Клиенты", "📋 Список клиентов",
+    "➕ Добавить клиента", "🔎 Поиск клиента", "🏢 Добавить компанию",
+    "🗂 Архив клиентов", "📝 Заметки", "💼 Сделки", "📋 Список сделок",
+    "➕ Новая сделка", "🧭 Воронка продаж", "📅 Задачи", "📋 Мои задачи",
+    "➕ Новая задача", "⏰ Напоминания", "🎯 Продажи", "🧠 Техники продаж",
+    "🛡 Возражения", "💬 Шаблоны сообщений", "📊 Аналитика", "👥 Команда",
+    "⚙️ Ещё", "👤 Профиль", "🏢 Организация", "📥 Импорт", "📤 Экспорт",
+    "❓ Помощь", "⬅️ Главное меню", "⬅️ К продажам",
+}
+
 # One replaceable screen per private chat/user for the lifetime of the bot process.
 _screen_messages: dict[int, int] = {}
 
@@ -37,6 +48,9 @@ async def delete_incoming_message(message: Message) -> None:
 
 class DeleteIncomingMessageMiddleware:
     async def __call__(self, handler, event: Message, data: dict):
+        state = data.get("state")
+        if state is not None and (event.text or "").strip() in NAVIGATION_BUTTONS:
+            await state.clear()
         try:
             return await handler(event, data)
         finally:
