@@ -6,7 +6,8 @@ from openpyxl import load_workbook
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Client, Membership, User
+from app.database.models import Activity, Client
+from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
 
@@ -88,15 +89,10 @@ def parse_client_file(filename: str, content: bytes) -> list[dict[str, str]]:
 
 async def import_clients(session: AsyncSession, telegram_id: int,
                          rows: list[dict[str, str]]) -> tuple[int, int]:
-    row = (await session.execute(
-        select(User, Membership)
-        .join(Membership, Membership.user_id == User.id)
-        .where(User.telegram_id == telegram_id, Membership.is_active.is_(True))
-        .order_by(Membership.id)
-    )).first()
-    if row is None:
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
         raise ValueError("Сначала выполните /start.")
-    user, membership = row
+    user, membership, _ = context
     if not has_permission(membership, "clients.import"):
         raise PermissionError("У вашей роли нет права импортировать клиентов.")
     existing_result = await session.execute(
