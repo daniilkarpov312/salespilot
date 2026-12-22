@@ -101,3 +101,34 @@ def test_client_list_keyboard_opens_individual_cards():
     assert [button.callback_data for button in buttons] == [
         "client:open:7", "client:open:8",
     ]
+
+
+def test_all_reply_keyboard_labels_are_defined_in_section_menus():
+    from app.bot.keyboards.main import (
+        clients_menu_keyboard, deals_menu_keyboard, main_menu_keyboard,
+        more_menu_keyboard, sales_menu_keyboard, sales_techniques_keyboard,
+        tasks_menu_keyboard,
+    )
+
+    keyboards = [
+        main_menu_keyboard(), clients_menu_keyboard(), deals_menu_keyboard(),
+        tasks_menu_keyboard(), sales_menu_keyboard(), sales_techniques_keyboard(),
+        more_menu_keyboard(),
+    ]
+    labels = {
+        button.text
+        for keyboard in keyboards
+        for row in keyboard.keyboard
+        for button in row
+    }
+    assert {
+        "🏠 Главная", "👥 Клиенты", "💼 Сделки", "📅 Задачи",
+        "🎯 Продажи", "📊 Аналитика", "👥 Команда", "⚙️ Ещё",
+        "📋 Список клиентов", "➕ Добавить клиента", "🔎 Поиск клиента",
+        "🏢 Добавить компанию", "🗂 Архив клиентов", "📝 Заметки",
+        "📋 Список сделок", "➕ Новая сделка", "🧭 Воронка продаж",
+        "📋 Мои задачи", "➕ Новая задача", "⏰ Напоминания",
+        "🧠 Техники продаж", "🛡 Возражения", "💬 Шаблоны сообщений",
+        "👤 Профиль", "🏢 Организация", "📥 Импорт", "📤 Экспорт",
+        "❓ Помощь", "⬅️ Главное меню", "⬅️ К продажам",
+    } <= labels
