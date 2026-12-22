@@ -35,7 +35,9 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert deals[0].id == deal.id
         assert deals[0].amount_minor == 1250000
         assert await update_deal_stage(session, telegram_user.id, deal.id, "negotiation") is True
-        assert await update_deal_stage(session, telegram_user.id, deal.id, "lost") if False else True
+        with pytest.raises(ValueError, match="причину"):
+            await update_deal_stage(session, telegram_user.id, deal.id, "lost")
+        assert await update_deal_stage(session, telegram_user.id, deal.id, "lost", "Не подошла цена") is True
 
         task = await create_task(session, telegram_user.id, "Позвонить клиенту")
         tasks = await list_tasks(session, telegram_user.id)
