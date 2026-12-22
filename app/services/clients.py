@@ -75,6 +75,43 @@ async def get_client(session: AsyncSession, telegram_id: int, client_id: int) ->
     return (await session.execute(query)).scalar_one_or_none()
 
 
+async def update_client_field(session: AsyncSession, telegram_id: int, client_id: int,
+                              field: str, value: str) -> bool:
+    fields = {"name", "phone", "email", "company_name", "comment", "status"}
+    if field not in fields:
+        raise ValueError("Поле должно быть: name, phone, email, company_name, comment или status.")
+    context = await _member_context(session, telegram_id)
+    if context is None:
+        return False
+    user, membership, organization = context
+    if not (has_permission(membership, "clients.edit_own") or has_permission(membership, "clients.edit_all")):
+        raise PermissionError("У твоей роли нет права редактировать клиентов.")
+    query = select(Client).where(
+        Client.id == client_id,
+        Client.organization_id == organization.id,
+        Client.is_archived.is_(False),
+    )
+    if not has_permission(membership, "clients.edit_all"):
+        query = query.where(Client.owner_user_id == user.id)
+    client = (await session.execute(query)).scalar_one_or_none()
+    if client is None:
+        return False
+    clean_value = value.strip()
+    limits = {"name": 200, "phone": 40, "email": 254, "company_name": 200, "comment": 4000, "status": 30}
+    if len(clean_value) > limits[field] or (field in {"name", "status"} and not clean_value):
+        raise ValueError("Проверь значение поля: пустое значение или превышение длины.")
+    setattr(client, field, clean_value or None)
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=user.id,
+        client_id=client.id,
+        action="client.updated",
+        details=f"Обновлено поле {field} у клиента #{client.id}",
+    ))
+    await session.commit()
+    return True
+
+
 async def add_client_note(session: AsyncSession, telegram_id: int, client_id: int, note: str) -> bool:
     row = await _member_context(session, telegram_id)
     if row is None:
@@ -191,7 +228,7 @@ async def transfer_client(session: AsyncSession, telegram_id: int,
     for deal in related_deals.scalars():
         deal.owner_user_id = target_user.id
     related_tasks = await session.execute(
-        select(Task).where( Task.organization_id == organization.id, Task.client_id == client.id, Task.status == "open")
+        select(Task).where(Task.organization_id == organization.id, Task.client_id == client.id, Task.status == "open")
     )
     for task in related_tasks.scalars():
         task.owner_user_id = target_user.id
