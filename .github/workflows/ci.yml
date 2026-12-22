@@ -19,8 +19,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Compile Python
-        run: python -m compileall -q app main.py tests
+        run: python -m compileall -q app main.py tests migrations
       - name: Run tests
         env:
           PYTHONPATH: .
         run: python -m pytest -q
+      - name: Verify fresh database migration
+        env:
+          DATABASE_URL: sqlite+aiosqlite:///./ci_migrations.db
+        run: alembic upgrade head
