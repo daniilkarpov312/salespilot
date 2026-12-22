@@ -174,10 +174,6 @@ async def clients_handler(message: Message) -> None:
         (" · Компания" if client.client_type == "company" else "")
         for client in clients
     )
-    lines.append("\nКарточка: /client ID · Заметка: /note ID | Текст")
-    lines.append("Поиск: /search имя или телефон")
-    lines.append("Архив: /archive ID · Восстановить: /restore ID")
-    lines.append("Передать: /transfer CLIENT_ID TELEGRAM_ID")
     await message.answer(
         "\n".join(lines),
         reply_markup=_client_list_keyboard(clients),
