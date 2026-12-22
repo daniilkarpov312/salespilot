@@ -1,6 +1,10 @@
-import pytest
+from io import BytesIO
+from types import SimpleNamespace
 
-from app.services.import_export import parse_client_file
+import pytest
+from openpyxl import load_workbook
+
+from app.services.import_export import build_clients_xlsx, parse_client_file
 
 
 def test_parse_csv_with_semicolon_and_b2b_type():
@@ -40,3 +44,30 @@ def test_parse_tab_separated_csv():
     assert len(rows) == 1
     assert rows[0]["name"] == "Иван Петров"
     assert rows[0]["type"] == "person"
+
+
+def test_build_clients_xlsx_preserves_company_fields_as_text():
+    client = SimpleNamespace(
+        id=7,
+        client_type="company",
+        name="ООО Ромашка",
+        phone="+79990000000",
+        email="sales@example.com",
+        contact_name="Иванов Иван",
+        tax_id="7700000000",
+        address="Москва",
+        industry="IT",
+        source="Рекомендация",
+        city="Москва",
+        comment="=HYPERLINK(\"https://example.com\",\"open\")",
+    )
+    content = build_clients_xlsx([client])
+    workbook = load_workbook(BytesIO(content), data_only=False)
+    worksheet = workbook.active
+    assert worksheet["A2"].value == 7
+    assert worksheet["C2"].value == "ООО Ромашка"
+    assert worksheet["G2"].value == "7700000000"
+    assert worksheet["L2"].data_type == "s"
+    assert worksheet["L2"].value.startswith("=")
+    assert worksheet.freeze_panes == "A2"
+    workbook.close()
