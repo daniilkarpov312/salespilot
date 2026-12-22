@@ -28,6 +28,10 @@ class NotesLookup(StatesGroup):
     client_id = State()
 
 
+class ClientSearchForm(StatesGroup):
+    query = State()
+
+
 class CompanyForm(StatesGroup):
     details = State()
 
@@ -559,13 +563,33 @@ async def filter_clients_handler(message: Message) -> None:
 
 @router.message(Command("search"))
 @router.message(F.text == "🔎 Поиск клиента")
-async def search_clients_handler(message: Message) -> None:
+async def search_clients_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
+        return
+    if (message.text or "").strip() == "🔎 Поиск клиента":
+        await state.set_state(ClientSearchForm.query)
+        await message.answer("Введи имя, телефон, компанию, email или ИНН для поиска. Отмена: /cancel")
         return
     term = (message.text or "").partition(" ")[2].strip()
     if len(term) < 2:
-        await message.answer("Укажи минимум два символа: /search Иван")
+        await message.answer("Укажи минимум два символа: /search Иван или нажми «🔎 Поиск клиента» и введи запрос.")
         return
+    await _send_client_search_results(message, term)
+
+
+@router.message(ClientSearchForm.query, F.text != "/cancel")
+async def client_search_query_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    term = (message.text or "").strip()
+    if len(term) < 2:
+        await message.answer("Введи минимум два символа или /cancel для отмены.")
+        return
+    await state.clear()
+    await _send_client_search_results(message, term)
+
+
+async def _send_client_search_results(message: Message, term: str) -> None:
     async with SessionFactory() as session:
         context = await get_active_membership(session, message.from_user.id)
         if context is None:
@@ -590,7 +614,7 @@ async def search_clients_handler(message: Message) -> None:
         await message.answer("Ничего не найдено.")
         return
     await message.answer(
-        "\n".join(
+        "\\n".join(
             ["🔎 Результаты поиска:"] +
             [f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found]
         ),
