@@ -191,3 +191,68 @@ def test_section_menus_have_back_buttons_to_their_parent():
     assert rows(more_menu_keyboard())[-1] == ["❓ Помощь", "⬅️ Главное меню"]
     assert rows(sales_techniques_keyboard())[-1] == ["⬅️ К продажам"]
     assert all("⬅️" not in label for row in rows(main_menu_keyboard()) for label in row)
+
+
+
+@pytest.mark.asyncio
+async def test_playbook_menu_has_clickable_objection_entries():
+    menu_message = SimpleNamespace(answer=AsyncMock())
+    state = SimpleNamespace(set_state=AsyncMock())
+    await playbook_handler(menu_message, state)
+
+    markup = menu_message.answer.await_args.kwargs["reply_markup"]
+    callbacks = [
+        button.callback_data
+        for row in markup.inline_keyboard
+        for button in row
+    ]
+    assert "objection:item:дорого" in callbacks
+    assert "objection:item:подумаю" in callbacks
+    assert len(callbacks) >= 9
+
+
+@pytest.mark.asyncio
+async def test_clicking_objection_opens_full_detail_and_back_button():
+    from app.bot.handlers.playbook import objection_detail_callback
+
+    message = SimpleNamespace(answer=AsyncMock())
+    callback = SimpleNamespace(
+        data="objection:item:дорого",
+        message=message,
+        answer=AsyncMock(),
+    )
+    state = SimpleNamespace(clear=AsyncMock())
+
+    await objection_detail_callback(callback, state)
+
+    body = message.answer.await_args.args[0]
+    assert "Как понять причину" in body
+    assert "Базовый ответ" in body
+    assert "Пример фразы" in body
+    assert "Уточняющий вопрос" in body
+    assert "Следующий шаг" in body
+    assert "Что зафиксировать в CRM" in body
+    markup = message.answer.await_args.kwargs["reply_markup"]
+    assert markup.inline_keyboard[0][0].callback_data == "objection:list"
+    state.clear.assert_awaited_once()
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_objection_back_button_returns_to_clickable_library():
+    from app.bot.handlers.playbook import objection_list_callback
+
+    message = SimpleNamespace(answer=AsyncMock())
+    callback = SimpleNamespace(message=message, answer=AsyncMock())
+    state = SimpleNamespace(set_state=AsyncMock())
+
+    await objection_list_callback(callback, state)
+
+    markup = message.answer.await_args.kwargs["reply_markup"]
+    assert any(
+        button.callback_data == "objection:item:дорого"
+        for row in markup.inline_keyboard
+        for button in row
+    )
+    state.set_state.assert_awaited_once()
+    callback.answer.assert_awaited_once()
