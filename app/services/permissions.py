@@ -11,7 +11,7 @@ ROLE_DEFAULTS: dict[str, set[str]] = {
     },
     "manager": {
         "clients.view_own", "clients.create", "deals.view_own", "deals.create",
-        "tasks.view_own", "tasks.create", "tasks.complete_own",
+        "deals.edit_own", "tasks.view_own", "tasks.create", "tasks.complete_own",
     },
     "observer": {"clients.view_own", "deals.view_own", "tasks.view_own"},
 }
