@@ -1,14 +1,14 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Client, Deal, Membership, Task, User
+from app.database.models import Activity, Client, Deal, Task, User
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
 
 async def _member_context(session: AsyncSession, telegram_id: int):
     row = await get_active_membership(session, telegram_id)
-    return (row[0], row[1]) if row else None
+    return (row[0], row[1], row[2]) if row else None
 
 
 async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: str | None = None,
@@ -16,13 +16,13 @@ async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: 
     row = await _member_context(session, telegram_id)
     if row is None:
         raise ValueError("Сначала выполните /start.")
-    user, membership = row
+    user, membership, organization = row
     if not has_permission(membership, "clients.create"):
         raise PermissionError("У вашей роли нет права создавать клиентов.")
     if client_type not in {"person", "company"}:
         raise ValueError("Неизвестный тип клиента.")
     client = Client(
-        organization_id=membership.organization_id,
+        organization_id=organization.id,
         owner_user_id=user.id,
         client_type=client_type,
         name=name.strip(),
@@ -32,7 +32,7 @@ async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: 
     session.add(client)
     await session.flush()
     session.add(Activity(
-        organization_id=membership.organization_id,
+        organization_id=organization.id,
         actor_user_id=user.id,
         client_id=client.id,
         action="client.created",
@@ -46,11 +46,11 @@ async def list_clients(session: AsyncSession, telegram_id: int, limit: int = 10)
     row = await _member_context(session, telegram_id)
     if row is None:
         return []
-    user, membership = row
+    user, membership, organization = row
     if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
         return []
     query = select(Client).where(
-        Client.organization_id == membership.organization_id,
+        Client.organization_id == organization.id,
         Client.is_archived.is_(False),
     )
     if not has_permission(membership, "clients.view_all"):
@@ -59,17 +59,83 @@ async def list_clients(session: AsyncSession, telegram_id: int, limit: int = 10)
     return list(result.scalars().all())
 
 
+async def get_client(session: AsyncSession, telegram_id: int, client_id: int) -> Client | None:
+    row = await _member_context(session, telegram_id)
+    if row is None:
+        return None
+    user, membership, organization = row
+    if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
+        return None
+    query = select(Client).where(
+        Client.id == client_id,
+        Client.organization_id == organization.id,
+        Client.is_archived.is_(False),
+    )
+    if not has_permission(membership, "clients.view_all"):
+        query = query.where(Client.owner_user_id == user.id)
+    return (await session.execute(query)).scalar_one_or_none()
+
+
+async def add_client_note(session: AsyncSession, telegram_id: int, client_id: int, note: str) -> bool:
+    row = await _member_context(session, telegram_id)
+    if row is None:
+        return False
+    user, membership, organization = row
+    if not has_permission(membership, "clients.note"):
+        raise PermissionError("У твоей роли нет права добавлять заметки.")
+    client_query = select(Client).where(
+        Client.id == client_id,
+        Client.organization_id == organization.id,
+        Client.is_archived.is_(False),
+    )
+    if not has_permission(membership, "clients.view_all"):
+        client_query = client_query.where(Client.owner_user_id == user.id)
+    client = (await session.execute(client_query)).scalar_one_or_none()
+    if client is None:
+        return False
+    clean_note = note.strip()
+    if not 2 <= len(clean_note) <= 2000:
+        raise ValueError("Заметка должна содержать от 2 до 2000 символов.")
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=user.id,
+        client_id=client.id,
+        action="client.note",
+        details=clean_note,
+    ))
+    await session.commit()
+    return True
+
+
+async def list_client_notes(session: AsyncSession, telegram_id: int, client_id: int) -> list[Activity]:
+    row = await _member_context(session, telegram_id)
+    if row is None:
+        return []
+    _, membership, organization = row
+    client = await get_client(session, telegram_id, client_id)
+    if client is None:
+        return []
+    result = await session.execute(
+        select(Activity).where(
+            Activity.organization_id == organization.id,
+            Activity.client_id == client_id,
+            Activity.action == "client.note",
+        ).order_by(Activity.id.desc()).limit(30)
+    )
+    return list(result.scalars().all())
+
+
 async def set_client_archived(session: AsyncSession, telegram_id: int, client_id: int,
                               archived: bool) -> bool:
     row = await _member_context(session, telegram_id)
     if row is None:
         return False
-    user, membership = row
+    user, membership, organization = row
     if not has_permission(membership, "clients.archive"):
         raise PermissionError("У вашей роли нет права архивировать клиентов.")
     query = select(Client).where(
         Client.id == client_id,
-        Client.organization_id == membership.organization_id,
+        Client.organization_id == organization.id,
         Client.is_archived.is_(not archived),
     )
     if not has_permission(membership, "clients.edit_all"):
@@ -79,7 +145,7 @@ async def set_client_archived(session: AsyncSession, telegram_id: int, client_id
         return False
     client.is_archived = archived
     session.add(Activity(
-        organization_id=membership.organization_id,
+        organization_id=organization.id,
         actor_user_id=user.id,
         client_id=client.id,
         action="client.archived" if archived else "client.restored",
@@ -98,17 +164,41 @@ async def transfer_client(session: AsyncSession, telegram_id: int,
     if not has_permission(membership, "clients.transfer"):
         raise PermissionError("У твоей роли нет права передавать клиентов.")
     target = (await session.execute(
-        select(User, Membership)
-        .join(Membership, Membership.user_id == User.id)
-        .where(
-            User.telegram_id == target_telegram_id,
-            Membership.organization_id == organization.id,
-            Membership.is_active.is_(True),
-        )
-    )).first()
+        select(User).join_from(User, User.id == User.id)
+        .where(User.telegram_id == target_telegram_id)
+    )).scalar_one_or_none()
     if target is None:
+        raise ValueError("Получатель не найден.")
+    target_membership = (await session.execute(
+        select(User).where(User.id == target.id)
+    )).scalar_one_or_none()
+    if target_membership is None:
+        raise ValueError("Получатель не найден.")
+    target_is_member = (await session.execute(
+        select(User.id).join_from(User, User.id == target.id)
+        .where(User.active_organization_id == organization.id)
+    )).scalar_one_or_none()
+    if target_is_member is None:
+        # Membership is checked separately below to avoid trusting the user's active workspace.
+        from app.database.models import Membership
+        target_membership_row = (await session.execute(
+            select(Membership).where(
+                Membership.user_id == target.id,
+                Membership.organization_id == organization.id,
+                Membership.is_active.is_(True),
+            )
+        )).scalar_one_or_none()
+    else:
+        from app.database.models import Membership
+        target_membership_row = (await session.execute(
+            select(Membership).where(
+                Membership.user_id == target.id,
+                Membership.organization_id == organization.id,
+                Membership.is_active.is_(True),
+            )
+        )).scalar_one_or_none()
+    if target_membership_row is None:
         raise ValueError("Получатель не состоит в этой организации.")
-    target_user, _ = target
     client_query = select(Client).where(
         Client.id == client_id,
         Client.organization_id == organization.id,
@@ -120,17 +210,17 @@ async def transfer_client(session: AsyncSession, telegram_id: int,
     if client is None:
         return False
     previous_owner_id = client.owner_user_id
-    client.owner_user_id = target_user.id
+    client.owner_user_id = target.id
     related_deals = await session.execute(
         select(Deal).where(Deal.organization_id == organization.id, Deal.client_id == client.id)
     )
     for deal in related_deals.scalars():
-        deal.owner_user_id = target_user.id
+        deal.owner_user_id = target.id
     related_tasks = await session.execute(
         select(Task).where(Task.organization_id == organization.id, Task.client_id == client.id, Task.status == "open")
     )
     for task in related_tasks.scalars():
-        task.owner_user_id = target_user.id
+        task.owner_user_id = target.id
     session.add(Activity(
         organization_id=organization.id,
         actor_user_id=actor.id,
