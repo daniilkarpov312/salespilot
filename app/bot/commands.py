@@ -18,6 +18,7 @@ BOT_COMMANDS = [
     BotCommand(command="addtask", description="Создать задачу"),
     BotCommand(command="tasks", description="Мои задачи"),
     BotCommand(command="done", description="Завершить задачу"),
+    BotCommand(command="timezone", description="Часовой пояс и напоминания"),
     BotCommand(command="orgs", description="Рабочие пространства"),
     BotCommand(command="orgcreate", description="Создать организацию"),
     BotCommand(command="switch", description="Переключить организацию"),
