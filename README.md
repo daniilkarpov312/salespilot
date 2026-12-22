@@ -38,10 +38,10 @@ SalesPilot 1.0 находится в активной разработке. Ре
 1. Установи Python 3.13+.
 2. Выполни `pip install -r requirements.txt`.
 3. Скопируй `.env.example` в `.env` и заполни `BOT_TOKEN`.
-4. Для новой базы выполни `alembic upgrade head` (либо бот создаст таблицы при первом запуске).
+4. При запуске бот автоматически применит миграции Alembic к базе данных.
 5. Запусти `python main.py`.
 
-SQLite используется по умолчанию. Для PostgreSQL укажи, например, `postgresql+asyncpg://user:password@localhost:5432/salespilot` в DATABASE_URL.
+SQLite используется по умолчанию только для локального тестирования. Для постоянного размещения рекомендуется PostgreSQL: укажи `postgresql+asyncpg://user:password@host:5432/salespilot` в DATABASE_URL и используй постоянное хранилище базы данных.
 
 ## Команды
 
