@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.services.accounts import get_or_create_user
+from app.services.analytics import get_dashboard_stats
 from app.services.clients import add_client, list_clients, set_client_archived
 from app.services.deals import create_deal, list_deals, update_deal_stage
 from app.services.tasks import complete_task, create_task, list_tasks
@@ -39,6 +40,12 @@ async def test_personal_workspace_client_deal_and_task_flow():
         with pytest.raises(ValueError, match="причину"):
             await update_deal_stage(session, telegram_user.id, deal.id, "lost")
         assert await update_deal_stage(session, telegram_user.id, deal.id, "lost", "Не подошла цена") is True
+        assert await update_deal_stage(session, telegram_user.id, deal.id, "won") is True
+        stats = await get_dashboard_stats(session, telegram_user.id)
+        assert stats["clients"] == 1
+        assert stats["deals"] == 1
+        assert stats["won"] == 1
+        assert stats["won_amount"] == 12500
 
         due_at = datetime.now(timezone.utc) + timedelta(hours=1)
         task = await create_task(session, telegram_user.id, "Позвонить клиенту", due_at)
