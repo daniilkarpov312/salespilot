@@ -1,27 +1,80 @@
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
+from sqlalchemy import select
 
+from app.database.models import User
 from app.database.session import SessionFactory
+from app.services.accounts import get_active_membership
 from app.services.tasks import complete_task, create_task, list_tasks
 
 router = Router(name="tasks")
+
+
+@router.message(Command("timezone"))
+async def set_timezone_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    zone_name = (message.text or "").partition(" ")[2].strip()
+    if not zone_name:
+        async with SessionFactory() as session:
+            context = await get_active_membership(session, message.from_user.id)
+        zone = context[0].timezone if context else "UTC"
+        await message.answer(f"Текущий часовой пояс: {zone}.\nУстановить: /timezone Europe/Moscow")
+        return
+    try:
+        ZoneInfo(zone_name)
+    except ZoneInfoNotFoundError:
+        await message.answer("Неизвестный часовой пояс. Пример: /timezone Europe/Moscow")
+        return
+    async with SessionFactory() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
+        if user is None:
+            await message.answer("Сначала выполни /start.")
+            return
+        user.timezone = zone_name
+        await session.commit()
+    await message.answer(f"Часовой пояс установлен: {zone_name}.")
 
 
 @router.message(Command("addtask"))
 async def add_task_handler(message: Message) -> None:
     if message.from_user is None:
         return
-    title = (message.text or "").partition(" ")[2].strip()
+    raw = (message.text or "").partition(" ")[2].strip()
+    due_at = None
+    if "|" in raw:
+        when_text, title = [part.strip() for part in raw.split("|", 1)]
+        try:
+            async with SessionFactory() as session:
+                user = (await session.execute(
+                    select(User).where(User.telegram_id == message.from_user.id)
+                )).scalar_one_or_none()
+                zone_name = user.timezone if user else "UTC"
+            local_time = datetime.strptime(when_text, "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo(zone_name))
+            due_at = local_time.astimezone(timezone.utc)
+        except (ValueError, ZoneInfoNotFoundError):
+            await message.answer("Дата должна быть в формате YYYY-MM-DD HH:MM. Пример: /addtask 2026-12-23 14:00 | Позвонить клиенту")
+            return
+    else:
+        title = raw
     if len(title) < 2:
-        await message.answer("Напиши задачу после команды. Например: /addtask Позвонить Ивану")
+        await message.answer("Напиши задачу: /addtask Позвонить Ивану\nС датой: /addtask 2026-12-23 14:00 | Позвонить Ивану")
         return
     if len(title) > 200:
         await message.answer("Название задачи должно быть не длиннее 200 символов.")
         return
-    async with SessionFactory() as session:
-        task = await create_task(session, message.from_user.id, title)
-    await message.answer(f"✅ Задача #{task.id} создана: {task.title}")
+    try:
+        async with SessionFactory() as session:
+            task = await create_task(session, message.from_user.id, title, due_at)
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    due_text = f"\nСрок: {due_at.strftime('%d.%m.%Y %H:%M')} UTC" if due_at else ""
+    await message.answer(f"✅ Задача #{task.id} создана: {task.title}{due_text}")
 
 
 @router.message(Command("tasks"))
@@ -31,12 +84,17 @@ async def tasks_handler(message: Message) -> None:
         return
     async with SessionFactory() as session:
         tasks = await list_tasks(session, message.from_user.id)
+        context = await get_active_membership(session, message.from_user.id)
     if not tasks:
         await message.answer("🎉 Активных задач нет. Добавить: /addtask Название")
         return
+    zone_name = context[0].timezone if context else "UTC"
+    zone = ZoneInfo(zone_name)
     lines = ["✅ Активные задачи:"]
-    lines.extend(f"#{task.id} · {task.title} — /done {task.id}" for task in tasks)
-    lines.append("\nЧтобы завершить задачу: /done ID (например, /done 3).")
+    for task in tasks:
+        due = task.due_at.astimezone(zone).strftime("%d.%m %H:%M") if task.due_at else "без срока"
+        lines.append(f"#{task.id} · {task.title} · {due}")
+    lines.append("\nЗавершить: /done ID")
     await message.answer("\n".join(lines))
 
 
