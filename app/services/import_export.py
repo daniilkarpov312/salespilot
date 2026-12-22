@@ -149,3 +149,34 @@ async def import_clients(session: AsyncSession, telegram_id: int,
     ))
     await session.commit()
     return imported, skipped
+
+def build_clients_xlsx(clients: Iterable[Client]) -> bytes:
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = "Клиенты"
+    worksheet.append([
+        "ID", "Тип", "Имя / Компания", "Телефон", "Email", "Контактное лицо",
+        "ИНН", "Адрес", "Сфера", "Источник", "Город", "Комментарий",
+    ])
+    for client in clients:
+        worksheet.append([
+            client.id, client.client_type, client.name, client.phone or "", client.email or "",
+            client.contact_name or "", client.tax_id or "", client.address or "",
+            client.industry or "", client.source or "", client.city or "", client.comment or "",
+        ])
+        for cell in worksheet[worksheet.max_row]:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
+    worksheet.freeze_panes = "A2"
+    worksheet.auto_filter.ref = worksheet.dimensions
+    for column, width in {
+        "A": 10, "B": 14, "C": 28, "D": 18, "E": 28, "F": 24,
+        "G": 16, "H": 28, "I": 20, "J": 18, "K": 18, "L": 40,
+    }.items():
+        worksheet.column_dimensions[column].width = width
+    output = io.BytesIO()
+    workbook.save(output)
+    workbook.close()
+    return output.getvalue()
