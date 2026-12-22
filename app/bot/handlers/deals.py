@@ -47,7 +47,7 @@ async def add_deal_handler(message: Message, state: FSMContext) -> None:
     await message.answer(f"💼 Сделка #{deal.id} создана: {deal.title} · {amount:,} ₽".replace(",", " "))
 
 
-@router.message(NewDealForm.client_id)
+@router.message(NewDealForm.client_id, F.text != "/cancel")
 async def new_deal_client_handler(message: Message, state: FSMContext) -> None:
     raw = (message.text or "").strip()
     if not raw.isdigit():
@@ -58,7 +58,7 @@ async def new_deal_client_handler(message: Message, state: FSMContext) -> None:
     await message.answer("Введи название сделки.")
 
 
-@router.message(NewDealForm.title)
+@router.message(NewDealForm.title, F.text != "/cancel")
 async def new_deal_title_handler(message: Message, state: FSMContext) -> None:
     title = (message.text or "").strip()
     if not 2 <= len(title) <= 200:
@@ -69,7 +69,7 @@ async def new_deal_title_handler(message: Message, state: FSMContext) -> None:
     await message.answer("Укажи сумму сделки в рублях целым числом.")
 
 
-@router.message(NewDealForm.amount)
+@router.message(NewDealForm.amount, F.text != "/cancel")
 async def new_deal_amount_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
