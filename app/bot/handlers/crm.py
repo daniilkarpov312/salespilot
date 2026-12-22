@@ -281,6 +281,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         return
     action, client_id, field = parsed
     if action == "home":
+        await state.clear()
         await callback.answer()
         await send_screen(
             callback.message, "Главное меню SalesPilot",
@@ -288,6 +289,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         )
         return
     if action == "back":
+        await state.clear()
         async with SessionFactory() as session:
             clients = await list_clients(session, callback.from_user.id)
         await callback.answer()
