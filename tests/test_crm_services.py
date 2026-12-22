@@ -11,6 +11,7 @@ from app.services.analytics import get_dashboard_stats
 from app.services.clients import add_client, list_clients, set_client_archived
 from app.services.deals import create_deal, list_deals, update_deal_stage
 from app.services.tasks import complete_task, create_task, list_tasks
+from app.services.templates import create_template, delete_template, get_template, list_templates
 
 
 @pytest.mark.asyncio
@@ -25,6 +26,10 @@ async def test_personal_workspace_client_deal_and_task_flow():
         user, organization = await get_or_create_user(session, telegram_user)
         assert user.telegram_id == 777001
         assert organization.kind == "personal"
+
+        template = await create_template(session, telegram_user.id, "Первичный контакт", "Здравствуйте! Чем могу помочь?")
+        assert (await get_template(session, telegram_user.id, template.id)).body == "Здравствуйте! Чем могу помочь?"
+        assert len(await list_templates(session, telegram_user.id)) == 1
 
         client = await add_client(session, telegram_user.id, "Иван Петров", "+79990000000")
         clients = await list_clients(session, telegram_user.id)
@@ -60,5 +65,7 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert await list_clients(session, telegram_user.id) == []
         assert await set_client_archived(session, telegram_user.id, client.id, False) is True
         assert len(await list_clients(session, telegram_user.id)) == 1
+        assert await delete_template(session, telegram_user.id, template.id) is True
+        assert await list_templates(session, telegram_user.id) == []
 
     await engine.dispose()
