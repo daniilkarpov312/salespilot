@@ -28,6 +28,9 @@ def _objections_keyboard() -> InlineKeyboardMarkup:
         )]
         for item in list_objections()
     ]
+    rows.append([
+        InlineKeyboardButton(text="⬅️ К продажам", callback_data="objection:sales")
+    ])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -63,6 +66,18 @@ async def playbook_handler(message: Message, state: FSMContext | None = None) ->
         "\n".join(lines),
         reply_markup=_objections_keyboard(),
     )
+
+
+@router.callback_query(F.data == "objection:sales")
+async def objection_sales_callback(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    if callback.message is not None:
+        await send_screen(
+            callback.message,
+            "🎯 Инструменты продаж\\nТехники, возражения и готовые сообщения.",
+            reply_markup=sales_menu_keyboard(),
+        )
+    await callback.answer()
 
 
 @router.callback_query(F.data == "objection:list")
