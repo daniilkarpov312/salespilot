@@ -10,33 +10,35 @@
 - [x] Owner/admin/manager/observer roles and JSON permission overrides
 - [x] Team member list, role changes and permission administration
 - [x] Create and list B2C client records
-- [x] Create B2B company records
+- [x] Create B2B company records with contact person, tax ID, address and industry
 - [x] Search and open client cards
+- [x] Edit client profile fields
 - [x] Client notes and note history
 - [x] Archive and restore clients
 - [x] Transfer clients with related deals and open tasks
 - [x] Create and list deals linked to clients
 - [x] Update deal stage and require lost reason
+- [x] Track successful deal close timestamps
 - [x] Create, list and complete tasks
 - [x] Task deadlines, user timezone and scheduled Telegram reminders
 - [x] Personal/team-scoped dashboard analytics
+- [x] Monthly sales targets and actual close progress
 - [x] Organization message templates with role checks
 - [x] Basic activity log entries for client/deal/task/membership/template events
 - [x] CSV/XLSX import parsing, preview, confirmation and duplicate-phone skip
 - [x] CSV client export with permission and row-level visibility checks
 - [x] Alembic baseline migration
-- [x] GitHub Actions compile, app import smoke test, tests and fresh database migration validation
+- [x] GitHub Actions compile, Ruff, app import smoke test, tests and fresh database migration validation
 - [x] Automated service, import parser, permission and organization tests
 
 ## Remaining for full SalesPilot 1.0
 - [ ] Robust upgrade migrations for databases created by earlier app versions
-- [ ] Client filters, editable profile fields and advanced duplicate detection
-- [ ] Rich B2B contact fields and B2C profile fields
+- [ ] Client filters and advanced duplicate detection
 - [ ] XLSX export and configurable import field mapping
 - [ ] Configurable pipelines and stage management
 - [ ] Task editing, recurring tasks and daily digest
 - [ ] Full audit history and organization security settings
-- [ ] More complete sales analytics, conversion funnels and sales targets
+- [ ] More complete sales analytics, conversion funnels and team-level targets
 - [ ] Expanded objection handling and sales helper library
 - [ ] Automated backups and restore procedure
 - [ ] Production deployment, monitoring and end-to-end acceptance tests
