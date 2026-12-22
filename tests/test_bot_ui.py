@@ -41,7 +41,7 @@ async def test_incoming_message_is_deleted_after_handler_finishes():
 
 @pytest.mark.asyncio
 async def test_incoming_message_is_deleted_even_if_handler_fails():
-    event = SimpleNamespace(delete=AsyncMock())
+    event = SimpleNamespace(chat=SimpleNamespace(type="private"), delete=AsyncMock())
 
     async def failing_handler(_event, _data):
         raise RuntimeError("handler failure")
