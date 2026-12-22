@@ -126,7 +126,7 @@ jobs:
               "users": {"timezone", "daily_digest_enabled", "daily_digest_time", "last_digest_date"},
               "clients": {"contact_name", "tax_id", "address", "industry", "source", "city"},
               "deals": {"closed_at"},
-              "tasks": {"reminded_at"},
+              "tasks": {"reminded_at", "recurrence_rule", "recurrence_until"},
               "sales_targets": {"amount_target_minor", "period_start", "period_end"},
               "message_templates": {"title", "body"},
           }
