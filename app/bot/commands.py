@@ -4,6 +4,7 @@ from aiogram.types import BotCommand
 BOT_COMMANDS = [
     BotCommand(command="start", description="Открыть SalesPilot"),
     BotCommand(command="help", description="Список команд"),
+    BotCommand(command="cancel", description="Отменить текущее действие"),
     BotCommand(command="stats", description="Статистика продаж"),
     BotCommand(command="target", description="План продаж"),
     BotCommand(command="settarget", description="Установить план"),
