@@ -1,4 +1,6 @@
 from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -9,10 +11,20 @@ from app.services.deals import create_deal, list_deals, update_deal_stage
 router = Router(name="deals")
 
 
+class NewDealForm(StatesGroup):
+    client_id = State()
+    title = State()
+    amount = State()
+
+
 @router.message(Command("adddeal"))
 @router.message(F.text == "➕ Новая сделка")
-async def add_deal_handler(message: Message) -> None:
+async def add_deal_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
+        return
+    if (message.text or "").strip() == "➕ Новая сделка":
+        await state.set_state(NewDealForm.client_id)
+        await message.answer("Укажи ID клиента, для которого создаём сделку. Отмена: /cancel")
         return
     raw = (message.text or "").partition(" ")[2]
     parts = [part.strip() for part in raw.split("|")]
@@ -33,6 +45,51 @@ async def add_deal_handler(message: Message) -> None:
         await message.answer(str(exc))
         return
     await message.answer(f"💼 Сделка #{deal.id} создана: {deal.title} · {amount:,} ₽".replace(",", " "))
+
+
+@router.message(NewDealForm.client_id)
+async def new_deal_client_handler(message: Message, state: FSMContext) -> None:
+    raw = (message.text or "").strip()
+    if not raw.isdigit():
+        await message.answer("Нужен числовой ID клиента. Попробуй ещё раз или /cancel.")
+        return
+    await state.update_data(client_id=int(raw))
+    await state.set_state(NewDealForm.title)
+    await message.answer("Введи название сделки.")
+
+
+@router.message(NewDealForm.title)
+async def new_deal_title_handler(message: Message, state: FSMContext) -> None:
+    title = (message.text or "").strip()
+    if not 2 <= len(title) <= 200:
+        await message.answer("Название должно содержать от 2 до 200 символов.")
+        return
+    await state.update_data(title=title)
+    await state.set_state(NewDealForm.amount)
+    await message.answer("Укажи сумму сделки в рублях целым числом.")
+
+
+@router.message(NewDealForm.amount)
+async def new_deal_amount_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    raw = (message.text or "").strip().replace(" ", "")
+    if not raw.isdigit() or int(raw) > 2_000_000_000:
+        await message.answer("Укажи сумму целым числом от 0 до 2 000 000 000 рублей.")
+        return
+    data = await state.get_data()
+    try:
+        async with SessionFactory() as session:
+            deal = await create_deal(
+                session, message.from_user.id, int(data["client_id"]),
+                data["title"], int(raw) * 100,
+            )
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await message.answer(str(exc))
+        return
+    await state.clear()
+    await message.answer(f"✅ Сделка #{deal.id} создана: {deal.title} · {int(raw):,} ₽".replace(",", " "))
 
 
 @router.message(Command("deals"))
