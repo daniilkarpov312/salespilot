@@ -1,7 +1,8 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Client, Deal, Membership, User
+from app.database.models import Activity, Client, Deal
+from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
 
@@ -10,15 +11,10 @@ VALID_STAGES = {"new", "contacted", "negotiation", "proposal", "won", "lost"}
 
 async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, title: str,
                       amount_minor: int, currency: str = "RUB") -> Deal:
-    row = (await session.execute(
-        select(User, Membership)
-        .join(Membership, Membership.user_id == User.id)
-        .where(User.telegram_id == telegram_id, Membership.is_active.is_(True))
-        .order_by(Membership.id)
-    )).first()
+    row = await get_active_membership(session, telegram_id)
     if row is None:
         raise ValueError("Сначала выполните /start.")
-    user, membership = row
+    user, membership, _ = row
     if not has_permission(membership, "deals.create"):
         raise PermissionError("У вашей роли нет права создавать сделки.")
     client = (await session.execute(
@@ -54,15 +50,10 @@ async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, t
 
 
 async def list_deals(session: AsyncSession, telegram_id: int, limit: int = 20) -> list[Deal]:
-    row = (await session.execute(
-        select(User, Membership)
-        .join(Membership, Membership.user_id == User.id)
-        .where(User.telegram_id == telegram_id, Membership.is_active.is_(True))
-        .order_by(Membership.id)
-    )).first()
+    row = await get_active_membership(session, telegram_id)
     if row is None:
         return []
-    user, membership = row
+    user, membership, _ = row
     if not (has_permission(membership, "deals.view_own") or has_permission(membership, "deals.view_all")):
         return []
     query = select(Deal).where(Deal.organization_id == membership.organization_id)
@@ -76,15 +67,10 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
                             stage: str, lost_reason: str | None = None) -> bool:
     if stage not in VALID_STAGES:
         raise ValueError("Неизвестный этап сделки.")
-    row = (await session.execute(
-        select(User, Membership)
-        .join(Membership, Membership.user_id == User.id)
-        .where(User.telegram_id == telegram_id, Membership.is_active.is_(True))
-        .order_by(Membership.id)
-    )).first()
+    row = await get_active_membership(session, telegram_id)
     if row is None:
         return False
-    user, membership = row
+    user, membership, _ = row
     query = select(Deal).where(
         Deal.id == deal_id,
         Deal.organization_id == membership.organization_id,
