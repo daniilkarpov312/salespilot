@@ -33,6 +33,7 @@ class Organization(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(160))
     kind: Mapped[str] = mapped_column(String(20), default="personal")
+    pipeline_stages: Mapped[list] = mapped_column(JSON, default=lambda: [\n        {"key": "new", "label": "Новый"},\n        {"key": "contacted", "label": "Связались"},\n        {"key": "negotiation", "label": "Переговоры"},\n        {"key": "proposal", "label": "Предложение"},\n        {"key": "won", "label": "Успешно"},\n        {"key": "lost", "label": "Проиграно"},\n    ])
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
