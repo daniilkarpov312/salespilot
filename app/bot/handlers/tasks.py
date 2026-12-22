@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiogram import F, Router
@@ -209,3 +209,55 @@ async def edit_task_handler(message: Message) -> None:
         await message.answer(str(exc))
         return
     await message.answer("✅ Задача обновлена." if changed else "Задача не найдена или нет доступа.")
+
+@router.message(Command("addrecurring"))
+async def add_recurring_task_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
+    if len(parts) != 3:
+        await message.answer(
+            "Формат: /addrecurring weekly 2026-12-23 14:00 | Позвонить клиенту | 2027-03-01\n"
+            "Период: daily, weekly или monthly. Последняя дата обязательна."
+        )
+        return
+    schedule = parts[0].split(maxsplit=1)
+    if len(schedule) != 2 or schedule[0].lower() not in {"daily", "weekly", "monthly"}:
+        await message.answer("Период должен быть daily, weekly или monthly.")
+        return
+    recurrence_rule, due_text = schedule[0].lower(), schedule[1]
+    title = parts[1]
+    try:
+        recurrence_until = date.fromisoformat(parts[2])
+        async with SessionFactory() as session:
+            user = (await session.execute(
+                select(User).where(User.telegram_id == message.from_user.id)
+            )).scalar_one_or_none()
+            zone_name = user.timezone if user else "UTC"
+        local_due = datetime.strptime(due_text, "%Y-%m-%d %H:%M").replace(
+            tzinfo=ZoneInfo(zone_name)
+        )
+        due_at = local_due.astimezone(timezone.utc)
+    except (ValueError, ZoneInfoNotFoundError):
+        await message.answer("Проверь дату и время: YYYY-MM-DD HH:MM | YYYY-MM-DD.")
+        return
+    if not 2 <= len(title) <= 200:
+        await message.answer("Название задачи должно содержать от 2 до 200 символов.")
+        return
+    try:
+        async with SessionFactory() as session:
+            task = await create_task(
+                session,
+                message.from_user.id,
+                title,
+                due_at,
+                recurrence_rule=recurrence_rule,
+                recurrence_until=recurrence_until,
+            )
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    await message.answer(
+        f"🔁 Повторяющаяся задача #{task.id} создана: {task.title}\n"
+        f"Период: {recurrence_rule}; до {recurrence_until.strftime('%d.%m.%Y')}."
+    )
