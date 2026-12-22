@@ -7,13 +7,17 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.services.accounts import get_or_create_user
+from app.services.audit import list_audit_events
 from app.services.analytics import get_dashboard_stats
-from app.services.clients import add_client, add_client_note, get_client, list_client_notes, list_clients, set_client_archived, update_client_field
+from app.services.clients import (
+    add_client, add_client_note, get_client, list_client_notes, list_clients,
+    set_client_archived, update_client_field,
+)
 from app.services.deals import create_deal, list_deals, update_deal_stage
+from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, remove_pipeline_stage
+from app.services.sales_targets import get_sales_target_progress, set_sales_target
 from app.services.tasks import complete_task, create_task, list_tasks
 from app.services.templates import create_template, delete_template, get_template, list_templates
-from app.services.sales_targets import get_sales_target_progress, set_sales_target
-from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, remove_pipeline_stage
 
 
 @pytest.mark.asyncio
@@ -93,5 +97,7 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert len(await list_clients(session, telegram_user.id)) == 2
         assert await delete_template(session, telegram_user.id, template.id) is True
         assert await list_templates(session, telegram_user.id) == []
+        audit = await list_audit_events(session, telegram_user.id)
+        assert any(event.action == "client.note" for event, _actor in audit)
 
     await engine.dispose()
