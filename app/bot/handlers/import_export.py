@@ -90,7 +90,7 @@ async def export_clients_handler(message: Message) -> None:
     async with SessionFactory() as session:
         context = await get_active_membership(session, message.from_user.id)
         if context is None:
-            await send_screen(message, "Сначала выполни /start.")
+            await send_screen(message, "Сначала открой главное меню.")
             return
         user, membership, organization = context
         if not has_permission(membership, "clients.export"):
@@ -129,7 +129,7 @@ async def export_clients_xlsx_handler(message: Message) -> None:
     async with SessionFactory() as session:
         context = await get_active_membership(session, message.from_user.id)
         if context is None:
-            await send_screen(message, "Сначала выполни /start.")
+            await send_screen(message, "Сначала открой главное меню.")
             return
         user, membership, organization = context
         if not has_permission(membership, "clients.export"):
