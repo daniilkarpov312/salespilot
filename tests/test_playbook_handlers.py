@@ -88,10 +88,10 @@ def test_client_card_keyboard_exposes_compact_actions():
     keyboard = _client_card_keyboard(42)
     labels = [button.text for row in keyboard.inline_keyboard for button in row]
     callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
-    assert labels == ["✏️ Редактировать", "📝 Добавить заметку", "📚 История", "📒 Заметки", "🗂 В архив"]
+    assert labels == ["✏️ Редактировать", "📝 Добавить заметку", "📚 История", "📒 Заметки", "🗂 В архив", "⬅️ К списку клиентов"]
     assert callbacks == [
         "client:edit:42", "client:note:42", "client:history:42",
-        "client:notes:42", "client:archive:42",
+        "client:notes:42", "client:archive:42", "client:back:0",
     ]
 
     archived = _client_card_keyboard(42, archived=True)
@@ -134,8 +134,9 @@ def test_client_list_keyboard_opens_individual_cards():
     ])
     buttons = [button for row in keyboard.inline_keyboard for button in row]
     assert [button.callback_data for button in buttons] == [
-        "client:open:7", "client:open:8",
+        "client:open:7", "client:open:8", "client:home:0",
     ]
+    assert buttons[-1].text == "⬅️ Главное меню"
 
 
 def test_all_reply_keyboard_labels_are_defined_in_section_menus():
@@ -167,3 +168,22 @@ def test_all_reply_keyboard_labels_are_defined_in_section_menus():
         "👤 Профиль", "🏢 Организация", "📥 Импорт", "📤 Экспорт",
         "❓ Помощь", "⬅️ Главное меню", "⬅️ К продажам",
     } <= labels
+
+
+def test_section_menus_have_back_buttons_to_their_parent():
+    from app.bot.keyboards.main import (
+        clients_menu_keyboard, deals_menu_keyboard, main_menu_keyboard,
+        more_menu_keyboard, sales_menu_keyboard, sales_techniques_keyboard,
+        tasks_menu_keyboard,
+    )
+
+    def rows(keyboard):
+        return [[button.text for button in row] for row in keyboard.keyboard]
+
+    assert rows(clients_menu_keyboard())[-1] == ["⬅️ Главное меню"]
+    assert rows(deals_menu_keyboard())[-1] == ["🧭 Воронка продаж", "⬅️ Главное меню"]
+    assert rows(tasks_menu_keyboard())[-1] == ["⏰ Напоминания", "⬅️ Главное меню"]
+    assert rows(sales_menu_keyboard())[-1] == ["💬 Шаблоны сообщений", "⬅️ Главное меню"]
+    assert rows(more_menu_keyboard())[-1] == ["❓ Помощь", "⬅️ Главное меню"]
+    assert rows(sales_techniques_keyboard())[-1] == ["⬅️ К продажам"]
+    assert all("⬅️" not in label for row in rows(main_menu_keyboard()) for label in row)
