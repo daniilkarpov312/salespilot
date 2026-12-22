@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -39,10 +40,12 @@ async def test_personal_workspace_client_deal_and_task_flow():
             await update_deal_stage(session, telegram_user.id, deal.id, "lost")
         assert await update_deal_stage(session, telegram_user.id, deal.id, "lost", "Не подошла цена") is True
 
-        task = await create_task(session, telegram_user.id, "Позвонить клиенту")
+        due_at = datetime.now(timezone.utc) + timedelta(hours=1)
+        task = await create_task(session, telegram_user.id, "Позвонить клиенту", due_at)
         tasks = await list_tasks(session, telegram_user.id)
         assert len(tasks) == 1
         assert tasks[0].id == task.id
+        assert tasks[0].due_at is not None
         assert await complete_task(session, telegram_user.id, task.id) is True
         assert await list_tasks(session, telegram_user.id) == []
 
