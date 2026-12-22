@@ -34,7 +34,7 @@ async def members_handler(message: Message) -> None:
         return
     try:
         async with SessionFactory() as session:
-            _, membership, organization = await _manager_context(session, message.from_user.id)
+            _, _, organization = await _manager_context(session, message.from_user.id)
             result = await session.execute(
                 select(User, Membership).join(Membership, Membership.user_id == User.id)
                 .where(Membership.organization_id == organization.id, Membership.is_active.is_(True))
@@ -66,6 +66,8 @@ async def grant_permission_handler(message: Message) -> None:
     try:
         async with SessionFactory() as session:
             actor, actor_membership, organization = await _manager_context(session, message.from_user.id)
+            if actor_membership.role != "owner" and value and not has_permission(actor_membership, permission):
+                raise PermissionError("Нельзя выдать сотруднику право, которого нет у тебя самого.")
             target_row = (await session.execute(
                 select(User, Membership)
                 .join(Membership, Membership.user_id == User.id)
@@ -77,7 +79,7 @@ async def grant_permission_handler(message: Message) -> None:
             )).first()
             if target_row is None:
                 raise ValueError("Сотрудник не найден в этой организации.")
-            target_user, target_membership = target_row
+            _, target_membership = target_row
             if actor_membership.role != "owner" and (
                 target_membership.role in {"owner", "admin"} or permission == "team.manage"
             ):
@@ -122,7 +124,7 @@ async def set_role_handler(message: Message) -> None:
             )).first()
             if target_row is None:
                 raise ValueError("Сотрудник не найден.")
-            target_user, target_membership = target_row
+            _, target_membership = target_row
             if target_membership.role == "owner":
                 raise PermissionError("Нельзя изменить роль владельца.")
             if actor_membership.role != "owner" and new_role == "admin":
