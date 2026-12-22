@@ -46,6 +46,7 @@ async def add_task_handler(message: Message) -> None:
         return
     raw = (message.text or "").partition(" ")[2].strip()
     due_at = None
+    zone_name = "UTC"
     if "|" in raw:
         when_text, title = [part.strip() for part in raw.split("|", 1)]
         try:
@@ -73,7 +74,7 @@ async def add_task_handler(message: Message) -> None:
     except (ValueError, PermissionError) as exc:
         await message.answer(str(exc))
         return
-    due_text = f"\nСрок: {due_at.strftime('%d.%m.%Y %H:%M')} UTC" if due_at else ""
+    due_text = f"\nСрок: {due_at.astimezone(ZoneInfo(zone_name)).strftime('%d.%m.%Y %H:%M')} ({zone_name})" if due_at else ""
     await message.answer(f"✅ Задача #{task.id} создана: {task.title}{due_text}")
 
 
