@@ -8,6 +8,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 from sqlalchemy import select
 
+from app.bot.keyboards.main import tasks_menu_keyboard
 from app.database.models import User
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
@@ -174,7 +175,7 @@ async def tasks_handler(message: Message) -> None:
         tasks = await list_tasks(session, message.from_user.id)
         context = await get_active_membership(session, message.from_user.id)
     if not tasks:
-        await send_screen(message, "🎉 Активных задач нет. Нажми «Новая задача», чтобы создать первую.")
+        await send_screen(message, "🎉 Активных задач нет. Нажми «Новая задача», чтобы создать первую.", reply_markup=tasks_menu_keyboard())
         return
     zone = ZoneInfo(context[0].timezone if context else "UTC")
     lines = ["✅ Активные задачи:"]
