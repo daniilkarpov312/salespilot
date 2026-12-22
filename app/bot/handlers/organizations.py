@@ -1,4 +1,4 @@
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -23,6 +23,7 @@ async def create_org_handler(message: Message) -> None:
 
 
 @router.message(Command("orgs"))
+@router.message(F.text == "🏢 Организация")
 async def list_orgs_handler(message: Message) -> None:
     if message.from_user is None:
         return
