@@ -8,6 +8,8 @@ from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.database.models import Membership, User
 from app.services.clients import add_client, list_clients, transfer_client
+from app.services.audit import list_audit_events
+from app.services.pipelines import add_pipeline_stage
 from app.services.accounts import (
     accept_invitation,
     create_invitation,
@@ -47,6 +49,10 @@ async def test_multiple_workspaces_invitation_and_switching():
         staff_context = await get_active_membership(session, staff_tg.id)
         assert staff_context[1].role == "manager"
         assert staff_context[2].id == team.id
+        with pytest.raises(PermissionError):
+            await list_audit_events(session, staff_tg.id)
+        with pytest.raises(PermissionError):
+            await add_pipeline_stage(session, staff_tg.id, "restricted", "Недоступный этап")
 
         staff_context[1].permissions = {"clients.view_all": True}
         staff_context[1].is_active = False
