@@ -2,6 +2,8 @@ from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
 from aiogram.filters import Command
 from aiogram.types import Message
 from sqlalchemy import select
@@ -12,6 +14,10 @@ from app.services.accounts import get_active_membership
 from app.services.tasks import complete_task, create_task, list_tasks, update_task
 
 router = Router(name="tasks")
+
+
+class NewTaskForm(StatesGroup):
+    title = State()
 
 
 @router.message(Command("digest"))
@@ -96,8 +102,12 @@ async def set_timezone_handler(message: Message) -> None:
 
 @router.message(Command("addtask"))
 @router.message(F.text == "➕ Новая задача")
-async def add_task_handler(message: Message) -> None:
+async def add_task_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
+        return
+    if (message.text or "").strip() == "➕ Новая задача":
+        await state.set_state(NewTaskForm.title)
+        await message.answer("Напиши название задачи. Отмена: /cancel")
         return
     raw = (message.text or "").partition(" ")[2].strip()
     due_at = None
@@ -131,6 +141,25 @@ async def add_task_handler(message: Message) -> None:
         return
     due_text = f"\nСрок: {due_at.astimezone(ZoneInfo(zone_name)).strftime('%d.%m.%Y %H:%M')} ({zone_name})" if due_at else ""
     await message.answer(f"✅ Задача #{task.id} создана: {task.title}{due_text}")
+
+
+@router.message(NewTaskForm.title)
+async def new_task_title_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    title = (message.text or "").strip()
+    if not 2 <= len(title) <= 200:
+        await message.answer("Название должно содержать от 2 до 200 символов. Попробуй ещё раз.")
+        return
+    try:
+        async with SessionFactory() as session:
+            task = await create_task(session, message.from_user.id, title)
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await message.answer(str(exc))
+        return
+    await state.clear()
+    await message.answer(f"✅ Задача #{task.id} создана: {task.title}")
 
 
 @router.message(Command("tasks"))
