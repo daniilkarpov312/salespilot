@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models import Activity, Client, Membership, User
+from app.services.permissions import has_permission
 
 
 async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: str | None = None,
@@ -15,7 +16,7 @@ async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: 
     if row is None:
         raise ValueError("Сначала выполните /start.")
     user, membership = row
-    if membership.role not in {"owner", "admin", "manager"}:
+    if not has_permission(membership, "clients.create"):
         raise PermissionError("У вашей роли нет права создавать клиентов.")
     if client_type not in {"person", "company"}:
         raise ValueError("Неизвестный тип клиента.")
@@ -50,11 +51,13 @@ async def list_clients(session: AsyncSession, telegram_id: int, limit: int = 10)
     if row is None:
         return []
     user, membership = row
+    if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
+        return []
     query = select(Client).where(
         Client.organization_id == membership.organization_id,
         Client.is_archived.is_(False),
     )
-    if membership.role not in {"owner", "admin"} and not membership.can_view_all_clients:
+    if not has_permission(membership, "clients.view_all"):
         query = query.where(Client.owner_user_id == user.id)
     result = await session.execute(query.order_by(Client.id.desc()).limit(limit))
     return list(result.scalars().all())
