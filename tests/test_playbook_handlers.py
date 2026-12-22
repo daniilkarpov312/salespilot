@@ -53,3 +53,13 @@ async def test_sales_techniques_include_steps_and_real_dialogue_practice():
         body = message.answer.await_args.args[0]
         assert "🗣 Пример отработки:" in body
         assert "⚠️ Важно:" in body
+
+
+def test_client_card_keyboard_exposes_compact_actions():
+    from app.bot.handlers.crm import _client_card_keyboard
+
+    keyboard = _client_card_keyboard(42)
+    labels = [button.text for row in keyboard.inline_keyboard for button in row]
+    callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
+    assert labels == ["✏️ Редактировать", "📝 Добавить заметку", "📚 История", "🗂 В архив"]
+    assert callbacks == ["client:edit:42", "client:note:42", "client:history:42", "client:archive:42:1"]
