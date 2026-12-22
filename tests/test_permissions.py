@@ -10,6 +10,9 @@ def test_role_defaults_and_explicit_overrides():
     admin = SimpleNamespace(role="admin", permissions={})
     assert has_permission(manager, "clients.create") is True
     assert has_permission(manager, "clients.view_own") is True
+    assert has_permission(manager, "tasks.edit_own") is True
+    assert has_permission(observer, "tasks.edit_own") is False
+    assert has_permission(SimpleNamespace(role="admin", permissions={}), "tasks.edit_all") is True
     assert has_permission(manager, "clients.view_all") is False
     assert has_permission(manager, "clients.edit_own") is True
     assert has_permission(observer, "clients.view_own") is True
