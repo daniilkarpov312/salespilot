@@ -3,7 +3,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.bot.ui import DeleteIncomingMessageMiddleware, _screen_messages, send_screen
+from aiogram.types import ReplyKeyboardMarkup
+
+from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard
+from app.bot.ui import DeleteIncomingMessageMiddleware, _screen_messages, _screen_reply_markups, send_screen
 
 
 @pytest.mark.asyncio
@@ -64,3 +67,44 @@ async def test_navigation_clears_an_unfinished_form_before_handling_button():
     assert result == "opened"
     state.clear.assert_awaited_once()
     handler.assert_awaited_once_with(event, {"state": state})
+
+
+@pytest.mark.asyncio
+async def test_send_screen_keeps_last_section_keyboard_on_followup_screens():
+    _screen_messages.clear()
+    _screen_reply_markups.clear()
+    sent = SimpleNamespace(message_id=303)
+    bot = SimpleNamespace(delete_message=AsyncMock())
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=1002, type="private"),
+        bot=bot,
+        answer=AsyncMock(return_value=sent),
+    )
+
+    section_keyboard = clients_menu_keyboard()
+    await send_screen(message, "Раздел клиентов", reply_markup=section_keyboard)
+    await send_screen(message, "Введите имя клиента")
+
+    assert message.answer.await_args.kwargs["reply_markup"] is section_keyboard
+    assert _screen_reply_markups[1002] is section_keyboard
+
+
+@pytest.mark.asyncio
+async def test_send_screen_adds_main_menu_keyboard_when_no_section_was_opened():
+    _screen_messages.clear()
+    _screen_reply_markups.clear()
+    sent = SimpleNamespace(message_id=404)
+    bot = SimpleNamespace(delete_message=AsyncMock())
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=1003, type="private"),
+        bot=bot,
+        answer=AsyncMock(return_value=sent),
+    )
+
+    await send_screen(message, "Системное сообщение")
+
+    markup = message.answer.await_args.kwargs["reply_markup"]
+    assert isinstance(markup, ReplyKeyboardMarkup)
+    assert [button.text for row in markup.keyboard for button in row] == [
+        button.text for row in main_menu_keyboard().keyboard for button in row
+    ]
