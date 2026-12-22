@@ -191,7 +191,7 @@ async def tasks_handler(message: Message) -> None:
         repeat_text = f" · {repeat_label} до {task.recurrence_until.strftime('%d.%m.%Y')}" if repeat_label and task.recurrence_until else ""
         lines.append(f"#{task.id} · {task.title} · {due}{repeat_text}")
     lines.append("")
-    await send_screen(message, "\n".join(lines))
+    await send_screen(message, "\n".join(lines), reply_markup=tasks_menu_keyboard())
 
 
 @router.message(Command("done"))
