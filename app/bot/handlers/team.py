@@ -27,7 +27,7 @@ ALLOWED_PERMISSIONS = {
 async def _manager_context(session, telegram_id: int):
     context = await get_active_membership(session, telegram_id)
     if context is None:
-        raise ValueError("Сначала выполни /start.")
+        raise ValueError("Сначала открой главное меню.")
     user, membership, organization = context
     if not has_permission(membership, "team.manage"):
         raise PermissionError("У тебя нет права управлять командой.")
@@ -54,8 +54,8 @@ async def members_handler(message: Message) -> None:
     lines = [f"👥 Команда · {organization.name}"]
     for user, member in rows:
         lines.append(f"• {user.first_name or user.username or user.telegram_id} · ID {user.telegram_id} · {member.role}")
-    lines.append("\nИзменить права: /grant TELEGRAM_ID permission true|false")
-    lines.append("Изменить роль: /setrole TELEGRAM_ID manager|observer")
+    lines.append("")
+    lines.append("")
     await send_screen(message, "\n".join(lines))
 
 
@@ -65,7 +65,7 @@ async def grant_permission_handler(message: Message) -> None:
         return
     parts = (message.text or "").split()
     if len(parts) != 4 or not parts[1].isdigit() or parts[2] not in ALLOWED_PERMISSIONS or parts[3].lower() not in {"true", "false"}:
-        await send_screen(message, "Формат: /grant TELEGRAM_ID clients.view_all true|false\nСписок команды: /members")
+        await send_screen(message, "Укажи Telegram ID сотрудника, право доступа и значение (вкл/выкл).")
         return
     target_telegram_id = int(parts[1])
     permission = parts[2]
@@ -113,7 +113,7 @@ async def set_role_handler(message: Message) -> None:
         return
     parts = (message.text or "").split()
     if len(parts) != 3 or not parts[1].isdigit() or parts[2] not in {"admin", "manager", "observer"}:
-        await send_screen(message, "Формат: /setrole TELEGRAM_ID admin|manager|observer")
+        await send_screen(message, "Укажи Telegram ID сотрудника и новую роль.")
         return
     try:
         async with SessionFactory() as session:
