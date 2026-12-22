@@ -45,8 +45,9 @@ def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]
             if header in aliases:
                 mapping[key] = index
                 break
+    company_profile_columns = "tax_id" in mapping and ("contact" in mapping or "industry" in mapping)
     if "name" not in mapping:
-        raise ValueError("Не найден обязательный столбец «Имя» или «Название компании».")
+        raise ValueError("Не найден обязательный столбец «Имя» или «Название компании»." )
     result: list[dict[str, str]] = []
     for line_number, row in enumerate(iterator, start=2):
         values = list(row)
@@ -57,7 +58,7 @@ def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]
         for key in HEADER_ALIASES:
             index = mapping.get(key)
             item[key] = str(values[index] or "").strip() if index is not None and index < len(values) else ""
-        item["type"] = "company" if company_name_column or item["type"].lower() in {"company", "компания", "b2b"} or item["company"] else "person"
+        item["type"] = "company" if company_name_column or company_profile_columns or item["type"].lower() in {"company", "компания", "b2b"} or item["company"] else "person"
         item["name"] = name
         item["_line"] = str(line_number)
         result.append(item)
