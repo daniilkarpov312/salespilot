@@ -85,6 +85,8 @@ async def test_personal_workspace_client_deal_and_task_flow():
 
         due_at = datetime.now(timezone.utc) + timedelta(hours=1)
         task = await create_task(session, telegram_user.id, "Позвонить клиенту", due_at)
+        task.reminded_at = datetime.now(timezone.utc)
+        await session.flush()
         tasks = await list_tasks(session, telegram_user.id)
         assert len(tasks) == 1
         assert tasks[0].id == task.id
@@ -94,8 +96,13 @@ async def test_personal_workspace_client_deal_and_task_flow():
         updated_tasks = await list_tasks(session, telegram_user.id)
         assert updated_tasks[0].title == "Новый срок звонка"
         assert updated_tasks[0].due_at is not None
+        assert updated_tasks[0].reminded_at is None
+        task.reminded_at = datetime.now(timezone.utc)
+        await session.flush()
         assert await update_task(session, telegram_user.id, task.id, clear_due=True) is True
-        assert (await list_tasks(session, telegram_user.id))[0].due_at is None
+        cleared_task = (await list_tasks(session, telegram_user.id))[0]
+        assert cleared_task.due_at is None
+        assert cleared_task.reminded_at is None
         assert await complete_task(session, telegram_user.id, task.id) is True
         assert await list_tasks(session, telegram_user.id) == []
 
