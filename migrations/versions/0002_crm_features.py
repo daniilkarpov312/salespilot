@@ -31,6 +31,23 @@ def upgrade() -> None:
         if "last_digest_date" not in columns:
             op.add_column("users", sa.Column("last_digest_date", sa.Date(), nullable=True))
 
+    if "memberships" in tables:
+        unique_constraints = sa.inspect(bind).get_unique_constraints("memberships")
+        has_membership_unique = any(
+            constraint.get("column_names") == ["user_id", "organization_id"]
+            for constraint in unique_constraints
+        )
+        if not has_membership_unique:
+            with op.batch_alter_table("memberships") as batch_op:
+                batch_op.create_unique_constraint(
+                    "uq_membership_user_organization", ["user_id", "organization_id"]
+                )
+
+    if "tasks" in tables:
+        task_indexes = {index["name"] for index in sa.inspect(bind).get_indexes("tasks")}
+        if "ix_tasks_due_at" not in task_indexes:
+            op.create_index("ix_tasks_due_at", "tasks", ["due_at"])
+
     if "clients" in tables:
         columns = _columns("clients")
         additions = (
