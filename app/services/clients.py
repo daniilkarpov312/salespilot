@@ -1,14 +1,13 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Client, Deal, Task, User
+from app.database.models import Activity, Client, Deal, Membership, Task, User
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
 
 async def _member_context(session: AsyncSession, telegram_id: int):
-    row = await get_active_membership(session, telegram_id)
-    return (row[0], row[1], row[2]) if row else None
+    return await get_active_membership(session, telegram_id)
 
 
 async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: str | None = None,
@@ -111,9 +110,8 @@ async def list_client_notes(session: AsyncSession, telegram_id: int, client_id: 
     row = await _member_context(session, telegram_id)
     if row is None:
         return []
-    _, membership, organization = row
-    client = await get_client(session, telegram_id, client_id)
-    if client is None:
+    _, _, organization = row
+    if await get_client(session, telegram_id, client_id) is None:
         return []
     result = await session.execute(
         select(Activity).where(
@@ -157,48 +155,24 @@ async def set_client_archived(session: AsyncSession, telegram_id: int, client_id
 
 async def transfer_client(session: AsyncSession, telegram_id: int,
                           client_id: int, target_telegram_id: int) -> bool:
-    context = await get_active_membership(session, telegram_id)
+    context = await _member_context(session, telegram_id)
     if context is None:
         return False
     actor, membership, organization = context
     if not has_permission(membership, "clients.transfer"):
         raise PermissionError("У твоей роли нет права передавать клиентов.")
-    target = (await session.execute(
-        select(User).join_from(User, User.id == User.id)
-        .where(User.telegram_id == target_telegram_id)
-    )).scalar_one_or_none()
-    if target is None:
-        raise ValueError("Получатель не найден.")
-    target_membership = (await session.execute(
-        select(User).where(User.id == target.id)
-    )).scalar_one_or_none()
-    if target_membership is None:
-        raise ValueError("Получатель не найден.")
-    target_is_member = (await session.execute(
-        select(User.id).join_from(User, User.id == target.id)
-        .where(User.active_organization_id == organization.id)
-    )).scalar_one_or_none()
-    if target_is_member is None:
-        # Membership is checked separately below to avoid trusting the user's active workspace.
-        from app.database.models import Membership
-        target_membership_row = (await session.execute(
-            select(Membership).where(
-                Membership.user_id == target.id,
-                Membership.organization_id == organization.id,
-                Membership.is_active.is_(True),
-            )
-        )).scalar_one_or_none()
-    else:
-        from app.database.models import Membership
-        target_membership_row = (await session.execute(
-            select(Membership).where(
-                Membership.user_id == target.id,
-                Membership.organization_id == organization.id,
-                Membership.is_active.is_(True),
-            )
-        )).scalar_one_or_none()
-    if target_membership_row is None:
+    target_row = (await session.execute(
+        select(User, Membership)
+        .join(Membership, Membership.user_id == User.id)
+        .where(
+            User.telegram_id == target_telegram_id,
+            Membership.organization_id == organization.id,
+            Membership.is_active.is_(True),
+        )
+    )).first()
+    if target_row is None:
         raise ValueError("Получатель не состоит в этой организации.")
+    target_user, _ = target_row
     client_query = select(Client).where(
         Client.id == client_id,
         Client.organization_id == organization.id,
@@ -210,17 +184,17 @@ async def transfer_client(session: AsyncSession, telegram_id: int,
     if client is None:
         return False
     previous_owner_id = client.owner_user_id
-    client.owner_user_id = target.id
+    client.owner_user_id = target_user.id
     related_deals = await session.execute(
         select(Deal).where(Deal.organization_id == organization.id, Deal.client_id == client.id)
     )
     for deal in related_deals.scalars():
-        deal.owner_user_id = target.id
+        deal.owner_user_id = target_user.id
     related_tasks = await session.execute(
-        select(Task).where(Task.organization_id == organization.id, Task.client_id == client.id, Task.status == "open")
+        select(Task).where( Task.organization_id == organization.id, Task.client_id == client.id, Task.status == "open")
     )
     for task in related_tasks.scalars():
-        task.owner_user_id = target.id
+        task.owner_user_id = target_user.id
     session.add(Activity(
         organization_id=organization.id,
         actor_user_id=actor.id,
