@@ -15,6 +15,7 @@ ALLOWED_PERMISSIONS = {
     "clients.import", "clients.export", "clients.transfer",
     "deals.view_all", "deals.create", "deals.edit_all", "tasks.view_all",
     "tasks.create", "tasks.complete_all", "team.manage", "analytics.view",
+    "templates.view", "templates.manage",
 }
 
 
