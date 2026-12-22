@@ -33,21 +33,21 @@ async def digest_toggle_handler(message: Message) -> None:
             select(User).where(User.telegram_id == message.from_user.id)
         )).scalar_one_or_none()
         if user is None:
-            await send_screen(message, "Сначала выполни /start.")
+            await send_screen(message, "Сначала открой главное меню.")
             return
         if action in {"on", "вкл", "включить"}:
             user.daily_digest_enabled = True
         elif action in {"off", "выкл", "выключить"}:
             user.daily_digest_enabled = False
         elif action:
-            await send_screen(message, "Формат: /digest on или /digest off")
+            await send_screen(message, "Выбери, включить или отключить ежедневную сводку.")
             return
         await session.commit()
         enabled = user.daily_digest_enabled
         digest_time = user.daily_digest_time
     await send_screen(message, 
         f"Ежедневная сводка: {'включена' if enabled else 'выключена'}. "
-        f"Время: {digest_time}.\nИзменить время: /digesttime 09:00"
+        f"Время: {digest_time}."
     )
 
 
@@ -57,7 +57,7 @@ async def digest_time_handler(message: Message) -> None:
         return
     time_text = (message.text or "").partition(" ")[2].strip()
     if not time_text:
-        await send_screen(message, "Укажи время в формате HH:MM, например /digesttime 09:00")
+        await send_screen(message, "Укажи время в формате HH:MM, например 09:00.")
         return
     try:
         datetime.strptime(time_text, "%H:%M")
@@ -69,11 +69,11 @@ async def digest_time_handler(message: Message) -> None:
             select(User).where(User.telegram_id == message.from_user.id)
         )).scalar_one_or_none()
         if user is None:
-            await send_screen(message, "Сначала выполни /start.")
+            await send_screen(message, "Сначала открой главное меню.")
             return
         user.daily_digest_time = time_text
         await session.commit()
-    await send_screen(message, f"Время ежедневной сводки: {time_text}. Включить её: /digest on")
+    await send_screen(message, f"Время ежедневной сводки: {time_text}.")
 
 
 @router.message(Command("timezone"))
@@ -85,17 +85,17 @@ async def set_timezone_handler(message: Message) -> None:
         async with SessionFactory() as session:
             context = await get_active_membership(session, message.from_user.id)
         zone = context[0].timezone if context else "UTC"
-        await send_screen(message, f"Текущий часовой пояс: {zone}.\nУстановить: /timezone Europe/Moscow")
+        await send_screen(message, f"Текущий часовой пояс: {zone}.")
         return
     try:
         ZoneInfo(zone_name)
     except ZoneInfoNotFoundError:
-        await send_screen(message, "Неизвестный часовой пояс. Пример: /timezone Europe/Moscow")
+        await send_screen(message, "Неизвестный часовой пояс. Укажи часовой пояс из базы IANA, например Europe/Moscow.")
         return
     async with SessionFactory() as session:
         user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
         if user is None:
-            await send_screen(message, "Сначала выполни /start.")
+            await send_screen(message, "Сначала открой главное меню.")
             return
         user.timezone = zone_name
         await session.commit()
@@ -109,7 +109,7 @@ async def add_task_handler(message: Message, state: FSMContext) -> None:
         return
     if (message.text or "").strip() == "➕ Новая задача":
         await state.set_state(NewTaskForm.title)
-        await send_screen(message, "Напиши название задачи. Отмена: /cancel")
+        await send_screen(message, "Напиши название задачи.")
         return
     raw = (message.text or "").partition(" ")[2].strip()
     due_at = None
@@ -125,12 +125,12 @@ async def add_task_handler(message: Message, state: FSMContext) -> None:
             local_time = datetime.strptime(when_text, "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo(zone_name))
             due_at = local_time.astimezone(timezone.utc)
         except (ValueError, ZoneInfoNotFoundError):
-            await send_screen(message, "Дата должна быть в формате YYYY-MM-DD HH:MM. Пример: /addtask 2026-12-23 14:00 | Позвонить клиенту")
+            await send_screen(message, "Дата должна быть в формате YYYY-MM-DD HH:MM. Например: 2026-12-23 14:00.")
             return
     else:
         title = raw
     if len(title) < 2:
-        await send_screen(message, "Напиши задачу: /addtask Позвонить Ивану\nС датой: /addtask 2026-12-23 14:00 | Позвонить Ивану")
+        await send_screen(message, "Напиши название задачи. Чтобы добавить срок, сначала укажи дату и время.")
         return
     if len(title) > 200:
         await send_screen(message, "Название задачи должно быть не длиннее 200 символов.")
@@ -174,7 +174,7 @@ async def tasks_handler(message: Message) -> None:
         tasks = await list_tasks(session, message.from_user.id)
         context = await get_active_membership(session, message.from_user.id)
     if not tasks:
-        await send_screen(message, "🎉 Активных задач нет. Добавить: /addtask Название")
+        await send_screen(message, "🎉 Активных задач нет. Нажми «Новая задача», чтобы создать первую.")
         return
     zone = ZoneInfo(context[0].timezone if context else "UTC")
     lines = ["✅ Активные задачи:"]
@@ -189,7 +189,7 @@ async def tasks_handler(message: Message) -> None:
         repeat_label = {"daily": "ежедневно", "weekly": "еженедельно", "monthly": "ежемесячно"}.get(task.recurrence_rule)
         repeat_text = f" · {repeat_label} до {task.recurrence_until.strftime('%d.%m.%Y')}" if repeat_label and task.recurrence_until else ""
         lines.append(f"#{task.id} · {task.title} · {due}{repeat_text}")
-    lines.append("\nЗавершить: /done ID")
+    lines.append("")
     await send_screen(message, "\n".join(lines))
 
 
@@ -199,7 +199,7 @@ async def done_task_handler(message: Message) -> None:
         return
     raw_id = (message.text or "").partition(" ")[2].strip()
     if not raw_id.isdigit():
-        await send_screen(message, "Укажи номер задачи: /done 3")
+        await send_screen(message, "Укажи номер задачи.")
         return
     async with SessionFactory() as session:
         completed = await complete_task(session, message.from_user.id, int(raw_id))
@@ -212,8 +212,8 @@ async def edit_task_handler(message: Message) -> None:
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
     if len(parts) != 3 or not parts[0].isdigit():
         await send_screen(message, 
-            "Формат: /edittask ID | Новое название | YYYY-MM-DD HH:MM\n"
-            "Убрать срок: /edittask ID | Новое название | без срока"
+            "Укажи номер задачи, новое название и срок через |.\n"
+            "Чтобы убрать срок, укажи вместо него «без срока»."
         )
         return
 
@@ -253,7 +253,7 @@ async def add_recurring_task_handler(message: Message) -> None:
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
     if len(parts) != 3:
         await send_screen(message, 
-            "Формат: /addrecurring weekly 2026-12-23 14:00 | Позвонить клиенту | 2027-03-01\n"
+            "Укажи периодичность, дату и время, название задачи и дату окончания через |.\n"
             "Период: daily, weekly или monthly. Последняя дата обязательна."
         )
         return
