@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     bot_token: SecretStr
+    database_url: str = "sqlite+aiosqlite:///./salespilot.db"
     app_env: str = "development"
     log_level: str = "INFO"
 
