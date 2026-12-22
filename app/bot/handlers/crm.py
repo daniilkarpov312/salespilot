@@ -3,8 +3,10 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import Message
+from sqlalchemy import select
 
 from app.bot.keyboards.main import main_menu_keyboard
+from app.database.models import Client, Membership, User
 from app.database.session import SessionFactory
 from app.services.clients import add_client, list_clients
 
@@ -19,8 +21,31 @@ class ClientForm(StatesGroup):
 @router.message(Command("addclient"))
 @router.message(F.text == "➕ Добавить")
 async def add_client_start(message: Message, state: FSMContext) -> None:
+    await state.update_data(client_type="person")
     await state.set_state(ClientForm.name)
-    await message.answer("Как зовут клиента? Для компании укажи её название.")
+    await message.answer("Как зовут клиента? Для компании используй /addcompany.")
+
+
+@router.message(Command("addcompany"))
+async def add_company_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    raw = (message.text or "").partition(" ")[2].strip()
+    parts = [part.strip() for part in raw.split("|")]
+    if len(parts) < 1 or len(parts[0]) < 2:
+        await message.answer("Формат: /addcompany Название компании | Телефон (необязательно)")
+        return
+    phone = parts[1] if len(parts) > 1 and parts[1] else None
+    try:
+        async with SessionFactory() as session:
+            client = await add_client(
+                session, message.from_user.id, parts[0], phone,
+                client_type="company", company_name=parts[0],
+            )
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    await message.answer(f"🏢 Компания добавлена: #{client.id} · {client.name}")
 
 
 @router.message(ClientForm.name)
@@ -48,7 +73,7 @@ async def add_client_phone(message: Message, state: FSMContext) -> None:
     try:
         async with SessionFactory() as session:
             client = await add_client(session, message.from_user.id, data["name"], phone or None)
-    except ValueError as exc:
+    except (ValueError, PermissionError) as exc:
         await state.clear()
         await message.answer(str(exc))
         return
@@ -71,8 +96,52 @@ async def clients_handler(message: Message) -> None:
         await message.answer("Пока клиентов нет. Нажми «➕ Добавить», чтобы создать первого.")
         return
     lines = ["👥 Последние клиенты:"]
-    lines.extend(f"• #{client.id} {client.name}" + (f" — {client.phone}" if client.phone else "") for client in clients)
+    lines.extend(
+        f"• #{client.id} {client.name}" +
+        (f" — {client.phone}" if client.phone else "") +
+        (" · Компания" if client.client_type == "company" else "")
+        for client in clients
+    )
+    lines.append("\nПоиск: /search имя или телефон")
     await message.answer("\n".join(lines), reply_markup=main_menu_keyboard())
+
+
+@router.message(Command("search"))
+async def search_clients_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    term = (message.text or "").partition(" ")[2].strip()
+    if len(term) < 2:
+        await message.answer("Укажи минимум два символа: /search Иван")
+        return
+    async with SessionFactory() as session:
+        membership_row = (await session.execute(
+            select(User, Membership)
+            .join(Membership, Membership.user_id == User.id)
+            .where(User.telegram_id == message.from_user.id, Membership.is_active.is_(True))
+            .order_by(Membership.id)
+        )).first()
+        if membership_row is None:
+            await message.answer("Сначала выполни /start.")
+            return
+        user, membership = membership_row
+        query = select(Client).where(
+            Client.organization_id == membership.organization_id,
+            Client.is_archived.is_(False),
+            (Client.name.ilike(f"%{term}%")) | (Client.phone.ilike(f"%{term}%")) |
+            (Client.company_name.ilike(f"%{term}%")),
+        )
+        if membership.role not in {"owner", "admin"} and not membership.can_view_all_clients:
+            query = query.where(Client.owner_user_id == user.id)
+        result = await session.execute(query.order_by(Client.id.desc()).limit(15))
+        found = list(result.scalars().all())
+    if not found:
+        await message.answer("Ничего не найдено.")
+        return
+    await message.answer("\n".join(
+        ["🔎 Результаты поиска:"] +
+        [f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found]
+    ))
 
 
 @router.message(Command("cancel"))
@@ -84,16 +153,18 @@ async def cancel_handler(message: Message, state: FSMContext) -> None:
 @router.message(F.text == "🏠 Главная")
 async def home_handler(message: Message) -> None:
     await message.answer(
-        "🏠 SalesPilot\n\nБыстрые команды:\n/addclient — добавить клиента\n"
-        "/clients — список клиентов\n/tasks — задачи (следующий модуль)",
+        "🏠 SalesPilot\n\n"
+        "Быстрые команды:\n"
+        "/addclient — добавить физлицо\n"
+        "/addcompany — добавить компанию B2B\n"
+        "/clients — список клиентов\n"
+        "/search — поиск клиента\n"
+        "/adddeal — создать сделку\n"
+        "/deals — список сделок\n"
+        "/addtask — создать задачу\n"
+        "/tasks — список задач",
         reply_markup=main_menu_keyboard(),
     )
-
-
-@router.message(F.text == "✅ Задачи")
-@router.message(Command("tasks"))
-async def tasks_placeholder(message: Message) -> None:
-    await message.answer("Раздел задач готовится. Следующий модуль добавит задачи и напоминания.")
 
 
 @router.message(F.text == "👤 Профиль")
