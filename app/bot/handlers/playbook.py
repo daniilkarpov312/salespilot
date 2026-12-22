@@ -4,6 +4,8 @@ from aiogram.types import Message
 
 from app.services.sales_playbook import find_objection, list_objections
 
+from app.bot.ui import send_screen
+
 router = Router(name="playbook")
 
 
@@ -14,20 +16,20 @@ async def playbook_handler(message: Message) -> None:
     lines = ["📚 Библиотека работы с возражениями:"]
     lines.extend(f"• {item['title']} — /objection {item['key']}" for item in items)
     lines.append("\nВыбери возражение или отправь /objection и свою формулировку.")
-    await message.answer("\n".join(lines))
+    await send_screen(message, "\n".join(lines))
 
 
 @router.message(Command("objection"))
 async def objection_handler(message: Message) -> None:
     query = (message.text or "").partition(" ")[2].strip()
     if not query:
-        await message.answer("Напиши возражение. Например: /objection дорого")
+        await send_screen(message, "Напиши возражение. Например: /objection дорого")
         return
     item = find_objection(query)
     if item is None:
-        await message.answer("Не нашёл точное совпадение. Посмотри доступные темы: /playbook")
+        await send_screen(message, "Не нашёл точное совпадение. Посмотри доступные темы: /playbook")
         return
-    await message.answer(
+    await send_screen(message, 
         f"🎯 {item['title']}\n\n"
         f"**1. Как понять причину**\n{item['diagnosis']}\n\n"
         f"**2. Базовый ответ**\n{item['response']}\n\n"
