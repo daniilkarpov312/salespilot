@@ -12,7 +12,7 @@ async def test_send_screen_deletes_previous_screen_before_sending_next():
     sent = SimpleNamespace(message_id=202)
     bot = SimpleNamespace(delete_message=AsyncMock())
     message = SimpleNamespace(
-        chat=SimpleNamespace(id=1001),
+        chat=SimpleNamespace(id=1001, type="private"),
         bot=bot,
         answer=AsyncMock(return_value=sent),
     )
@@ -28,7 +28,7 @@ async def test_send_screen_deletes_previous_screen_before_sending_next():
 
 @pytest.mark.asyncio
 async def test_incoming_message_is_deleted_after_handler_finishes():
-    event = SimpleNamespace(delete=AsyncMock())
+    event = SimpleNamespace(chat=SimpleNamespace(type="private"), delete=AsyncMock())
     handler = AsyncMock(return_value="handled")
     middleware = DeleteIncomingMessageMiddleware()
 
@@ -54,7 +54,7 @@ async def test_incoming_message_is_deleted_even_if_handler_fails():
 
 @pytest.mark.asyncio
 async def test_navigation_clears_an_unfinished_form_before_handling_button():
-    event = SimpleNamespace(text="👥 Клиенты", delete=AsyncMock())
+    event = SimpleNamespace(chat=SimpleNamespace(type="private"), text="👥 Клиенты", delete=AsyncMock())
     state = SimpleNamespace(clear=AsyncMock())
     handler = AsyncMock(return_value="opened")
     middleware = DeleteIncomingMessageMiddleware()
