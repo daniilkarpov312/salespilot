@@ -38,6 +38,7 @@ def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]
         headers = [_normalize_header(value) for value in next(iterator)]
     except StopIteration:
         raise ValueError("Файл пустой.")
+    company_name_column = any(header in {"название компании", "company name"} for header in headers)
     mapping: dict[str, int] = {}
     for key, aliases in HEADER_ALIASES.items():
         for index, header in enumerate(headers):
@@ -56,7 +57,7 @@ def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]
         for key in HEADER_ALIASES:
             index = mapping.get(key)
             item[key] = str(values[index] or "").strip() if index is not None and index < len(values) else ""
-        item["type"] = "company" if item["type"].lower() in {"company", "компания", "b2b"} or item["company"] else "person"
+        item["type"] = "company" if company_name_column or item["type"].lower() in {"company", "компания", "b2b"} or item["company"] else "person"
         item["name"] = name
         item["_line"] = str(line_number)
         result.append(item)
