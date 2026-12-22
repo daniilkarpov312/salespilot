@@ -172,6 +172,8 @@ async def accept_invitation(session: AsyncSession, telegram_user, token: str):
     else:
         membership.is_active = True
         membership.role = invitation.role
+        # A reactivated member must receive only the invited role defaults.
+        membership.permissions = {}
     organization = (await session.execute(
         select(Organization).where(Organization.id == invitation.organization_id)
     )).scalar_one()
