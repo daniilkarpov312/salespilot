@@ -5,7 +5,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy import select
 
-from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard
+from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard, more_menu_keyboard
 from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
