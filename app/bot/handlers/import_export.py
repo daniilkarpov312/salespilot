@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
-from app.services.import_export import import_clients, parse_client_file
+from app.services.import_export import build_clients_xlsx, import_clients, parse_client_file
 from app.services.permissions import has_permission
 
 router = Router(name="import_export")
@@ -137,8 +137,6 @@ async def export_clients_xlsx_handler(message: Message) -> None:
             query = query.where(Client.owner_user_id == user.id)
         result = await session.execute(query.order_by(Client.id))
         clients = list(result.scalars().all())
-    from app.services.import_export import build_clients_xlsx
-
     file = BufferedInputFile(
         build_clients_xlsx(clients),
         filename="salespilot_clients.xlsx",
