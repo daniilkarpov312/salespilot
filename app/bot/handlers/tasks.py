@@ -35,7 +35,7 @@ async def tasks_handler(message: Message) -> None:
         await message.answer("🎉 Активных задач нет. Добавить: /addtask Название")
         return
     lines = ["✅ Активные задачи:"]
-    lines.extend(f"#{task.id} · {task.title} — /done{task.id}" for task in tasks)
+    lines.extend(f"#{task.id} · {task.title} — /done {task.id}" for task in tasks)
     lines.append("\nЧтобы завершить задачу: /done ID (например, /done 3).")
     await message.answer("\n".join(lines))
 
