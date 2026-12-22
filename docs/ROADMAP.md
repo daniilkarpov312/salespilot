@@ -11,7 +11,7 @@
 - [x] Team member list, role changes and permission administration
 - [x] Create and list B2C client records
 - [x] Create B2B company records with contact person, tax ID, address and industry
-- [x] Search and open client cards
+- [x] Search, filter and open client cards
 - [x] Edit client profile fields
 - [x] Client notes and note history
 - [x] Archive and restore clients
@@ -21,6 +21,7 @@
 - [x] Track successful deal close timestamps
 - [x] Create, list and complete tasks
 - [x] Task deadlines, user timezone and scheduled Telegram reminders
+- [x] Configurable daily digest per user
 - [x] Personal/team-scoped dashboard analytics
 - [x] Monthly sales targets and actual close progress
 - [x] Organization message templates with role checks
@@ -33,10 +34,10 @@
 
 ## Remaining for full SalesPilot 1.0
 - [ ] Robust upgrade migrations for databases created by earlier app versions
-- [ ] Client filters and advanced duplicate detection
-- [ ] XLSX export and configurable import field mapping
+- [ ] Advanced duplicate detection and configurable import field mapping
+- [ ] XLSX export
 - [ ] Configurable pipelines and stage management
-- [ ] Task editing, recurring tasks and daily digest
+- [ ] Task editing and recurring tasks
 - [ ] Full audit history and organization security settings
 - [ ] More complete sales analytics, conversion funnels and team-level targets
 - [ ] Expanded objection handling and sales helper library
