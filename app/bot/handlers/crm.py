@@ -2,7 +2,7 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy import select
 
 from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard
@@ -30,6 +30,14 @@ class NotesLookup(StatesGroup):
 
 class CompanyForm(StatesGroup):
     details = State()
+
+
+class ClientEditForm(StatesGroup):
+    value = State()
+
+
+class ClientNoteForm(StatesGroup):
+    value = State()
 
 
 @router.message(Command("addclient"))
@@ -182,23 +190,126 @@ async def client_detail_handler(message: Message) -> None:
     if client is None:
         await message.answer("Клиент не найден или нет доступа.")
         return
-    await message.answer(
-        f"👤 Карточка #{client.id}\n"
-        f"Имя: {client.name}\n"
-        f"Тип: {'Компания' if client.client_type == 'company' else 'Физлицо'}\n"
-        f"Телефон: {client.phone or 'не указан'}\n"
-        f"Email: {client.email or 'не указан'}\n"
-        f"Компания: {client.company_name or '—'}\n"
-        f"Контакт: {client.contact_name or '—'}\n"
-        f"ИНН: {client.tax_id or '—'}\n"
-        f"Адрес: {client.address or '—'}\n"
-        f"Сфера: {client.industry or '—'}\n"
-        f"Источник: {client.source or '—'}\n"
-        f"Город: {client.city or '—'}\n"
-        f"Комментарий: {client.comment or '—'}\n"
-        f"Статус: {client.status}\n\n"
-        f"Заметки: /notes {client.id}\nДобавить заметку: /note {client.id} | Текст"
+    await message.answer(_client_card_text(client), reply_markup=_client_card_keyboard(client.id, client.is_archived))
+
+
+
+def _client_card_text(client: Client) -> str:
+    return (
+        f"👤 Карточка #{client.id}\\n"
+        f"Имя: {client.name}\\nТелефон: {client.phone or 'не указан'}\\n"
+        f"Email: {client.email or 'не указан'}\\nКомпания: {client.company_name or '—'}\\n"
+        f"Контакт: {client.contact_name or '—'}\\nИНН: {client.tax_id or '—'}\\n"
+        f"Адрес: {client.address or '—'}\\nСфера: {client.industry or '—'}\\n"
+        f"Источник: {client.source or '—'}\\nГород: {client.city or '—'}\\n"
+        f"Комментарий: {client.comment or '—'}\\nСтатус: {client.status}"
     )
+
+
+def _client_card_keyboard(client_id: int, archived: bool = False) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✏️ Редактировать", callback_data=f"client:edit:{client_id}")],
+        [InlineKeyboardButton(text="📝 Добавить заметку", callback_data=f"client:note:{client_id}"),
+         InlineKeyboardButton(text="📚 История", callback_data=f"client:history:{client_id}")],
+        [InlineKeyboardButton(text="🗂 В архив", callback_data=f"client:archive:{client_id}:1")],
+    ])
+
+
+@router.callback_query(F.data.startswith("client:"))
+async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
+    if callback.from_user is None or callback.data is None:
+        await callback.answer()
+        return
+    parts = callback.data.split(":")
+    if len(parts) != 3 and not (len(parts) == 4 and parts[1] == "archive"):
+        await callback.answer("Некорректное действие.", show_alert=True)
+        return
+    if not parts[2].isdigit():
+        await callback.answer("Некорректный ID.", show_alert=True)
+        return
+    action, client_id = parts[1], int(parts[2])
+    async with SessionFactory() as session:
+        client = await get_client(session, callback.from_user.id, client_id)
+    if client is None:
+        await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
+        return
+    if action == "edit":
+        await state.update_data(client_id=client_id)
+        await state.set_state(ClientEditForm.value)
+        await callback.message.answer(
+            "Отправь поле и новое значение через |.\\n"
+            "Поля: name, phone, email, company_name, contact_name, tax_id, address, industry, source, city, comment, status\\n"
+            "Пример: phone | +79990000000. Отмена: /cancel"
+        )
+    elif action == "note":
+        await state.update_data(client_id=client_id)
+        await state.set_state(ClientNoteForm.value)
+        await callback.message.answer("Отправь текст заметки. Отмена: /cancel")
+    elif action == "history":
+        async with SessionFactory() as session:
+            notes = await list_client_notes(session, callback.from_user.id, client_id)
+        if not notes:
+            await callback.message.answer("История заметок пока пуста.")
+        else:
+            lines = ["📚 История заметок:"]
+            lines.extend(f"• {item.created_at:%d.%m.%Y %H:%M} — {item.details}" for item in notes)
+            await callback.message.answer("\\n".join(lines))
+    elif action == "archive":
+        try:
+            async with SessionFactory() as session:
+                changed = await set_client_archived(session, callback.from_user.id, client_id, True)
+        except (ValueError, PermissionError) as exc:
+            await callback.answer(str(exc), show_alert=True)
+            return
+        if changed:
+            await callback.message.answer("Клиент перемещён в архив.")
+        else:
+            await callback.answer("Не удалось изменить архив.", show_alert=True)
+    await callback.answer()
+
+
+@router.message(ClientEditForm.value)
+async def client_edit_value_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    raw = (message.text or "").split("|", 1)
+    if len(raw) != 2:
+        await message.answer("Формат: поле | новое значение. Например: phone | +79990000000")
+        return
+    data = await state.get_data()
+    try:
+        async with SessionFactory() as session:
+            changed = await update_client_field(session, message.from_user.id, int(data["client_id"]), raw[0].strip(), raw[1].strip())
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await message.answer(str(exc))
+        return
+    client_id = int(data["client_id"])
+    await state.clear()
+    if not changed:
+        await message.answer("Клиент не найден или нет доступа.")
+        return
+    async with SessionFactory() as session:
+        client = await get_client(session, message.from_user.id, client_id)
+    if client:
+        await message.answer("✅ Данные обновлены.\\n\\n" + _client_card_text(client), reply_markup=_client_card_keyboard(client.id))
+
+
+@router.message(ClientNoteForm.value)
+async def client_note_value_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    try:
+        async with SessionFactory() as session:
+            saved = await add_client_note(session, message.from_user.id, int(data["client_id"]), message.text or "")
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await message.answer(str(exc))
+        return
+    client_id = int(data["client_id"])
+    await state.clear()
+    await message.answer(f"📝 Заметка сохранена для клиента #{client_id}." if saved else "Клиент не найден или нет доступа.")
 
 
 @router.message(Command("editclient"))
