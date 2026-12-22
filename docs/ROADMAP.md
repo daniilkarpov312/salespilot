@@ -30,15 +30,13 @@
 - [x] Permission-protected organization audit log command
 - [x] SQLite online backup utility with integrity check
 - [x] CSV/XLSX import parsing, preview, confirmation and duplicate-phone skip
-- [x] CSV client export with permission and row-level visibility checks
-- [x] Alembic baseline migration
-- [x] GitHub Actions compile, Ruff, app import smoke test, tests and fresh database migration validation
-- [x] Automated service, import parser, permission and organization tests
+- [x] CSV and XLSX client export with permission and row-level visibility checks
+- [x] Alembic baseline and backward-compatible upgrade migrations (including legacy database verification)
+- [x] GitHub Actions compile, Ruff, app import smoke test, pytest, startup migration, fresh database and legacy upgrade validation
+- [x] Automated service, import/export, permission, organization, pipeline, audit and backup tests
 
 ## Remaining for full SalesPilot 1.0
-- [ ] Robust upgrade migrations for databases created by earlier app versions
 - [ ] Advanced duplicate detection and configurable import field mapping
-- [ ] XLSX export
 - [ ] Multiple pipelines, stage reordering and required fields per stage
 - [ ] Task editing and recurring tasks
 - [ ] Broader audit coverage and organization security settings
