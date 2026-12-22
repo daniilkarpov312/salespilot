@@ -18,7 +18,7 @@ ALLOWED_PERMISSIONS = {
     "tasks.view_all", "tasks.create", "tasks.complete_own", "tasks.complete_all",
     "team.manage", "analytics.view_own", "analytics.view", "templates.view", "templates.manage",
     "targets.set_own", "targets.view_own", "targets.view_all", "targets.manage",
-    "pipelines.view", "pipelines.manage",
+    "pipelines.view", "pipelines.manage", "audit.view",
 }
 
 
