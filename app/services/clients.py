@@ -294,3 +294,21 @@ async def list_archived_clients(
         query = query.where(Client.owner_user_id == user.id)
     result = await session.execute(query.order_by(Client.id.desc()).limit(limit))
     return list(result.scalars().all())
+
+
+async def list_client_activity(
+    session: AsyncSession, telegram_id: int, client_id: int, limit: int = 30
+) -> list[Activity]:
+    context = await _member_context(session, telegram_id)
+    if context is None:
+        return []
+    _, _, organization = context
+    if await get_client(session, telegram_id, client_id) is None:
+        return []
+    result = await session.execute(
+        select(Activity).where(
+            Activity.organization_id == organization.id,
+            Activity.client_id == client_id,
+        ).order_by(Activity.id.desc()).limit(limit)
+    )
+    return list(result.scalars().all())
