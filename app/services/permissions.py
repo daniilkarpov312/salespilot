@@ -5,8 +5,9 @@ ROLE_DEFAULTS: dict[str, set[str]] = {
     "owner": {"*"},
     "admin": {
         "clients.view_all", "clients.create", "clients.edit_all", "clients.archive",
-        "clients.import", "clients.export", "deals.view_all", "deals.create",
-        "deals.edit_all", "tasks.view_all", "tasks.create", "tasks.complete_all",
+        "clients.import", "clients.export", "clients.transfer",
+        "deals.view_all", "deals.create", "deals.edit_all",
+        "tasks.view_all", "tasks.create", "tasks.complete_all",
         "team.manage", "analytics.view",
     },
     "manager": {
