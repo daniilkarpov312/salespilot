@@ -48,6 +48,7 @@ jobs:
           names = [command.command for command in BOT_COMMANDS]
           assert len(names) == len(set(names)), "duplicate Telegram commands"
           assert "start" in names and "help" in names
+          assert {"playbook", "objection", "edittask", "export_xlsx"} <= set(names)
           print(f"Imported bot handlers and {len(names)} Telegram commands")
           PY
       - name: Static checks
