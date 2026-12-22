@@ -232,6 +232,12 @@ def _client_list_keyboard(clients: list[Client]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def _client_return_keyboard(client_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="⬅️ К карточке клиента", callback_data=f"client:open:{client_id}")
+    ]])
+
+
 def _client_card_keyboard(client_id: int, archived: bool = False) -> InlineKeyboardMarkup:
     archive_button = InlineKeyboardButton(
         text="↩️ Восстановить из архива" if archived else "🗂 В архив",
@@ -280,6 +286,8 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         await callback.answer("Некорректное действие или ID.", show_alert=True)
         return
     action, client_id, field = parsed
+    if action in {"open", "edit", "field", "note", "notes", "history", "archive", "restore"}:
+        await state.clear()
     if action == "home":
         await state.clear()
         await callback.answer()
@@ -339,6 +347,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         ]
         rows = [[InlineKeyboardButton(text=label, callback_data=f"client:field:{client_id}:{field}")]
                 for label, field in fields]
+        rows.append([InlineKeyboardButton(text="⬅️ К карточке клиента", callback_data=f"client:open:{client_id}")])
         await send_screen(callback.message, "Выбери поле карточки для изменения:", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     elif action == "field":
         field_labels = {
@@ -352,29 +361,30 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         await state.set_state(ClientEditForm.value)
         await send_screen(callback.message, 
             f"Введи новое значение для поля «{field_labels[field]}».\n"
-            "Чтобы очистить необязательное поле, отправь «—». "
+            "Чтобы очистить необязательное поле, отправь «—». ",
+            reply_markup=_client_return_keyboard(client_id),
         )
     elif action == "note":
         await state.update_data(client_id=client_id)
         await state.set_state(ClientNoteForm.value)
-        await send_screen(callback.message, "Отправь текст заметки.")
+        await send_screen(callback.message, "Отправь текст заметки.", reply_markup=_client_return_keyboard(client_id))
     elif action == "notes":
         async with SessionFactory() as session:
             notes = await list_client_notes(session, callback.from_user.id, client_id)
         if not notes:
-            await send_screen(callback.message, "У этого клиента пока нет заметок.")
+            await send_screen(callback.message, "У этого клиента пока нет заметок.", reply_markup=_client_return_keyboard(client_id))
         else:
             lines = ["📒 Заметки клиента:"]
             lines.extend(
                 f"• {item.created_at:%d.%m.%Y %H:%M}\n{item.details}"
                 for item in notes
             )
-            await send_screen(callback.message, "\n\n".join(lines))
+            await send_screen(callback.message, "\n\n".join(lines), reply_markup=_client_return_keyboard(client_id))
     elif action == "history":
         async with SessionFactory() as session:
             events = await list_client_activity(session, callback.from_user.id, client_id)
         if not events:
-            await send_screen(callback.message, "История действий пока пуста.")
+            await send_screen(callback.message, "История действий пока пуста.", reply_markup=_client_return_keyboard(client_id))
         else:
             labels = {
                 "client.created": "Клиент создан",
@@ -389,7 +399,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
                 f"• {item.created_at:%d.%m.%Y %H:%M} — {labels.get(item.action, item.action)}: {item.details or '—'}"
                 for item in events
             )
-            await send_screen(callback.message, "\n".join(lines))
+            await send_screen(callback.message, "\n".join(lines), reply_markup=_client_return_keyboard(client_id))
     elif action == "archive":
         try:
             async with SessionFactory() as session:
