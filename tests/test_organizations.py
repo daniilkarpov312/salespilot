@@ -12,6 +12,7 @@ from app.services.audit import list_audit_events
 from app.services.pipelines import add_pipeline_stage
 from app.services.accounts import (
     accept_invitation,
+    change_member_role,
     create_invitation,
     create_organization,
     get_active_membership,
@@ -62,6 +63,15 @@ async def test_multiple_workspaces_invitation_and_switching():
         renewed_context = await get_active_membership(session, staff_tg.id)
         assert renewed_context[1].permissions == {}
         assert renewed_context[1].role == "manager"
+        renewed_context[1].permissions = {"clients.view_all": True, "team.manage": True}
+        await session.commit()
+        assert await change_member_role(session, owner_tg.id, staff_tg.id, "observer") is True
+        demoted_context = await get_active_membership(session, staff_tg.id)
+        assert demoted_context[1].role == "observer"
+        assert demoted_context[1].permissions == {}
+        from app.services.permissions import has_permission
+        assert has_permission(demoted_context[1], "clients.view_all") is False
+        assert has_permission(demoted_context[1], "team.manage") is False
 
         await switch_organization(session, owner_tg.id, team.id)
         client = await add_client(session, owner_tg.id, "Передаваемый клиент", "+79995550000")
