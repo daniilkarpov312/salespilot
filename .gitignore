@@ -2,7 +2,6 @@
 __pycache__/
 *.py[cod]
 *.so
-. Python
 .venv/
 venv/
 env/
@@ -27,3 +26,4 @@ Thumbs.db
 *.log
 data/
 backups/
+salespilot.db
