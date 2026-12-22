@@ -98,6 +98,7 @@ class Deal(Base):
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
     stage: Mapped[str] = mapped_column(String(40), default="new")
     lost_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
