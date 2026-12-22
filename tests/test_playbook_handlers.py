@@ -208,7 +208,8 @@ async def test_playbook_menu_has_clickable_objection_entries():
     ]
     assert "objection:item:дорого" in callbacks
     assert "objection:item:подумаю" in callbacks
-    assert len(callbacks) >= 9
+    assert len(callbacks) >= 10
+    assert callbacks[-1] == "objection:sales"
 
 
 @pytest.mark.asyncio
@@ -255,4 +256,22 @@ async def test_objection_back_button_returns_to_clickable_library():
         for button in row
     )
     state.set_state.assert_awaited_once()
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_objection_library_back_button_returns_to_sales_menu():
+    from app.bot.handlers.playbook import objection_sales_callback
+
+    message = SimpleNamespace(answer=AsyncMock())
+    callback = SimpleNamespace(message=message, answer=AsyncMock())
+    state = SimpleNamespace(clear=AsyncMock())
+
+    await objection_sales_callback(callback, state)
+
+    assert "Инструменты продаж" in message.answer.await_args.args[0]
+    markup = message.answer.await_args.kwargs["reply_markup"]
+    labels = [button.text for row in markup.keyboard for button in row]
+    assert "🛡 Возражения" in labels
+    state.clear.assert_awaited_once()
     callback.answer.assert_awaited_once()
