@@ -8,9 +8,6 @@ from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
 
-VALID_STAGES = {"new", "contacted", "negotiation", "proposal", "won", "lost"}
-
-
 async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, title: str,
                       amount_minor: int, currency: str = "RUB") -> Deal:
     row = await get_active_membership(session, telegram_id)
@@ -67,12 +64,13 @@ async def list_deals(session: AsyncSession, telegram_id: int, limit: int = 20) -
 
 async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: int,
                             stage: str, lost_reason: str | None = None) -> bool:
-    if stage not in VALID_STAGES:
-        raise ValueError("Неизвестный этап сделки.")
     row = await get_active_membership(session, telegram_id)
     if row is None:
         return False
-    user, membership, _ = row
+    user, membership, organization = row
+    allowed_stages = {item["key"] for item in (organization.pipeline_stages or [])}
+    if stage not in allowed_stages:
+        raise ValueError("Неизвестный этап сделки. Посмотри доступные этапы командой /stages.")
     query = select(Deal).where(
         Deal.id == deal_id,
         Deal.organization_id == membership.organization_id,
