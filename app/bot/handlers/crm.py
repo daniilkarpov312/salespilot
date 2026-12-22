@@ -35,17 +35,27 @@ async def add_client_start(message: Message, state: FSMContext) -> None:
 async def add_company_handler(message: Message) -> None:
     if message.from_user is None:
         return
-    raw = (message.text or "").partition(" ")[2].strip()
-    parts = [part.strip() for part in raw.split("|")]
+    parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
     if len(parts) < 1 or len(parts[0]) < 2:
-        await message.answer("Формат: /addcompany Название компании | Телефон (необязательно)")
+        await message.answer(
+            "Формат: /addcompany Название | Телефон | Контактное лицо | ИНН | Email | Адрес | Сфера"
+        )
         return
-    phone = parts[1] if len(parts) > 1 and parts[1] else None
+    values = (parts + [""] * 7)[:7]
     try:
         async with SessionFactory() as session:
             client = await add_client(
-                session, message.from_user.id, parts[0], phone,
-                client_type="company", company_name=parts[0],
+                session,
+                message.from_user.id,
+                values[0],
+                values[1] or None,
+                client_type="company",
+                company_name=values[0],
+                contact_name=values[2] or None,
+                tax_id=values[3] or None,
+                email=values[4] or None,
+                address=values[5] or None,
+                industry=values[6] or None,
             )
     except (ValueError, PermissionError) as exc:
         await message.answer(str(exc))
@@ -134,6 +144,12 @@ async def client_detail_handler(message: Message) -> None:
         f"Телефон: {client.phone or 'не указан'}\n"
         f"Email: {client.email or 'не указан'}\n"
         f"Компания: {client.company_name or '—'}\n"
+        f"Контакт: {client.contact_name or '—'}\n"
+        f"ИНН: {client.tax_id or '—'}\n"
+        f"Адрес: {client.address or '—'}\n"
+        f"Сфера: {client.industry or '—'}\n"
+        f"Источник: {client.source or '—'}\n"
+        f"Город: {client.city or '—'}\n"
         f"Комментарий: {client.comment or '—'}\n"
         f"Статус: {client.status}\n\n"
         f"Заметки: /notes {client.id}\nДобавить заметку: /note {client.id} | Текст"
@@ -146,7 +162,10 @@ async def edit_client_handler(message: Message) -> None:
         return
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|", 2)]
     if len(parts) != 3 or not parts[0].isdigit():
-        await message.answer("Формат: /editclient ID | поле | значение\\nПоля: name, phone, email, company_name, comment, status")
+        await message.answer(
+            "Формат: /editclient ID | поле | значение\n"
+            "Поля: name, phone, email, company_name, contact_name, tax_id, address, industry, source, city, comment, status"
+        )
         return
     try:
         async with SessionFactory() as session:
