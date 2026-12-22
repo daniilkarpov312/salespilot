@@ -2,6 +2,7 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from app.bot.keyboards.main import main_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.analytics import get_dashboard_stats
 
@@ -30,5 +31,6 @@ async def stats_handler(message: Message) -> None:
         f"✅ Открытые задачи: {stats['open_tasks']}\n"
         f"📅 На сегодня: {stats['due_today']}\n"
         f"⚠️ Просроченные: {stats['overdue']}\n"
-        f"Часовой пояс: {stats['timezone']}".replace(",", " ")
+        f"Часовой пояс: {stats['timezone']}".replace(",", " "),
+        reply_markup=main_menu_keyboard(),
     )
