@@ -48,6 +48,15 @@ async def test_multiple_workspaces_invitation_and_switching():
         assert staff_context[1].role == "manager"
         assert staff_context[2].id == team.id
 
+        staff_context[1].permissions = {"clients.view_all": True}
+        staff_context[1].is_active = False
+        await session.commit()
+        renewed_invitation = await create_invitation(session, owner_tg.id, "manager")
+        await accept_invitation(session, staff_tg, renewed_invitation.token)
+        renewed_context = await get_active_membership(session, staff_tg.id)
+        assert renewed_context[1].permissions == {}
+        assert renewed_context[1].role == "manager"
+
         await switch_organization(session, owner_tg.id, team.id)
         client = await add_client(session, owner_tg.id, "Передаваемый клиент", "+79995550000")
         assert await transfer_client(session, owner_tg.id, client.id, staff_tg.id) is True
