@@ -40,6 +40,7 @@ async def help_handler(message: Message) -> None:
         "/template_delete ID — удалить шаблон\n\n"
         "ЗАДАЧИ\n"
         "/addtask Название\n"
+        "/edittask ID | Название | YYYY-MM-DD HH:MM — изменить задачу\n"
         "/addtask YYYY-MM-DD HH:MM | Название — задача со сроком\n"
         "/tasks — список\n"
         "/done ID — завершить\n"
