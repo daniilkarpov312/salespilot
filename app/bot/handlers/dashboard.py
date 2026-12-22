@@ -1,0 +1,31 @@
+from aiogram import Router
+from aiogram.filters import Command
+from aiogram.types import Message
+
+from app.database.session import SessionFactory
+from app.services.analytics import get_dashboard_stats
+
+router = Router(name="dashboard")
+
+
+@router.message(Command("stats"))
+async def stats_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        stats = await get_dashboard_stats(session, message.from_user.id)
+    if stats is None:
+        await message.answer("Сначала выполни /start.")
+        return
+    await message.answer(
+        f"📊 Статистика · {stats['organization']}\n\n"
+        f"👥 Клиенты: {stats['clients']}\n"
+        f"💼 Сделки: {stats['deals']}\n"
+        f"🏆 Успешные: {stats['won']}\n"
+        f"💰 Продажи: {stats['won_amount']:,.2f} ₽\n"
+        f"📈 Конверсия: {stats['conversion']}%\n\n"
+        f"✅ Открытые задачи: {stats['open_tasks']}\n"
+        f"📅 На сегодня: {stats['due_today']}\n"
+        f"⚠️ Просроченные: {stats['overdue']}\n"
+        f"Часовой пояс: {stats['timezone']}".replace(",", " ")
+    )
