@@ -9,6 +9,7 @@ from app.bot.handlers.organizations import router as organizations_router
 from app.bot.handlers.start import router as start_router
 from app.bot.handlers.tasks import router as tasks_router
 from app.bot.handlers.team import router as team_router
+from app.bot.handlers.templates import router as templates_router
 
 root_router = Router()
 root_router.include_router(start_router)
@@ -17,6 +18,7 @@ root_router.include_router(organizations_router)
 root_router.include_router(team_router)
 root_router.include_router(dashboard_router)
 root_router.include_router(import_export_router)
+root_router.include_router(templates_router)
 root_router.include_router(crm_router)
 root_router.include_router(deals_router)
 root_router.include_router(tasks_router)
