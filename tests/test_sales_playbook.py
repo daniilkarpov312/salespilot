@@ -11,5 +11,18 @@ def test_sales_objection_playbook_matches_common_phrases():
     assert competitor is not None
     assert competitor["key"] == "конкуренты"
 
+    budget = find_objection("Сейчас нет бюджета на покупку")
+    assert budget is not None
+    assert budget["key"] == "нет бюджета"
+
+    approval = find_objection("Нужно согласовать с руководителем")
+    assert approval is not None
+    assert approval["key"] == "нужно согласовать"
+
     assert find_objection("совсем другая тема") is None
-    assert len(list_objections()) >= 5
+    items = list_objections()
+    assert len(items) >= 10
+    for item in items:
+        assert item["diagnosis"]
+        assert item["script"]
+        assert item["crm_action"]
