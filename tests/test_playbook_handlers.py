@@ -61,5 +61,26 @@ def test_client_card_keyboard_exposes_compact_actions():
     keyboard = _client_card_keyboard(42)
     labels = [button.text for row in keyboard.inline_keyboard for button in row]
     callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
-    assert labels == ["✏️ Редактировать", "📝 Добавить заметку", "📚 История", "🗂 В архив"]
-    assert callbacks == ["client:edit:42", "client:note:42", "client:history:42", "client:archive:42:1"]
+    assert labels == ["✏️ Редактировать", "📝 Добавить заметку", "📚 История", "📒 Заметки", "🗂 В архив"]
+    assert callbacks == [
+        "client:edit:42", "client:note:42", "client:history:42",
+        "client:notes:42", "client:archive:42",
+    ]
+
+    archived = _client_card_keyboard(42, archived=True)
+    archived_buttons = [button for row in archived.inline_keyboard for button in row]
+    assert archived_buttons[-1].text == "↩️ Восстановить из архива"
+    assert archived_buttons[-1].callback_data == "client:restore:42"
+
+
+def test_client_card_callback_parser_accepts_field_callbacks_and_rejects_bad_data():
+    from app.bot.handlers.crm import _parse_client_callback
+
+    assert _parse_client_callback("client:edit:42") == ("edit", 42, None)
+    assert _parse_client_callback("client:field:42:email") == ("field", 42, "email")
+    assert _parse_client_callback("client:archive:42") == ("archive", 42, None)
+    assert _parse_client_callback("client:restore:42") == ("restore", 42, None)
+    assert _parse_client_callback("client:field:42:unknown") is None
+    assert _parse_client_callback("client:field:not-a-number:email") is None
+    assert _parse_client_callback("client:archive:42:1") is None
+    assert _parse_client_callback("other:edit:42") is None
