@@ -275,3 +275,22 @@ async def transfer_client(
     ))
     await session.commit()
     return True
+
+
+async def list_archived_clients(
+    session: AsyncSession, telegram_id: int, limit: int = 20
+) -> list[Client]:
+    context = await _member_context(session, telegram_id)
+    if context is None:
+        return []
+    user, membership, organization = context
+    if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
+        return []
+    query = select(Client).where(
+        Client.organization_id == organization.id,
+        Client.is_archived.is_(True),
+    )
+    if not has_permission(membership, "clients.view_all"):
+        query = query.where(Client.owner_user_id == user.id)
+    result = await session.execute(query.order_by(Client.id.desc()).limit(limit))
+    return list(result.scalars().all())
