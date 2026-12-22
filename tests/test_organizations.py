@@ -48,6 +48,9 @@ async def test_multiple_workspaces_invitation_and_switching():
             await accept_invitation(session, owner_tg, invitation.token)
         joined = await accept_invitation(session, staff_tg, invitation.token)
         assert joined.id == team.id
+        owner_audit = await list_audit_events(session, owner_tg.id)
+        audit_actions = {event.action for event, _actor in owner_audit}
+        assert {"organization.created", "invitation.created", "invitation.accepted"} <= audit_actions
 
         staff_context = await get_active_membership(session, staff_tg.id)
         assert staff_context[1].role == "manager"
