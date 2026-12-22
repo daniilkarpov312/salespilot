@@ -356,7 +356,8 @@ async def home_handler(message: Message) -> None:
     await message.answer(
         f"🏠 SalesPilot · {stats['organization']}\n\n"
         f"👥 Клиенты: {stats['clients']}   💼 Сделки: {stats['deals']}\n"
-        f"✅ Задачи: {stats['open_tasks']}   ⚠️ Просрочено: {stats['overdue']}\n"
+        f"✅ Задачи: {stats['open_tasks']}   📅 Сегодня: {stats['due_today']}\n"
+        f"⚠️ Просрочено: {stats['overdue']}\n"
         f"🏆 Продажи: {stats['won_amount']:,.0f} ₽\n"
         f"📈 Конверсия: {stats['conversion']}%\n\n"
         "Быстрые действия: /addclient · /addtask · /stats".replace(",", " "),
