@@ -1,10 +1,12 @@
 from aiogram import Router
 
 from app.bot.handlers.crm import router as crm_router
+from app.bot.handlers.deals import router as deals_router
 from app.bot.handlers.start import router as start_router
 from app.bot.handlers.tasks import router as tasks_router
 
 root_router = Router()
 root_router.include_router(start_router)
 root_router.include_router(crm_router)
+root_router.include_router(deals_router)
 root_router.include_router(tasks_router)
