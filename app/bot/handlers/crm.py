@@ -233,7 +233,8 @@ async def search_clients_handler(message: Message) -> None:
             Client.organization_id == organization.id,
             Client.is_archived.is_(False),
             (Client.name.ilike(f"%{term}%")) | (Client.phone.ilike(f"%{term}%")) |
-            (Client.company_name.ilike(f"%{term}%")),
+            (Client.company_name.ilike(f"%{term}%")) | (Client.contact_name.ilike(f"%{term}%")) |
+            (Client.email.ilike(f"%{term}%")) | (Client.tax_id.ilike(f"%{term}%")),
         )
         if not has_permission(membership, "clients.view_all"):
             query = query.where(Client.owner_user_id == user.id)
