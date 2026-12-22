@@ -2,6 +2,7 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from app.bot.keyboards.main import deals_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, remove_pipeline_stage
 
