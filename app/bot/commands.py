@@ -28,6 +28,8 @@ BOT_COMMANDS = [
     BotCommand(command="tasks", description="Мои задачи"),
     BotCommand(command="done", description="Завершить задачу"),
     BotCommand(command="timezone", description="Часовой пояс и напоминания"),
+    BotCommand(command="digest", description="Ежедневная сводка"),
+    BotCommand(command="digesttime", description="Время сводки"),
     BotCommand(command="templates", description="Шаблоны сообщений"),
     BotCommand(command="template_add", description="Создать шаблон"),
     BotCommand(command="template_delete", description="Удалить шаблон"),
