@@ -14,6 +14,59 @@ from app.services.tasks import complete_task, create_task, list_tasks
 router = Router(name="tasks")
 
 
+@router.message(Command("digest"))
+async def digest_toggle_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    action = (message.text or "").partition(" ")[2].strip().lower()
+    async with SessionFactory() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == message.from_user.id)
+        )).scalar_one_or_none()
+        if user is None:
+            await message.answer("Сначала выполни /start.")
+            return
+        if action in {"on", "вкл", "включить"}:
+            user.daily_digest_enabled = True
+        elif action in {"off", "выкл", "выключить"}:
+            user.daily_digest_enabled = False
+        elif action:
+            await message.answer("Формат: /digest on или /digest off")
+            return
+        await session.commit()
+        enabled = user.daily_digest_enabled
+        digest_time = user.daily_digest_time
+    await message.answer(
+        f"Ежедневная сводка: {'включена' if enabled else 'выключена'}. "
+        f"Время: {digest_time}.\nИзменить время: /digesttime 09:00"
+    )
+
+
+@router.message(Command("digesttime"))
+async def digest_time_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    time_text = (message.text or "").partition(" ")[2].strip()
+    if not time_text:
+        await message.answer("Укажи время в формате HH:MM, например /digesttime 09:00")
+        return
+    try:
+        datetime.strptime(time_text, "%H:%M")
+    except ValueError:
+        await message.answer("Время должно быть в формате HH:MM, например 09:00.")
+        return
+    async with SessionFactory() as session:
+        user = (await session.execute(
+            select(User).where(User.telegram_id == message.from_user.id)
+        )).scalar_one_or_none()
+        if user is None:
+            await message.answer("Сначала выполни /start.")
+            return
+        user.daily_digest_time = time_text
+        await session.commit()
+    await message.answer(f"Время ежедневной сводки: {time_text}. Включить её: /digest on")
+
+
 @router.message(Command("timezone"))
 async def set_timezone_handler(message: Message) -> None:
     if message.from_user is None:
