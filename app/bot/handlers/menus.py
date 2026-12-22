@@ -34,11 +34,6 @@ async def back_to_main(message: Message) -> None:
     await message.answer("Главное меню SalesPilot", reply_markup=main_menu_keyboard())
 
 
-@router.message(F.text == "🧭 Воронка продаж")
-async def pipeline_hint(message: Message) -> None:
-    await message.answer("🧭 Воронка: /stages · Создать этап: /addstage key | Название")
-
-
 TECHNIQUES = {
     "🧩 SPIN": (
         "SPIN: вопросы помогают клиенту самому увидеть ценность решения.",
