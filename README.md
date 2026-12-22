@@ -58,7 +58,7 @@ SalesPilot 1.0 находится в активной разработке. Ре
 - `/stages`, `/addstage key | Название`, `/removestage key` — настройка воронки.
 - `/addtask Название` — задача без срока.
 - `/addtask YYYY-MM-DD HH:MM | Название` — задача со сроком.
-- `/tasks`, `/done ID`, `/edittask ID | Название | YYYY-MM-DD HH:MM`, `/timezone Europe/Moscow`.
+- `/tasks`, `/done ID`, `/edittask ID | Название | YYYY-MM-DD HH:MM`, `/addrecurring weekly YYYY-MM-DD HH:MM | Название | YYYY-MM-DD`, `/timezone Europe/Moscow`.
 - `/stats`, `/settarget СУММА`, `/settarget TELEGRAM_ID СУММА`, `/target` — аналитика и месячные планы.
 - `/digest on|off`, `/digesttime 09:00` — ежедневная сводка.
 - `/templates`, `/template_add Название | Текст`, `/template ID`.
