@@ -180,9 +180,8 @@ async def clients_handler(message: Message) -> None:
     lines.append("Передать: /transfer CLIENT_ID TELEGRAM_ID")
     await message.answer(
         "\n".join(lines),
-        reply_markup=clients_menu_keyboard(),
+        reply_markup=_client_list_keyboard(clients),
     )
-    await message.answer("Открой карточку клиента:", reply_markup=_client_list_keyboard(clients))
 
 
 @router.message(Command("client"))
