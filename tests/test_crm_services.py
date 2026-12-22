@@ -1,0 +1,45 @@
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from app.database.base import Base
+from app.database import models  # noqa: F401
+from app.services.accounts import get_or_create_user
+from app.services.clients import add_client, list_clients
+from app.services.deals import create_deal, list_deals
+from app.services.tasks import complete_task, create_task, list_tasks
+
+
+@pytest.mark.asyncio
+async def test_personal_workspace_client_deal_and_task_flow():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    telegram_user = SimpleNamespace(id=777001, username="tester", first_name="Тест")
+
+    async with factory() as session:
+        user, organization = await get_or_create_user(session, telegram_user)
+        assert user.telegram_id == 777001
+        assert organization.kind == "personal"
+
+        client = await add_client(session, telegram_user.id, "Иван Петров", "+79990000000")
+        clients = await list_clients(session, telegram_user.id)
+        assert len(clients) == 1
+        assert clients[0].name == "Иван Петров"
+
+        deal = await create_deal(session, telegram_user.id, client.id, "Тестовая сделка", 1250000)
+        deals = await list_deals(session, telegram_user.id)
+        assert len(deals) == 1
+        assert deals[0].id == deal.id
+        assert deals[0].amount_minor == 1250000
+
+        task = await create_task(session, telegram_user.id, "Позвонить клиенту")
+        tasks = await list_tasks(session, telegram_user.id)
+        assert len(tasks) == 1
+        assert tasks[0].id == task.id
+        assert await complete_task(session, telegram_user.id, task.id) is True
+        assert await list_tasks(session, telegram_user.id) == []
+
+    await engine.dispose()
