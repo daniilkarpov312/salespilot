@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -6,7 +8,8 @@ from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
 
-async def create_task(session: AsyncSession, telegram_id: int, title: str) -> Task:
+async def create_task(session: AsyncSession, telegram_id: int, title: str,
+                      due_at: datetime | None = None) -> Task:
     row = await get_active_membership(session, telegram_id)
     if row is None:
         raise ValueError("Сначала выполните /start.")
@@ -17,6 +20,7 @@ async def create_task(session: AsyncSession, telegram_id: int, title: str) -> Ta
         organization_id=membership.organization_id,
         owner_user_id=user.id,
         title=title.strip(),
+        due_at=due_at,
     )
     session.add(task)
     await session.flush()
@@ -43,7 +47,7 @@ async def list_tasks(session: AsyncSession, telegram_id: int, limit: int = 20) -
     )
     if not has_permission(membership, "tasks.view_all"):
         query = query.where(Task.owner_user_id == user.id)
-    result = await session.execute(query.order_by(Task.id.desc()).limit(limit))
+    result = await session.execute(query.order_by(Task.due_at.is_(None), Task.due_at, Task.id.desc()).limit(limit))
     return list(result.scalars().all())
 
 
