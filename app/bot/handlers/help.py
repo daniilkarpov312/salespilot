@@ -54,7 +54,7 @@ async def help_handler(message: Message) -> None:
         "/invite manager — приглашение\n"
         "/members — сотрудники\n"
         "/grant ID permission true|false — права\n"
-        "/audit — журнал действий (владелец/администратор)",
-        "/playbook — библиотека возражений",
+        "/audit — журнал действий (владелец/администратор)\n"
+        "/playbook — библиотека возражений\n"
         "/objection текст — подсказка по возражению"
     )
