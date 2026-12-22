@@ -51,5 +51,6 @@ async def help_handler(message: Message) -> None:
         "/switch ID — переключить пространство\n"
         "/invite manager — приглашение\n"
         "/members — сотрудники\n"
-        "/grant ID permission true|false — права"
+        "/grant ID permission true|false — права\n"
+        "/audit — журнал действий (владелец/администратор)"
     )
