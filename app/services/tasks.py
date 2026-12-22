@@ -77,3 +77,52 @@ async def complete_task(session: AsyncSession, telegram_id: int, task_id: int) -
     ))
     await session.commit()
     return True
+
+async def update_task(
+    session: AsyncSession,
+    telegram_id: int,
+    task_id: int,
+    title: str | None = None,
+    due_at: datetime | None = None,
+    clear_due: bool = False,
+) -> bool:
+    if title is None and due_at is None and not clear_due:
+        raise ValueError("Укажи новое название или срок задачи.")
+    if title is not None:
+        title = title.strip()
+        if not 2 <= len(title) <= 200:
+            raise ValueError("Название задачи должно содержать от 2 до 200 символов.")
+
+    row = await get_active_membership(session, telegram_id)
+    if row is None:
+        return False
+    user, membership, organization = row
+    if not (has_permission(membership, "tasks.edit_own") or has_permission(membership, "tasks.edit_all")):
+        raise PermissionError("У твоей роли нет права редактировать задачи.")
+
+    query = select(Task).where(
+        Task.id == task_id,
+        Task.organization_id == organization.id,
+        Task.status == "open",
+    )
+    if not has_permission(membership, "tasks.edit_all"):
+        query = query.where(Task.owner_user_id == user.id)
+    task = (await session.execute(query)).scalar_one_or_none()
+    if task is None:
+        return False
+
+    if title is not None:
+        task.title = title
+    if clear_due:
+        task.due_at = None
+    elif due_at is not None:
+        task.due_at = due_at
+
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=user.id,
+        action="task.updated",
+        details=f"Обновлена задача #{task.id}: {task.title}",
+    ))
+    await session.commit()
+    return True
