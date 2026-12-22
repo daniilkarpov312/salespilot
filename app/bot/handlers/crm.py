@@ -28,6 +28,10 @@ class NotesLookup(StatesGroup):
     client_id = State()
 
 
+class CompanyForm(StatesGroup):
+    details = State()
+
+
 @router.message(Command("addclient"))
 @router.message(F.text.in_({"➕ Добавить", "➕ Добавить клиента"}))
 async def add_client_start(message: Message, state: FSMContext) -> None:
@@ -36,8 +40,13 @@ async def add_client_start(message: Message, state: FSMContext) -> None:
 
 
 @router.message(Command("addcompany"))
-async def add_company_handler(message: Message) -> None:
+@router.message(F.text == "🏢 Добавить компанию")
+async def add_company_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
+        return
+    if (message.text or "").strip() == "🏢 Добавить компанию":
+        await state.set_state(CompanyForm.details)
+        await message.answer("Введи данные через | в формате:\\nНазвание | Телефон | Контактное лицо | ИНН | Email | Адрес | Сфера\\nОбязательное поле — название. Отмена: /cancel")
         return
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
     if len(parts) < 1 or len(parts[0]) < 2:
@@ -65,6 +74,38 @@ async def add_company_handler(message: Message) -> None:
         await message.answer(str(exc))
         return
     await message.answer(f"🏢 Компания добавлена: #{client.id} · {client.name}")
+
+
+@router.message(CompanyForm.details)
+async def add_company_details(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    parts = [part.strip() for part in (message.text or "").split("|")]
+    if not parts or len(parts[0]) < 2:
+        await message.answer("Укажи название компании и остальные поля через |. Попробуй ещё раз.")
+        return
+    values = (parts + [""] * 7)[:7]
+    try:
+        async with SessionFactory() as session:
+            client = await add_client(
+                session,
+                message.from_user.id,
+                values[0],
+                values[1] or None,
+                client_type="company",
+                company_name=values[0],
+                contact_name=values[2] or None,
+                tax_id=values[3] or None,
+                email=values[4] or None,
+                address=values[5] or None,
+                industry=values[6] or None,
+            )
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await message.answer(str(exc))
+        return
+    await state.clear()
+    await message.answer(f"🏢 Компания добавлена: #{client.id} · {client.name}", reply_markup=clients_menu_keyboard())
 
 
 @router.message(ClientForm.name)
