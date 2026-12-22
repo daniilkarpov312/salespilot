@@ -31,7 +31,7 @@ async def more_menu(message: Message) -> None:
     await send_screen(message, "⚙️ Дополнительные функции", reply_markup=more_menu_keyboard())
 
 
-@router.message(F.text == "⬅️ Главное меню")
+@router.message(F.text.in_({"⬅️ Главное меню", "🏠 Главная"}))
 async def back_to_main(message: Message) -> None:
     await send_screen(message, "Главное меню SalesPilot", reply_markup=main_menu_keyboard())
 
