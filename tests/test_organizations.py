@@ -30,6 +30,7 @@ async def test_multiple_workspaces_invitation_and_switching():
 
     async with factory() as session:
         _, personal = await get_or_create_user(session, owner_tg)
+        personal_client = await add_client(session, owner_tg.id, "Личный клиент", "+79990001111")
         team = await create_organization(session, owner_tg.id, "Команда тест")
         active = await get_active_membership(session, owner_tg.id)
         assert active[2].id == team.id
@@ -37,6 +38,7 @@ async def test_multiple_workspaces_invitation_and_switching():
         assert await switch_organization(session, owner_tg.id, personal.id) is True
         assert (await get_active_membership(session, owner_tg.id))[2].id == personal.id
         assert await switch_organization(session, owner_tg.id, team.id) is True
+        assert await list_clients(session, owner_tg.id) == []
 
         invitation = await create_invitation(session, owner_tg.id, "manager")
         joined = await accept_invitation(session, staff_tg, invitation.token)
