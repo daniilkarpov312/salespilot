@@ -8,6 +8,8 @@ from app.database.session import SessionFactory
 from app.services.accounts import change_member_role, get_active_membership
 from app.services.permissions import has_permission
 
+from app.bot.ui import send_screen
+
 router = Router(name="team")
 
 ALLOWED_PERMISSIONS = {
@@ -47,14 +49,14 @@ async def members_handler(message: Message) -> None:
             )
             rows = result.all()
     except (ValueError, PermissionError) as exc:
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
     lines = [f"👥 Команда · {organization.name}"]
     for user, member in rows:
         lines.append(f"• {user.first_name or user.username or user.telegram_id} · ID {user.telegram_id} · {member.role}")
     lines.append("\nИзменить права: /grant TELEGRAM_ID permission true|false")
     lines.append("Изменить роль: /setrole TELEGRAM_ID manager|observer")
-    await message.answer("\n".join(lines))
+    await send_screen(message, "\n".join(lines))
 
 
 @router.message(Command("grant"))
@@ -63,7 +65,7 @@ async def grant_permission_handler(message: Message) -> None:
         return
     parts = (message.text or "").split()
     if len(parts) != 4 or not parts[1].isdigit() or parts[2] not in ALLOWED_PERMISSIONS or parts[3].lower() not in {"true", "false"}:
-        await message.answer("Формат: /grant TELEGRAM_ID clients.view_all true|false\nСписок команды: /members")
+        await send_screen(message, "Формат: /grant TELEGRAM_ID clients.view_all true|false\nСписок команды: /members")
         return
     target_telegram_id = int(parts[1])
     permission = parts[2]
@@ -100,9 +102,9 @@ async def grant_permission_handler(message: Message) -> None:
             ))
             await session.commit()
     except (ValueError, PermissionError) as exc:
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
-    await message.answer(f"✅ Право {permission} для пользователя {target_telegram_id}: {'включено' if value else 'выключено'}.")
+    await send_screen(message, f"✅ Право {permission} для пользователя {target_telegram_id}: {'включено' if value else 'выключено'}.")
 
 
 @router.message(Command("setrole"))
@@ -111,7 +113,7 @@ async def set_role_handler(message: Message) -> None:
         return
     parts = (message.text or "").split()
     if len(parts) != 3 or not parts[1].isdigit() or parts[2] not in {"admin", "manager", "observer"}:
-        await message.answer("Формат: /setrole TELEGRAM_ID admin|manager|observer")
+        await send_screen(message, "Формат: /setrole TELEGRAM_ID admin|manager|observer")
         return
     try:
         async with SessionFactory() as session:
@@ -119,9 +121,9 @@ async def set_role_handler(message: Message) -> None:
                 session, message.from_user.id, int(parts[1]), parts[2]
             )
     except (ValueError, PermissionError) as exc:
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
-    await message.answer(
+    await send_screen(message, 
         f"✅ Роль пользователя {parts[1]} изменена на {parts[2]}. "
         "Индивидуальные права сброшены к настройкам новой роли."
     )
