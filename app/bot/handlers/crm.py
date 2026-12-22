@@ -10,7 +10,10 @@ from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.analytics import get_dashboard_stats
-from app.services.clients import add_client, list_clients, set_client_archived, transfer_client
+from app.services.clients import (
+    add_client, add_client_note, get_client, list_client_notes,
+    list_clients, set_client_archived, transfer_client,
+)
 from app.services.permissions import has_permission
 
 router = Router(name="crm")
@@ -104,10 +107,73 @@ async def clients_handler(message: Message) -> None:
         (" · Компания" if client.client_type == "company" else "")
         for client in clients
     )
-    lines.append("\nПоиск: /search имя или телефон")
+    lines.append("\nКарточка: /client ID · Заметка: /note ID | Текст")
+    lines.append("Поиск: /search имя или телефон")
     lines.append("Архив: /archive ID · Восстановить: /restore ID")
     lines.append("Передать: /transfer CLIENT_ID TELEGRAM_ID")
     await message.answer("\n".join(lines), reply_markup=main_menu_keyboard())
+
+
+@router.message(Command("client"))
+async def client_detail_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    raw_id = (message.text or "").partition(" ")[2].strip()
+    if not raw_id.isdigit():
+        await message.answer("Формат: /client ID")
+        return
+    async with SessionFactory() as session:
+        client = await get_client(session, message.from_user.id, int(raw_id))
+    if client is None:
+        await message.answer("Клиент не найден или нет доступа.")
+        return
+    await message.answer(
+        f"👤 Карточка #{client.id}\n"
+        f"Имя: {client.name}\n"
+        f"Тип: {'Компания' if client.client_type == 'company' else 'Физлицо'}\n"
+        f"Телефон: {client.phone or 'не указан'}\n"
+        f"Email: {client.email or 'не указан'}\n"
+        f"Компания: {client.company_name or '—'}\n"
+        f"Комментарий: {client.comment or '—'}\n"
+        f"Статус: {client.status}\n\n"
+        f"Заметки: /notes {client.id}\nДобавить заметку: /note {client.id} | Текст"
+    )
+
+
+@router.message(Command("note"))
+async def add_note_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    raw = (message.text or "").partition(" ")[2]
+    parts = raw.split("|", 1)
+    if len(parts) != 2 or not parts[0].strip().isdigit():
+        await message.answer("Формат: /note CLIENT_ID | Текст заметки")
+        return
+    try:
+        async with SessionFactory() as session:
+            saved = await add_client_note(session, message.from_user.id, int(parts[0]), parts[1])
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    await message.answer("📝 Заметка сохранена." if saved else "Клиент не найден или нет доступа.")
+
+
+@router.message(Command("notes"))
+async def list_notes_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    raw_id = (message.text or "").partition(" ")[2].strip()
+    if not raw_id.isdigit():
+        await message.answer("Формат: /notes CLIENT_ID")
+        return
+    async with SessionFactory() as session:
+        notes = await list_client_notes(session, message.from_user.id, int(raw_id))
+    if not notes:
+        await message.answer("Заметок нет или клиент не найден.")
+        return
+    lines = ["📝 История заметок:"]
+    lines.extend(f"• {note.created_at:%d.%m.%Y %H:%M} — {note.details}" for note in notes)
+    await message.answer("\n".join(lines))
 
 
 @router.message(Command("search"))
@@ -123,12 +189,12 @@ async def search_clients_handler(message: Message) -> None:
         if context is None:
             await message.answer("Сначала выполни /start.")
             return
-        user, membership, _ = context
+        user, membership, organization = context
         if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
             await message.answer("У тебя нет права просматривать клиентов.")
             return
         query = select(Client).where(
-            Client.organization_id == membership.organization_id,
+            Client.organization_id == organization.id,
             Client.is_archived.is_(False),
             (Client.name.ilike(f"%{term}%")) | (Client.phone.ilike(f"%{term}%")) |
             (Client.company_name.ilike(f"%{term}%")),
