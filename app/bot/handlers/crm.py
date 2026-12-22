@@ -9,6 +9,7 @@ from app.bot.keyboards.main import main_menu_keyboard
 from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
+from app.services.analytics import get_dashboard_stats
 from app.services.clients import add_client, list_clients, set_client_archived
 from app.services.permissions import has_permission
 
@@ -174,19 +175,20 @@ async def cancel_handler(message: Message, state: FSMContext) -> None:
 
 @router.message(F.text == "🏠 Главная")
 async def home_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        stats = await get_dashboard_stats(session, message.from_user.id)
+    if stats is None:
+        await message.answer("🏠 SalesPilot\n\nТвоё рабочее пространство готово. Нажми /help, чтобы увидеть команды.", reply_markup=main_menu_keyboard())
+        return
     await message.answer(
-        "🏠 SalesPilot\n\n"
-        "Быстрые команды:\n"
-        "/addclient — добавить физлицо\n"
-        "/addcompany — добавить компанию B2B\n"
-        "/clients — список клиентов\n"
-        "/search запрос — поиск клиента\n"
-        "/archive ID и /restore ID — архив\n"
-        "/adddeal ID | Название | Сумма\n"
-        "/deals — список сделок\n"
-        "/addtask Название и /tasks — задачи\n"
-        "/orgs — рабочие пространства\n"
-        "/invite manager — пригласить сотрудника",
+        f"🏠 SalesPilot · {stats['organization']}\n\n"
+        f"👥 Клиенты: {stats['clients']}   💼 Сделки: {stats['deals']}\n"
+        f"✅ Задачи: {stats['open_tasks']}   ⚠️ Просрочено: {stats['overdue']}\n"
+        f"🏆 Продажи: {stats['won_amount']:,.0f} ₽\n"
+        f"📈 Конверсия: {stats['conversion']}%\n\n"
+        "Быстрые действия: /addclient · /addtask · /stats".replace(",", " "),
         reply_markup=main_menu_keyboard(),
     )
 
