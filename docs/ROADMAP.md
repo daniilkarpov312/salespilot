@@ -20,7 +20,7 @@
 - [x] Organization-specific configurable pipeline stages
 - [x] Update deal stage and require lost reason
 - [x] Track successful deal close timestamps
-- [x] Create, list and complete tasks
+- [x] Create, list, edit and complete tasks with editable deadlines
 - [x] Task deadlines, user timezone and scheduled Telegram reminders
 - [x] Configurable daily digest per user
 - [x] Personal/team-scoped dashboard analytics
@@ -38,7 +38,7 @@
 ## Remaining for full SalesPilot 1.0
 - [ ] Advanced duplicate detection and configurable import field mapping
 - [ ] Multiple pipelines, stage reordering and required fields per stage
-- [ ] Task editing and recurring tasks
+- [ ] Recurring tasks
 - [ ] Broader audit coverage and organization security settings
 - [ ] More complete sales analytics, conversion funnels and team-level targets
 - [ ] Expanded objection handling and sales helper library
