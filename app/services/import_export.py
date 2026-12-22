@@ -18,6 +18,12 @@ HEADER_ALIASES = {
     "email": {"email", "почта", "электронная почта"},
     "type": {"type", "тип", "тип клиента"},
     "company": {"company", "компания", "организация"},
+    "contact": {"contact", "контакт", "контактное лицо"},
+    "tax_id": {"tax id", "inn", "инн"},
+    "address": {"address", "адрес"},
+    "industry": {"industry", "сфера", "отрасль"},
+    "source": {"source", "источник"},
+    "city": {"city", "город"},
     "comment": {"comment", "комментарий", "примечание"},
 }
 
@@ -92,12 +98,12 @@ async def import_clients(session: AsyncSession, telegram_id: int,
     context = await get_active_membership(session, telegram_id)
     if context is None:
         raise ValueError("Сначала выполните /start.")
-    user, membership, _ = context
+    user, membership, organization = context
     if not has_permission(membership, "clients.import"):
         raise PermissionError("У вашей роли нет права импортировать клиентов.")
     existing_result = await session.execute(
         select(Client.phone).where(
-            Client.organization_id == membership.organization_id,
+            Client.organization_id == organization.id,
             Client.phone.is_not(None),
             Client.is_archived.is_(False),
         )
@@ -113,13 +119,19 @@ async def import_clients(session: AsyncSession, telegram_id: int,
             continue
         client_type = item.get("type", "person")
         client = Client(
-            organization_id=membership.organization_id,
+            organization_id=organization.id,
             owner_user_id=user.id,
             client_type=client_type if client_type in {"person", "company"} else "person",
             name=item["name"][:200],
             phone=phone[:40] or None,
             email=item.get("email", "")[:254] or None,
             company_name=(item.get("company") or (item["name"] if client_type == "company" else ""))[:200] or None,
+            contact_name=item.get("contact", "")[:160] or None,
+            tax_id=item.get("tax_id", "")[:20] or None,
+            address=item.get("address", "")[:255] or None,
+            industry=item.get("industry", "")[:120] or None,
+            source=item.get("source", "")[:80] or None,
+            city=item.get("city", "")[:100] or None,
             comment=item.get("comment", "") or None,
         )
         session.add(client)
@@ -128,7 +140,7 @@ async def import_clients(session: AsyncSession, telegram_id: int,
             existing_phones.add(phone)
         imported += 1
     session.add(Activity(
-        organization_id=membership.organization_id,
+        organization_id=organization.id,
         actor_user_id=user.id,
         action="clients.imported",
         details=f"Импортировано: {imported}; пропущено дубликатов: {skipped}",
