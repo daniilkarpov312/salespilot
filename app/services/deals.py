@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -86,6 +88,7 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
         raise ValueError("Для проигранной сделки укажи причину: /stage ID | lost | Причина")
     deal.stage = stage
     deal.lost_reason = lost_reason.strip() if stage == "lost" and lost_reason else None
+    deal.closed_at = datetime.now(timezone.utc) if stage == "won" else None
     session.add(Activity(
         organization_id=membership.organization_id,
         actor_user_id=user.id,
