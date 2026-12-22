@@ -89,12 +89,12 @@ async def export_clients_handler(message: Message) -> None:
         if context is None:
             await message.answer("Сначала выполни /start.")
             return
-        user, membership, _ = context
+        user, membership, organization = context
         if not has_permission(membership, "clients.export"):
             await message.answer("У тебя нет права экспортировать клиентскую базу.")
             return
         query = select(Client).where(
-            Client.organization_id == membership.organization_id,
+            Client.organization_id == organization.id,
             Client.is_archived.is_(False),
         )
         if not has_permission(membership, "clients.view_all"):
@@ -103,9 +103,15 @@ async def export_clients_handler(message: Message) -> None:
         clients = list(result.scalars().all())
     output = StringIO()
     writer = csv.writer(output)
-    writer.writerow(["ID", "Тип", "Имя / Компания", "Телефон", "Email", "Комментарий"])
+    writer.writerow([
+        "ID", "Тип", "Имя / Компания", "Телефон", "Email", "Контактное лицо",
+        "ИНН", "Адрес", "Сфера", "Источник", "Город", "Комментарий",
+    ])
     for client in clients:
-        writer.writerow([client.id, client.client_type, client.name, client.phone or "",
-                         client.email or "", client.comment or ""])
+        writer.writerow([
+            client.id, client.client_type, client.name, client.phone or "", client.email or "",
+            client.contact_name or "", client.tax_id or "", client.address or "",
+            client.industry or "", client.source or "", client.city or "", client.comment or "",
+        ])
     file = BufferedInputFile(output.getvalue().encode("utf-8-sig"), filename="salespilot_clients.csv")
     await message.answer_document(file, caption=f"Экспортировано клиентов: {len(clients)}")
