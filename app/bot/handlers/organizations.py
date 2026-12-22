@@ -32,13 +32,13 @@ async def list_orgs_handler(message: Message) -> None:
     async with SessionFactory() as session:
         organizations = await list_user_organizations(session, message.from_user.id)
     if not organizations:
-        await send_screen(message, "Рабочие пространства не найдены. Выполни /start.")
+        await send_screen(message, "Рабочие пространства не найдены. Сначала открой главное меню.")
         return
     lines = ["🏢 Твои рабочие пространства:"]
     for organization, membership, active_id in organizations:
         marker = " ✓" if organization.id == active_id else ""
         lines.append(f"#{organization.id} · {organization.name} · {membership.role}{marker}")
-    lines.append("\nПереключиться: /switch ID")
+    lines.append("")
     await send_screen(message, "\n".join(lines))
 
 
@@ -48,7 +48,7 @@ async def switch_org_handler(message: Message) -> None:
         return
     raw_id = (message.text or "").partition(" ")[2].strip()
     if not raw_id.isdigit():
-        await send_screen(message, "Укажи ID организации: /orgs, затем /switch ID")
+        await send_screen(message, "Сначала открой список рабочих пространств и выбери нужную организацию.")
         return
     async with SessionFactory() as session:
         changed = await switch_organization(session, message.from_user.id, int(raw_id))
