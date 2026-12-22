@@ -54,6 +54,10 @@ async def test_multiple_workspaces_invitation_and_switching():
         staff_clients = await list_clients(session, staff_tg.id)
         assert [item.id for item in staff_clients] == [client.id]
 
+        assert await switch_organization(session, owner_tg.id, personal.id) is True
+        assert [item.id for item in await list_clients(session, owner_tg.id)] == [personal_client.id]
+        assert await switch_organization(session, owner_tg.id, team.id) is True
+
         owner = (await session.execute(select(User).where(User.telegram_id == owner_tg.id))).scalar_one()
         memberships = (await session.execute(
             select(Membership).where(Membership.user_id == owner.id)
