@@ -135,6 +135,8 @@ async def set_role_handler(message: Message) -> None:
             if actor_membership.role != "owner" and new_role == "admin":
                 raise PermissionError("Только владелец может назначать администраторов.")
             target_membership.role = new_role
+            # Role defaults change; discard old explicit grants to prevent privilege leakage.
+            target_membership.permissions = {}
             session.add(Activity(
                 organization_id=organization.id,
                 actor_user_id=actor.id,
