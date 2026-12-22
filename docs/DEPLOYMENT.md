@@ -31,6 +31,7 @@ Use the repository root as the working directory.
 
 - For PostgreSQL, enable automatic provider backups and periodically test a restore. A manual dump can be created with `pg_dump` using the provider's recommended connection settings.
 - For local SQLite development, run `python scripts/backup_sqlite.py`. The script uses SQLite's online backup API and runs an integrity check.
+- Production launch must use one worker per bot token, PostgreSQL with provider-managed backups, and a persistent worker service. Do not use an ephemeral/serverless runtime.
 - Keep backups outside the application container or on a durable storage volume.
 - Stop the bot before restoring a database file. Keep a copy of the pre-restore database.
 
