@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.database.models import Activity, Membership, User
 from app.database.session import SessionFactory
-from app.services.accounts import get_active_membership
+from app.services.accounts import change_member_role, get_active_membership
 from app.services.permissions import has_permission
 
 router = Router(name="team")
@@ -112,38 +112,15 @@ async def set_role_handler(message: Message) -> None:
     if len(parts) != 3 or not parts[1].isdigit() or parts[2] not in {"admin", "manager", "observer"}:
         await message.answer("Формат: /setrole TELEGRAM_ID admin|manager|observer")
         return
-    target_id = int(parts[1])
-    new_role = parts[2]
     try:
         async with SessionFactory() as session:
-            actor, actor_membership, organization = await _manager_context(session, message.from_user.id)
-            target_row = (await session.execute(
-                select(User, Membership)
-                .join(Membership, Membership.user_id == User.id)
-                .where(
-                    User.telegram_id == target_id,
-                    Membership.organization_id == organization.id,
-                    Membership.is_active.is_(True),
-                )
-            )).first()
-            if target_row is None:
-                raise ValueError("Сотрудник не найден.")
-            _, target_membership = target_row
-            if target_membership.role == "owner":
-                raise PermissionError("Нельзя изменить роль владельца.")
-            if actor_membership.role != "owner" and target_membership.role == "admin":
-                raise PermissionError("Администратор не может менять роль другого администратора.")
-            if actor_membership.role != "owner" and new_role == "admin":
-                raise PermissionError("Только владелец может назначать администраторов.")
-            target_membership.role = new_role
-            session.add(Activity(
-                organization_id=organization.id,
-                actor_user_id=actor.id,
-                action="membership.role_changed",
-                details=f"Пользователь {target_id}: роль {new_role}",
-            ))
-            await session.commit()
+            await change_member_role(
+                session, message.from_user.id, int(parts[1]), parts[2]
+            )
     except (ValueError, PermissionError) as exc:
         await message.answer(str(exc))
         return
-    await message.answer(f"✅ Роль пользователя {target_id} изменена на {new_role}.")
+    await message.answer(
+        f"✅ Роль пользователя {parts[1]} изменена на {parts[2]}. "
+        "Индивидуальные права сброшены к настройкам новой роли."
+    )
