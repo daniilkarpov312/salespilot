@@ -8,6 +8,8 @@ from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.deals import create_deal, list_deals, update_deal_stage
 
+from app.bot.ui import send_screen
+
 router = Router(name="deals")
 
 
@@ -24,49 +26,49 @@ async def add_deal_handler(message: Message, state: FSMContext) -> None:
         return
     if (message.text or "").strip() == "➕ Новая сделка":
         await state.set_state(NewDealForm.client_id)
-        await message.answer("Укажи ID клиента, для которого создаём сделку. Отмена: /cancel")
+        await send_screen(message, "Укажи ID клиента, для которого создаём сделку. Отмена: /cancel")
         return
     raw = (message.text or "").partition(" ")[2]
     parts = [part.strip() for part in raw.split("|")]
     if len(parts) != 3 or not parts[0].isdigit() or not parts[2].isdigit():
-        await message.answer(
+        await send_screen(message, 
             "Формат: /adddeal ID_клиента | Название сделки | Сумма_в_рублях\n"
             "Пример: /adddeal 1 | Поставка оборудования | 150000"
         )
         return
     client_id, title, amount = int(parts[0]), parts[1], int(parts[2])
     if not title or amount < 0 or amount > 2_000_000_000:
-        await message.answer("Проверь название и сумму сделки.")
+        await send_screen(message, "Проверь название и сумму сделки.")
         return
     try:
         async with SessionFactory() as session:
             deal = await create_deal(session, message.from_user.id, client_id, title, amount * 100)
     except (ValueError, PermissionError) as exc:
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
-    await message.answer(f"💼 Сделка #{deal.id} создана: {deal.title} · {amount:,} ₽".replace(",", " "))
+    await send_screen(message, f"💼 Сделка #{deal.id} создана: {deal.title} · {amount:,} ₽".replace(",", " "))
 
 
 @router.message(NewDealForm.client_id, F.text != "/cancel")
 async def new_deal_client_handler(message: Message, state: FSMContext) -> None:
     raw = (message.text or "").strip()
     if not raw.isdigit():
-        await message.answer("Нужен числовой ID клиента. Попробуй ещё раз или /cancel.")
+        await send_screen(message, "Нужен числовой ID клиента. Попробуй ещё раз или /cancel.")
         return
     await state.update_data(client_id=int(raw))
     await state.set_state(NewDealForm.title)
-    await message.answer("Введи название сделки.")
+    await send_screen(message, "Введи название сделки.")
 
 
 @router.message(NewDealForm.title, F.text != "/cancel")
 async def new_deal_title_handler(message: Message, state: FSMContext) -> None:
     title = (message.text or "").strip()
     if not 2 <= len(title) <= 200:
-        await message.answer("Название должно содержать от 2 до 200 символов.")
+        await send_screen(message, "Название должно содержать от 2 до 200 символов.")
         return
     await state.update_data(title=title)
     await state.set_state(NewDealForm.amount)
-    await message.answer("Укажи сумму сделки в рублях целым числом.")
+    await send_screen(message, "Укажи сумму сделки в рублях целым числом.")
 
 
 @router.message(NewDealForm.amount, F.text != "/cancel")
@@ -75,7 +77,7 @@ async def new_deal_amount_handler(message: Message, state: FSMContext) -> None:
         return
     raw = (message.text or "").strip().replace(" ", "")
     if not raw.isdigit() or int(raw) > 2_000_000_000:
-        await message.answer("Укажи сумму целым числом от 0 до 2 000 000 000 рублей.")
+        await send_screen(message, "Укажи сумму целым числом от 0 до 2 000 000 000 рублей.")
         return
     data = await state.get_data()
     try:
@@ -86,10 +88,10 @@ async def new_deal_amount_handler(message: Message, state: FSMContext) -> None:
             )
     except (ValueError, PermissionError) as exc:
         await state.clear()
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
     await state.clear()
-    await message.answer(f"✅ Сделка #{deal.id} создана: {deal.title} · {int(raw):,} ₽".replace(",", " "))
+    await send_screen(message, f"✅ Сделка #{deal.id} создана: {deal.title} · {int(raw):,} ₽".replace(",", " "))
 
 
 @router.message(Command("deals"))
@@ -101,7 +103,7 @@ async def deals_handler(message: Message) -> None:
         deals = await list_deals(session, message.from_user.id)
         context = await get_active_membership(session, message.from_user.id)
     if not deals:
-        await message.answer("Сделок пока нет. Создать: /adddeal ID | Название | Сумма")
+        await send_screen(message, "Сделок пока нет. Создать: /adddeal ID | Название | Сумма")
         return
     stage_labels = {item["key"]: item["label"] for item in (context[2].pipeline_stages or [])} if context else {}
     lines = ["💼 Последние сделки:"]
@@ -110,7 +112,7 @@ async def deals_handler(message: Message) -> None:
         for deal in deals
     )
     lines.append("\nЭтап: /stage ID | ключ этапа | причина (для lost). Список: /stages")
-    await message.answer("\n".join(lines))
+    await send_screen(message, "\n".join(lines))
 
 
 @router.message(Command("stage"))
@@ -119,7 +121,7 @@ async def update_stage_handler(message: Message) -> None:
         return
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
     if len(parts) < 2 or not parts[0].isdigit():
-        await message.answer("Формат: /stage ID | этап | причина отказа (если lost)")
+        await send_screen(message, "Формат: /stage ID | этап | причина отказа (если lost)")
         return
     reason = parts[2] if len(parts) > 2 else None
     try:
@@ -128,6 +130,6 @@ async def update_stage_handler(message: Message) -> None:
                 session, message.from_user.id, int(parts[0]), parts[1], reason
             )
     except (ValueError, PermissionError) as exc:
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
-    await message.answer("Этап сделки обновлён." if changed else "Сделка не найдена или нет доступа.")
+    await send_screen(message, "Этап сделки обновлён." if changed else "Сделка не найдена или нет доступа.")
