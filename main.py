@@ -7,6 +7,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 
 from app.bot.commands import BOT_COMMANDS
 from app.bot.handlers.router import root_router
+from app.bot.ui import DeleteIncomingMessageMiddleware
 from app.config import get_settings
 from app.database.session import close_database, init_database
 from app.scheduler import create_scheduler
@@ -24,6 +25,7 @@ async def main() -> None:
         default=DefaultBotProperties(),
     )
     dispatcher = Dispatcher(storage=MemoryStorage())
+    dispatcher.message.outer_middleware(DeleteIncomingMessageMiddleware())
     dispatcher.include_router(root_router)
     scheduler = create_scheduler(bot)
     try:
