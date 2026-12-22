@@ -27,11 +27,17 @@ Use the repository root as the working directory.
 - Start command: `alembic upgrade head && python main.py`.
 - Process type: persistent worker / background process.
 
+## Backups
+
+- For PostgreSQL, enable automatic provider backups and periodically test a restore. A manual dump can be created with `pg_dump` using the provider's recommended connection settings.
+- For local SQLite development, run `python scripts/backup_sqlite.py`. The script uses SQLite's online backup API and runs an integrity check.
+- Keep backups outside the application container or on a durable storage volume.
+- Stop the bot before restoring a database file. Keep a copy of the pre-restore database.
+
 ## Operational notes
 
 - Keep exactly one polling worker active per bot token. Multiple pollers using the same token can conflict.
 - Use PostgreSQL for production. SQLite is intended for local development or a single persistent instance with a durable disk.
-- Configure automatic PostgreSQL backups at the hosting provider.
 - Keep secrets out of GitHub files and build logs.
 - The current release uses in-memory FSM storage; an app restart clears an unfinished multi-step client/import conversation. Persistent Redis FSM storage is a later hardening task.
-- Before a public launch, test invitation, access control, import and reminder flows with a dedicated test organization.
+- Before a public launch, test invitation, access control, import, pipeline and reminder flows with a dedicated test organization.
