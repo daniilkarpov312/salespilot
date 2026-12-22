@@ -11,6 +11,27 @@ SalesPilot is a long-running Telegram polling worker. The hosting platform must 
 
 Do not commit a real `.env` file or Telegram token.
 
+## Free FadeHost deployment (Telegram polling)
+
+The bot can run on FadeHost's free Telegram worker plan. Use a persistent worker, not a sleeping web app.
+
+1. Open the FadeHost panel and create a Telegram bot project from GitHub.
+2. Connect `daniilkarpov312/salespilot` and deploy the `main` branch.
+3. Set the start command to `python main.py` (or use the repository's `Procfile` if the panel detects it).
+4. Add these environment variables in the panel:
+   - `BOT_TOKEN`: the token from BotFather.
+   - `DATABASE_URL=sqlite+aiosqlite:////data/salespilot.db`
+   - `APP_ENV=production`
+   - `LOG_LEVEL=INFO`
+5. Ensure the provider's persistent data directory is mounted at `/data`. FadeHost documents that files under `/data` survive redeploys.
+6. Deploy once, then inspect logs. The startup should complete Alembic migrations and show `SalesPilot is starting`.
+7. Send `/start` to the bot and verify that the personal workspace is created.
+8. Keep exactly one worker running for this Telegram token.
+
+The free tier currently advertises 256 MB RAM and 0.25 vCPU. This is sufficient to attempt a small single-worker launch, but memory and response latency must be monitored. The free tier does not include a separate managed PostgreSQL database; the persistent SQLite file is used for this initial single-instance launch. Make regular backups of `/data/salespilot.db` and test restoring them before storing important customer data.
+
+Never put the Telegram token in GitHub files, commit messages, screenshots, or chat messages.
+
 ## Docker deployment
 
 1. Build the repository using the included Dockerfile.
@@ -38,7 +59,7 @@ Use the repository root as the working directory.
 ## Operational notes
 
 - Keep exactly one polling worker active per bot token. Multiple pollers using the same token can conflict.
-- Use PostgreSQL for production. SQLite is intended for local development or a single persistent instance with a durable disk.
+- Use PostgreSQL for a multi-instance production deployment. SQLite is suitable for local development or the initial single-worker FadeHost deployment only when the database file is on durable persistent storage.
 - Keep secrets out of GitHub files and build logs.
 - The current release uses in-memory FSM storage; an app restart clears an unfinished multi-step client/import conversation. Persistent Redis FSM storage is a later hardening task.
 - Before a public launch, test invitation, access control, import, pipeline and reminder flows with a dedicated test organization.
