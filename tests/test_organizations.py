@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.database.models import Membership, User
+from app.services.clients import add_client, list_clients, transfer_client
 from app.services.accounts import (
     accept_invitation,
     create_invitation,
@@ -44,6 +45,12 @@ async def test_multiple_workspaces_invitation_and_switching():
         staff_context = await get_active_membership(session, staff_tg.id)
         assert staff_context[1].role == "manager"
         assert staff_context[2].id == team.id
+
+        await switch_organization(session, owner_tg.id, team.id)
+        client = await add_client(session, owner_tg.id, "Передаваемый клиент", "+79995550000")
+        assert await transfer_client(session, owner_tg.id, client.id, staff_tg.id) is True
+        staff_clients = await list_clients(session, staff_tg.id)
+        assert [item.id for item in staff_clients] == [client.id]
 
         owner = (await session.execute(select(User).where(User.telegram_id == owner_tg.id))).scalar_one()
         memberships = (await session.execute(
