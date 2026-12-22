@@ -4,6 +4,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import Message
 
+from app.bot.keyboards.main import sales_menu_keyboard
 from app.bot.ui import send_screen
 from app.services.sales_playbook import find_objection, list_objections
 
