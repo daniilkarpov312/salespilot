@@ -5,6 +5,8 @@ from aiogram.types import Message
 from app.database.session import SessionFactory
 from app.services.audit import list_audit_events
 
+from app.bot.ui import send_screen
+
 router = Router(name="audit")
 
 
@@ -16,20 +18,20 @@ async def audit_handler(message: Message) -> None:
     client_id = None
     if len(parts) == 2:
         if not parts[1].isdigit():
-            await message.answer("Формат: /audit или /audit CLIENT_ID")
+            await send_screen(message, "Формат: /audit или /audit CLIENT_ID")
             return
         client_id = int(parts[1])
     elif len(parts) > 2:
-        await message.answer("Формат: /audit или /audit CLIENT_ID")
+        await send_screen(message, "Формат: /audit или /audit CLIENT_ID")
         return
     try:
         async with SessionFactory() as session:
             events = await list_audit_events(session, message.from_user.id, client_id)
     except PermissionError as exc:
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
     if not events:
-        await message.answer("Записей нет.")
+        await send_screen(message, "Записей нет.")
         return
     lines = ["🧾 Журнал действий:"]
     for event, actor in events:
@@ -37,4 +39,4 @@ async def audit_handler(message: Message) -> None:
         actor_name = actor.first_name or actor.username or str(actor.telegram_id)
         details = f" — {event.details}" if event.details else ""
         lines.append(f"{stamp} · {actor_name} · {event.action}{details}")
-    await message.answer("\n".join(lines))
+    await send_screen(message, "\n".join(lines))
