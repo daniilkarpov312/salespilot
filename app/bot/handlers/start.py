@@ -4,7 +4,7 @@ from aiogram.types import Message
 
 from app.bot.keyboards.main import main_menu_keyboard
 from app.database.session import SessionFactory
-from app.services.accounts import get_or_create_user
+from app.services.accounts import accept_invitation, get_or_create_user
 
 router = Router(name="start")
 
@@ -12,6 +12,20 @@ router = Router(name="start")
 @router.message(CommandStart())
 async def start_handler(message: Message) -> None:
     if message.from_user is None:
+        return
+    payload = (message.text or "").partition(" ")[2].strip()
+    if payload.startswith("invite_"):
+        token = payload.removeprefix("invite_")
+        try:
+            async with SessionFactory() as session:
+                organization = await accept_invitation(session, message.from_user, token)
+        except ValueError as exc:
+            await message.answer(str(exc))
+            return
+        await message.answer(
+            f"🎉 Ты присоединился к организации «{organization.name}».",
+            reply_markup=main_menu_keyboard(),
+        )
         return
     async with SessionFactory() as session:
         _, organization = await get_or_create_user(session, message.from_user)
