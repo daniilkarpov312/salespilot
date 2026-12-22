@@ -143,7 +143,7 @@ async def add_task_handler(message: Message, state: FSMContext) -> None:
     await message.answer(f"✅ Задача #{task.id} создана: {task.title}{due_text}")
 
 
-@router.message(NewTaskForm.title)
+@router.message(NewTaskForm.title, F.text != "/cancel")
 async def new_task_title_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
