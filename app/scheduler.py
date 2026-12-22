@@ -56,14 +56,14 @@ async def send_daily_digests(bot: Bot) -> None:
                 logger.exception("Invalid timezone for user %s", user.telegram_id)
                 continue
             local_now = datetime.now(zone)
-            if local_now.strftime("%H:%M") != user.daily_digest_time:
+            if local_now.strftime("%H:%M") < user.daily_digest_time:
                 continue
             if user.last_digest_date == local_now.date():
                 continue
             context = await get_active_membership(session, user.telegram_id)
             if context is None:
                 continue
-            active_user, membership, organization = context
+            active_user, _membership, organization = context
             day_start = datetime.combine(local_now.date(), time.min, tzinfo=zone).astimezone(timezone.utc)
             next_day = datetime.combine(local_now.date() + timedelta(days=1), time.min, tzinfo=zone).astimezone(timezone.utc)
             tasks_due = await session.scalar(
