@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -98,6 +98,35 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert (await list_tasks(session, telegram_user.id))[0].due_at is None
         assert await complete_task(session, telegram_user.id, task.id) is True
         assert await list_tasks(session, telegram_user.id) == []
+
+        recurring_due = datetime.now(timezone.utc) + timedelta(days=1)
+        recurring_until = recurring_due.date() + timedelta(days=2)
+        recurring = await create_task(
+            session,
+            telegram_user.id,
+            "Ежедневный контроль",
+            recurring_due,
+            recurrence_rule="daily",
+            recurrence_until=recurring_until,
+        )
+        assert recurring.recurrence_rule == "daily"
+        assert await complete_task(session, telegram_user.id, recurring.id) is True
+        next_occurrence = (await list_tasks(session, telegram_user.id))[0]
+        assert next_occurrence.title == recurring.title
+        assert next_occurrence.recurrence_rule == "daily"
+        assert next_occurrence.due_at is not None
+        assert await complete_task(session, telegram_user.id, next_occurrence.id) is True
+        third_occurrence = (await list_tasks(session, telegram_user.id))[0]
+        assert await complete_task(session, telegram_user.id, third_occurrence.id) is True
+        assert await list_tasks(session, telegram_user.id) == []
+        with pytest.raises(ValueError, match="нужны срок"):
+            await create_task(
+                session,
+                telegram_user.id,
+                "Некорректная повторяющаяся задача",
+                recurrence_rule="weekly",
+                recurrence_until=date.today() + timedelta(days=7),
+            )
 
         assert await set_client_archived(session, telegram_user.id, client.id, True) is True
         assert len(await list_clients(session, telegram_user.id)) == 1
