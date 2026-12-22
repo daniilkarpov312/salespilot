@@ -8,14 +8,14 @@ ROLE_DEFAULTS: dict[str, set[str]] = {
         "clients.import", "clients.export", "clients.transfer",
         "deals.view_all", "deals.create", "deals.edit_all",
         "tasks.view_all", "tasks.create", "tasks.complete_all",
-        "team.manage", "analytics.view",
+        "team.manage", "analytics.view", "templates.manage", "templates.view",
     },
     "manager": {
         "clients.view_own", "clients.create", "deals.view_own", "deals.create",
         "deals.edit_own", "tasks.view_own", "tasks.create", "tasks.complete_own",
-        "analytics.view_own",
+        "analytics.view_own", "templates.view",
     },
-    "observer": {"clients.view_own", "deals.view_own", "tasks.view_own"},
+    "observer": {"clients.view_own", "deals.view_own", "tasks.view_own", "templates.view"},
 }
 
 
