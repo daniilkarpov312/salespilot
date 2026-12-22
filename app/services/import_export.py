@@ -54,6 +54,10 @@ def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]
                 mapping[key] = index
                 break
     company_profile_columns = "tax_id" in mapping and ("contact" in mapping or "industry" in mapping)
+    if "name" not in mapping and "company" in mapping:
+        # Accept common B2B spreadsheets where the company column is named simply
+        # "Компания" or "Company", without a separate name column.
+        mapping["name"] = mapping["company"]
     if "name" not in mapping:
         raise ValueError("Не найден обязательный столбец «Имя» или «Название компании».")
     result: list[dict[str, str]] = []
@@ -172,6 +176,16 @@ async def import_clients(session: AsyncSession, telegram_id: int,
     ))
     await session.commit()
     return imported, skipped
+
+
+
+def safe_csv_cell(value: object) -> object:
+    """Prevent spreadsheet formula execution when exporting untrusted text to CSV."""
+    if not isinstance(value, str):
+        return value
+    if value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
 
 def build_clients_xlsx(clients: Iterable[Client]) -> bytes:
     from openpyxl import Workbook
