@@ -212,6 +212,54 @@ async def list_notes_handler(message: Message) -> None:
     await message.answer("\n".join(lines))
 
 
+@router.message(Command("filter"))
+async def filter_clients_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) != 3 or parts[1] not in {"type", "status", "source", "city", "industry"}:
+        await message.answer(
+            "Формат: /filter type company\n"
+            "Поля: type, status, source, city, industry"
+        )
+        return
+    field, value = parts[1], parts[2].strip()
+    if not value:
+        await message.answer("Укажи значение фильтра.")
+        return
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, message.from_user.id)
+        if context is None:
+            await message.answer("Сначала выполни /start.")
+            return
+        user, membership, organization = context
+        if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
+            await message.answer("У тебя нет права просматривать клиентов.")
+            return
+        column = {
+            "type": Client.client_type,
+            "status": Client.status,
+            "source": Client.source,
+            "city": Client.city,
+            "industry": Client.industry,
+        }[field]
+        query = select(Client).where(
+            Client.organization_id == organization.id,
+            Client.is_archived.is_(False),
+            column.ilike(value) if field == "type" else column.ilike(f"%{value}%"),
+        )
+        if not has_permission(membership, "clients.view_all"):
+            query = query.where(Client.owner_user_id == user.id)
+        result = await session.execute(query.order_by(Client.id.desc()).limit(20))
+        found = list(result.scalars().all())
+    if not found:
+        await message.answer("По этому фильтру клиентов не найдено.")
+        return
+    lines = [f"🔎 Клиенты · {field}: {value}"]
+    lines.extend(f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found)
+    await message.answer("\\n".join(lines))
+
+
 @router.message(Command("search"))
 async def search_clients_handler(message: Message) -> None:
     if message.from_user is None:
