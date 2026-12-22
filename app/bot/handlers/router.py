@@ -1,0 +1,8 @@
+from aiogram import Router
+
+from app.bot.handlers.start import router as start_router
+from app.bot.handlers.crm import router as crm_router
+
+root_router = Router()
+root_router.include_router(start_router)
+root_router.include_router(crm_router)
