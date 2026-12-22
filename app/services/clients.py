@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Client
+from app.database.models import Activity, Client, Deal, Membership, Task, User
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
@@ -84,6 +84,59 @@ async def set_client_archived(session: AsyncSession, telegram_id: int, client_id
         client_id=client.id,
         action="client.archived" if archived else "client.restored",
         details=f"{'В архив' if archived else 'Восстановлен'} клиент #{client.id}: {client.name}",
+    ))
+    await session.commit()
+    return True
+
+
+async def transfer_client(session: AsyncSession, telegram_id: int,
+                          client_id: int, target_telegram_id: int) -> bool:
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
+        return False
+    actor, membership, organization = context
+    if not has_permission(membership, "clients.transfer"):
+        raise PermissionError("У твоей роли нет права передавать клиентов.")
+    target = (await session.execute(
+        select(User, Membership)
+        .join(Membership, Membership.user_id == User.id)
+        .where(
+            User.telegram_id == target_telegram_id,
+            Membership.organization_id == organization.id,
+            Membership.is_active.is_(True),
+        )
+    )).first()
+    if target is None:
+        raise ValueError("Получатель не состоит в этой организации.")
+    target_user, _ = target
+    client_query = select(Client).where(
+        Client.id == client_id,
+        Client.organization_id == organization.id,
+        Client.is_archived.is_(False),
+    )
+    if not has_permission(membership, "clients.edit_all"):
+        client_query = client_query.where(Client.owner_user_id == actor.id)
+    client = (await session.execute(client_query)).scalar_one_or_none()
+    if client is None:
+        return False
+    previous_owner_id = client.owner_user_id
+    client.owner_user_id = target_user.id
+    related_deals = await session.execute(
+        select(Deal).where(Deal.organization_id == organization.id, Deal.client_id == client.id)
+    )
+    for deal in related_deals.scalars():
+        deal.owner_user_id = target_user.id
+    related_tasks = await session.execute(
+        select(Task).where(Task.organization_id == organization.id, Task.client_id == client.id, Task.status == "open")
+    )
+    for task in related_tasks.scalars():
+        task.owner_user_id = target_user.id
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=actor.id,
+        client_id=client.id,
+        action="client.transferred",
+        details=f"Клиент #{client.id} передан пользователю {target_telegram_id}; прежний владелец ID {previous_owner_id}",
     ))
     await session.commit()
     return True
