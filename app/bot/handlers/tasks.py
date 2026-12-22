@@ -15,6 +15,7 @@ router = Router(name="tasks")
 
 
 @router.message(Command("digest"))
+@router.message(F.text == "⏰ Напоминания")
 async def digest_toggle_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -94,6 +95,7 @@ async def set_timezone_handler(message: Message) -> None:
 
 
 @router.message(Command("addtask"))
+@router.message(F.text == "➕ Новая задача")
 async def add_task_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -132,6 +134,7 @@ async def add_task_handler(message: Message) -> None:
 
 
 @router.message(Command("tasks"))
+@router.message(F.text == "📋 Мои задачи")
 @router.message(F.text == "✅ Задачи")
 async def tasks_handler(message: Message) -> None:
     if message.from_user is None:
