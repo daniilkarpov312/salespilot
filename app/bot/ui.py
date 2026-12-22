@@ -3,7 +3,9 @@ from __future__ import annotations
 import logging
 
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import Message
+from aiogram.types import Message, ReplyKeyboardMarkup
+
+from app.bot.keyboards.main import main_menu_keyboard
 
 logger = logging.getLogger(__name__)
 
@@ -18,8 +20,9 @@ NAVIGATION_BUTTONS = {
     "❓ Помощь", "⬅️ Главное меню", "⬅️ К продажам",
 }
 
-# One replaceable screen per private chat/user for the lifetime of the bot process.
+# One replaceable screen and the last section keyboard per private chat/user.
 _screen_messages: dict[int, int] = {}
+_screen_reply_markups: dict[int, ReplyKeyboardMarkup] = {}
 
 
 async def send_screen(message: Message, text: str, **kwargs):
@@ -27,6 +30,11 @@ async def send_screen(message: Message, text: str, **kwargs):
     if not hasattr(message, "chat") or message.chat.type != "private":
         return await message.answer(text, **kwargs)
     key = message.chat.id
+    supplied_markup = kwargs.get("reply_markup")
+    if isinstance(supplied_markup, ReplyKeyboardMarkup):
+        _screen_reply_markups[key] = supplied_markup
+    elif "reply_markup" not in kwargs:
+        kwargs["reply_markup"] = _screen_reply_markups.setdefault(key, main_menu_keyboard())
     previous_id = _screen_messages.get(key)
     if previous_id is not None:
         try:
