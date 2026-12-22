@@ -79,6 +79,12 @@ async def create_organization(session: AsyncSession, telegram_id: int, name: str
         can_manage_team=True,
     ))
     user.active_organization_id = organization.id
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=user.id,
+        action="organization.created",
+        details=f"Создано рабочее пространство: {organization.name}",
+    ))
     await session.commit()
     return organization
 
@@ -129,6 +135,12 @@ async def create_invitation(session: AsyncSession, telegram_id: int, role: str =
         expires_at=datetime.now(timezone.utc) + timedelta(days=7),
     )
     session.add(invitation)
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=user.id,
+        action="invitation.created",
+        details=f"Создано приглашение для роли {role}; срок действия 7 дней",
+    ))
     await session.commit()
     return invitation
 
@@ -232,5 +244,11 @@ async def accept_invitation(session: AsyncSession, telegram_user, token: str):
     invitation.accepted_by_user_id = user.id
     invitation.accepted_at = datetime.now(timezone.utc)
     invitation.is_active = False
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=user.id,
+        action="invitation.accepted",
+        details=f"Пользователь присоединился к организации с ролью {membership.role}",
+    ))
     await session.commit()
     return organization
