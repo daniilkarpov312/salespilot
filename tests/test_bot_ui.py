@@ -50,3 +50,17 @@ async def test_incoming_message_is_deleted_even_if_handler_fails():
     with pytest.raises(RuntimeError, match="handler failure"):
         await middleware(failing_handler, event, {})
     event.delete.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_navigation_clears_an_unfinished_form_before_handling_button():
+    event = SimpleNamespace(text="👥 Клиенты", delete=AsyncMock())
+    state = SimpleNamespace(clear=AsyncMock())
+    handler = AsyncMock(return_value="opened")
+    middleware = DeleteIncomingMessageMiddleware()
+
+    result = await middleware(handler, event, {"state": state})
+
+    assert result == "opened"
+    state.clear.assert_awaited_once()
+    handler.assert_awaited_once_with(event, {"state": state})
