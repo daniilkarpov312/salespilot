@@ -11,4 +11,4 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
 
 COPY . .
 
-CMD ["sh", "-c", "alembic upgrade head && python main.py"]
+CMD ["python", "main.py"]
