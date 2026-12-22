@@ -14,6 +14,8 @@ from app.services.accounts import get_active_membership
 from app.services.import_export import build_clients_xlsx, import_clients, parse_client_file, safe_csv_cell
 from app.services.permissions import has_permission
 
+from app.bot.ui import send_screen
+
 router = Router(name="import_export")
 
 
@@ -24,7 +26,7 @@ class ImportState(StatesGroup):
 @router.message(Command("import"))
 @router.message(F.text == "📥 Импорт")
 async def import_help_handler(message: Message) -> None:
-    await message.answer("Для импорта отправь сюда файл .xlsx или .csv (до 5 МБ). Перед загрузкой будет предпросмотр.")
+    await send_screen(message, "Для импорта отправь сюда файл .xlsx или .csv (до 5 МБ). Перед загрузкой будет предпросмотр.")
 
 
 @router.message(F.document)
@@ -34,27 +36,27 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
     document = message.document
     filename = document.file_name or ""
     if not filename.lower().endswith((".xlsx", ".csv")):
-        await message.answer("Пришли файл .xlsx или .csv. Максимальный размер — 5 МБ.")
+        await send_screen(message, "Пришли файл .xlsx или .csv. Максимальный размер — 5 МБ.")
         return
     if document.file_size and document.file_size > 5 * 1024 * 1024:
-        await message.answer("Файл больше 5 МБ. Уменьши его и попробуй снова.")
+        await send_screen(message, "Файл больше 5 МБ. Уменьши его и попробуй снова.")
         return
     buffer = BytesIO()
     try:
         await message.bot.download(document.file_id, destination=buffer)
         rows = parse_client_file(filename, buffer.getvalue())
     except ValueError as exc:
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
     except Exception:
-        await message.answer("Не удалось загрузить файл. Попробуй ещё раз.")
+        await send_screen(message, "Не удалось загрузить файл. Попробуй ещё раз.")
         return
     await state.update_data(import_rows=rows)
     await state.set_state(ImportState.confirm)
     lines = [f"📥 Найдено записей: {len(rows)}", "Предварительный просмотр:"]
     lines.extend(f"• {item['name']} · {item.get('phone') or 'без телефона'}" for item in rows[:5])
     lines.append("\nПодтвердить импорт? Ответь «Да» или «Нет».")
-    await message.answer("\n".join(lines))
+    await send_screen(message, "\n".join(lines))
 
 
 @router.message(ImportState.confirm, F.text.casefold().in_({"да", "yes", "подтвердить"}))
@@ -68,16 +70,16 @@ async def confirm_import_handler(message: Message, state: FSMContext) -> None:
             imported, skipped = await import_clients(session, message.from_user.id, rows)
     except (ValueError, PermissionError) as exc:
         await state.clear()
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
     await state.clear()
-    await message.answer(f"✅ Импорт завершён. Добавлено: {imported}. Пропущено дубликатов: {skipped}.")
+    await send_screen(message, f"✅ Импорт завершён. Добавлено: {imported}. Пропущено дубликатов: {skipped}.")
 
 
 @router.message(ImportState.confirm, F.text.casefold().in_({"нет", "no", "отмена"}))
 async def cancel_import_handler(message: Message, state: FSMContext) -> None:
     await state.clear()
-    await message.answer("Импорт отменён.")
+    await send_screen(message, "Импорт отменён.")
 
 
 @router.message(Command("export"))
@@ -88,11 +90,11 @@ async def export_clients_handler(message: Message) -> None:
     async with SessionFactory() as session:
         context = await get_active_membership(session, message.from_user.id)
         if context is None:
-            await message.answer("Сначала выполни /start.")
+            await send_screen(message, "Сначала выполни /start.")
             return
         user, membership, organization = context
         if not has_permission(membership, "clients.export"):
-            await message.answer("У тебя нет права экспортировать клиентскую базу.")
+            await send_screen(message, "У тебя нет права экспортировать клиентскую базу.")
             return
         query = select(Client).where(
             Client.organization_id == organization.id,
@@ -127,11 +129,11 @@ async def export_clients_xlsx_handler(message: Message) -> None:
     async with SessionFactory() as session:
         context = await get_active_membership(session, message.from_user.id)
         if context is None:
-            await message.answer("Сначала выполни /start.")
+            await send_screen(message, "Сначала выполни /start.")
             return
         user, membership, organization = context
         if not has_permission(membership, "clients.export"):
-            await message.answer("У тебя нет права экспортировать клиентскую базу.")
+            await send_screen(message, "У тебя нет права экспортировать клиентскую базу.")
             return
         query = select(Client).where(
             Client.organization_id == organization.id,
