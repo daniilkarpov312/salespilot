@@ -11,7 +11,7 @@ async def _member_context(session: AsyncSession, telegram_id: int):
 
 
 async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: str | None = None,
-                     client_type: str = "person", company_name: str | None = None) -> Client:
+                     client_type: str = "person", company_name: str | None = None,\n                     email: str | None = None, contact_name: str | None = None,\n                     tax_id: str | None = None, address: str | None = None,\n                     industry: str | None = None, source: str | None = None,\n                     city: str | None = None) -> Client:
     row = await _member_context(session, telegram_id)
     if row is None:
         raise ValueError("Сначала выполните /start.")
@@ -77,7 +77,7 @@ async def get_client(session: AsyncSession, telegram_id: int, client_id: int) ->
 
 async def update_client_field(session: AsyncSession, telegram_id: int, client_id: int,
                               field: str, value: str) -> bool:
-    fields = {"name", "phone", "email", "company_name", "comment", "status"}
+    fields = {"name", "phone", "email", "company_name", "contact_name", "tax_id", "address", "industry", "source", "city", "comment", "status"}
     if field not in fields:
         raise ValueError("Поле должно быть: name, phone, email, company_name, comment или status.")
     context = await _member_context(session, telegram_id)
@@ -97,7 +97,7 @@ async def update_client_field(session: AsyncSession, telegram_id: int, client_id
     if client is None:
         return False
     clean_value = value.strip()
-    limits = {"name": 200, "phone": 40, "email": 254, "company_name": 200, "comment": 4000, "status": 30}
+    limits = {"name": 200, "phone": 40, "email": 254, "company_name": 200, "contact_name": 160, "tax_id": 20, "address": 255, "industry": 120, "source": 80, "city": 100, "comment": 4000, "status": 30}
     if len(clean_value) > limits[field] or (field in {"name", "status"} and not clean_value):
         raise ValueError("Проверь значение поля: пустое значение или превышение длины.")
     setattr(client, field, clean_value or None)
