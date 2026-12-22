@@ -1,0 +1,71 @@
+from aiogram import Router
+from aiogram.filters import Command
+from aiogram.types import Message
+
+from app.database.session import SessionFactory
+from app.services.accounts import create_invitation, create_organization, list_user_organizations, switch_organization
+
+router = Router(name="organizations")
+
+
+@router.message(Command("orgcreate"))
+async def create_org_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    name = (message.text or "").partition(" ")[2].strip()
+    try:
+        async with SessionFactory() as session:
+            organization = await create_organization(session, message.from_user.id, name)
+    except ValueError as exc:
+        await message.answer(str(exc))
+        return
+    await message.answer(f"🏢 Организация «{organization.name}» создана и выбрана активной.")
+
+
+@router.message(Command("orgs"))
+async def list_orgs_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        organizations = await list_user_organizations(session, message.from_user.id)
+    if not organizations:
+        await message.answer("Рабочие пространства не найдены. Выполни /start.")
+        return
+    lines = ["🏢 Твои рабочие пространства:"]
+    for organization, membership, active_id in organizations:
+        marker = " ✓" if organization.id == active_id else ""
+        lines.append(f"#{organization.id} · {organization.name} · {membership.role}{marker}")
+    lines.append("\nПереключиться: /switch ID")
+    await message.answer("\n".join(lines))
+
+
+@router.message(Command("switch"))
+async def switch_org_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    raw_id = (message.text or "").partition(" ")[2].strip()
+    if not raw_id.isdigit():
+        await message.answer("Укажи ID организации: /orgs, затем /switch ID")
+        return
+    async with SessionFactory() as session:
+        changed = await switch_organization(session, message.from_user.id, int(raw_id))
+    await message.answer("Рабочее пространство переключено." if changed else "Организация не найдена или нет доступа.")
+
+
+@router.message(Command("invite"))
+async def invite_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    role = (message.text or "").partition(" ")[2].strip().lower() or "manager"
+    try:
+        async with SessionFactory() as session:
+            invitation = await create_invitation(session, message.from_user.id, role)
+        bot_user = await message.bot.get_me()
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    link = f"https://t.me/{bot_user.username}?start=invite_{invitation.token}"
+    await message.answer(
+        f"Приглашение создано на 7 дней. Роль: {role}.\n"
+        "Отправь эту ссылку сотруднику:\n" + link
+    )
