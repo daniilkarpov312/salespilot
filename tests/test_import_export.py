@@ -20,3 +20,15 @@ def test_reject_csv_without_name_column():
 def test_reject_unsupported_file():
     with pytest.raises(ValueError, match="только файлы"):
         parse_client_file("clients.txt", b"hello")
+
+
+def test_parse_company_profile_columns():
+    data = (
+        "Название компании;Телефон;Контактное лицо;ИНН;Адрес;Сфера;Город\n"
+        "ООО Ромашка;+79990000000;Иванов Иван;7700000000;Москва;IT;Москва\n"
+    ).encode()
+    rows = parse_client_file("companies.csv", data)
+    assert rows[0]["type"] == "company"
+    assert rows[0]["contact"] == "Иванов Иван"
+    assert rows[0]["tax_id"] == "7700000000"
+    assert rows[0]["industry"] == "IT"
