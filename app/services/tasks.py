@@ -14,6 +14,8 @@ async def create_task(session: AsyncSession, telegram_id: int, title: str) -> Ta
     if row is None:
         raise ValueError("Сначала выполните /start.")
     user, membership = row
+    if membership.role not in {"owner", "admin", "manager"}:
+        raise PermissionError("У вашей роли нет права создавать задачи.")
     task = Task(
         organization_id=membership.organization_id,
         owner_user_id=user.id,
@@ -45,7 +47,7 @@ async def list_tasks(session: AsyncSession, telegram_id: int, limit: int = 20) -
         Task.organization_id == membership.organization_id,
         Task.status == "open",
     )
-    if membership.role == "manager":
+    if membership.role not in {"owner", "admin"}:
         query = query.where(Task.owner_user_id == user.id)
     result = await session.execute(query.order_by(Task.id.desc()).limit(limit))
     return list(result.scalars().all())
@@ -66,7 +68,7 @@ async def complete_task(session: AsyncSession, telegram_id: int, task_id: int) -
         Task.organization_id == membership.organization_id,
         Task.status == "open",
     )
-    if membership.role == "manager":
+    if membership.role not in {"owner", "admin"}:
         query = query.where(Task.owner_user_id == user.id)
     task = (await session.execute(query)).scalar_one_or_none()
     if task is None:
