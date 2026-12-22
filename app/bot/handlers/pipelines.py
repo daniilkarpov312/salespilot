@@ -19,13 +19,13 @@ async def stages_handler(message: Message) -> None:
     async with SessionFactory() as session:
         stages = await list_pipeline_stages(session, message.from_user.id)
     if not stages:
-        await send_screen(message, "Этапы недоступны или у тебя нет доступа.")
+        await send_screen(message, "Этапы недоступны или у тебя нет доступа.", reply_markup=deals_menu_keyboard())
         return
     lines = ["📊 Этапы воронки:"]
     lines.extend(f"• {item['key']} — {item['label']}" for item in stages)
     lines.append("")
     lines.append("")
-    await send_screen(message, "\n".join(lines))
+    await send_screen(message, "\n".join(lines), reply_markup=deals_menu_keyboard())
 
 
 @router.message(Command("addstage"))
