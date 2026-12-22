@@ -41,7 +41,7 @@ SalesPilot 1.0 находится в активной разработке. Ре
 4. При запуске бот автоматически применит миграции Alembic к базе данных.
 5. Запусти `python main.py`.
 
-SQLite используется по умолчанию только для локального тестирования. Для постоянного размещения рекомендуется PostgreSQL: укажи `postgresql+asyncpg://user:password@host:5432/salespilot` в DATABASE_URL и используй постоянное хранилище базы данных.
+Для первого запуска одного polling-worker на постоянном диске можно задать SQLite URL (например, на FadeHost: `sqlite+aiosqlite:////data/salespilot.db`). Для масштабирования и нескольких экземпляров рекомендуется PostgreSQL: укажи `postgresql+asyncpg://user:password@host:5432/salespilot` в DATABASE_URL и используй постоянное хранилище базы данных.
 
 ## Команды
 
