@@ -1,4 +1,4 @@
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -10,6 +10,7 @@ router = Router(name="deals")
 
 
 @router.message(Command("adddeal"))
+@router.message(F.text == "➕ Новая сделка")
 async def add_deal_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -35,6 +36,7 @@ async def add_deal_handler(message: Message) -> None:
 
 
 @router.message(Command("deals"))
+@router.message(F.text == "📋 Список сделок")
 async def deals_handler(message: Message) -> None:
     if message.from_user is None:
         return
