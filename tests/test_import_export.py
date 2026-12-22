@@ -35,7 +35,7 @@ def test_parse_company_profile_columns():
 
 
 def test_parse_tab_separated_csv():
-    data = "Имя\tТелефон\tТип\\nИван Петров\t+79990000000\tФизлицо\\n".encode()
+    data = "Имя\tТелефон\tТип\nИван Петров\t+79990000000\tФизлицо\n".encode()
     rows = parse_client_file("clients.csv", data)
     assert len(rows) == 1
     assert rows[0]["name"] == "Иван Петров"
