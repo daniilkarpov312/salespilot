@@ -37,3 +37,19 @@ async def test_objection_handler_handles_unknown_topic():
     message = SimpleNamespace(text="/objection совсем другое", answer=AsyncMock())
     await objection_handler(message)
     assert "Не нашёл" in message.answer.await_args.args[0]
+
+
+@pytest.mark.asyncio
+async def test_sales_techniques_include_steps_and_real_dialogue_practice():
+    from app.bot.handlers.menus import TECHNIQUES, technique_detail
+
+    assert {"🧩 SPIN", "✨ FAB", "📣 AIDA", "🤝 Выявление потребности",
+            "🔒 Закрытие сделки", "🎭 Тренировка диалога"} <= set(TECHNIQUES)
+
+    for label in TECHNIQUES:
+        message = SimpleNamespace(text=label, answer=AsyncMock())
+        await technique_detail(message)
+        message.answer.assert_awaited_once()
+        body = message.answer.await_args.args[0]
+        assert "🗣 Пример отработки:" in body
+        assert "⚠️ Важно:" in body
