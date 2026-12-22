@@ -1,0 +1,54 @@
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from app.database.base import Base
+from app.database import models  # noqa: F401
+from app.database.models import Membership, User
+from app.services.accounts import (
+    accept_invitation,
+    create_invitation,
+    create_organization,
+    get_active_membership,
+    get_or_create_user,
+    switch_organization,
+)
+
+
+@pytest.mark.asyncio
+async def test_multiple_workspaces_invitation_and_switching():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    owner_tg = SimpleNamespace(id=880001, username="owner", first_name="Owner")
+    staff_tg = SimpleNamespace(id=880002, username="staff", first_name="Staff")
+
+    async with factory() as session:
+        _, personal = await get_or_create_user(session, owner_tg)
+        team = await create_organization(session, owner_tg.id, "Команда тест")
+        active = await get_active_membership(session, owner_tg.id)
+        assert active[2].id == team.id
+
+        assert await switch_organization(session, owner_tg.id, personal.id) is True
+        assert (await get_active_membership(session, owner_tg.id))[2].id == personal.id
+        assert await switch_organization(session, owner_tg.id, team.id) is True
+
+        invitation = await create_invitation(session, owner_tg.id, "manager")
+        joined = await accept_invitation(session, staff_tg, invitation.token)
+        assert joined.id == team.id
+
+        staff_context = await get_active_membership(session, staff_tg.id)
+        assert staff_context[1].role == "manager"
+        assert staff_context[2].id == team.id
+
+        owner = (await session.execute(select(User).where(User.telegram_id == owner_tg.id))).scalar_one()
+        memberships = (await session.execute(
+            select(Membership).where(Membership.user_id == owner.id)
+        )).scalars().all()
+        assert len(memberships) == 2
+
+    await engine.dispose()
