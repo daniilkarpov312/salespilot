@@ -15,6 +15,7 @@ async def help_handler(message: Message) -> None:
         "/clients — список\n"
         "/search запрос — поиск\n"
         "/archive ID и /restore ID — архив\n"
+        "/transfer CLIENT_ID TELEGRAM_ID — передача\n"
         "/import — загрузить CSV/XLSX\n"
         "/export — экспорт CSV\n\n"
         "ПРОДАЖИ\n"
