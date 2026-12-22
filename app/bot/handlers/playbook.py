@@ -29,9 +29,12 @@ async def objection_handler(message: Message) -> None:
         return
     await message.answer(
         f"🎯 {item['title']}\n\n"
-        f"**Ответ:** {item['response']}\n\n"
-        f"**Уточняющий вопрос:** {item['question']}\n\n"
-        f"**Следующий шаг:** {item['next_step']}\n\n"
-        f"**Не стоит:** {item['avoid']}",
+        f"**1. Как понять причину**\n{item['diagnosis']}\n\n"
+        f"**2. Базовый ответ**\n{item['response']}\n\n"
+        f"**3. Пример фразы**\n{item['script']}\n\n"
+        f"**4. Уточняющий вопрос**\n{item['question']}\n\n"
+        f"**5. Следующий шаг**\n{item['next_step']}\n\n"
+        f"**Что зафиксировать в CRM**\n{item['crm_action']}\n\n"
+        f"**Чего избегать**\n{item['avoid']}",
         parse_mode="Markdown",
     )
