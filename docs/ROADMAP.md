@@ -13,15 +13,18 @@
 - [x] Create B2B company records
 - [x] Search clients by name, phone or company
 - [x] Archive and restore clients
+- [x] Transfer clients with related deals and open tasks
 - [x] Create and list deals linked to clients
 - [x] Update deal stage and require lost reason
 - [x] Create, list and complete tasks
 - [x] Task deadlines, user timezone and scheduled Telegram reminders
-- [x] Basic activity log entries for client/deal/task/membership events
+- [x] Personal/team-scoped dashboard analytics
+- [x] Organization message templates with role checks
+- [x] Basic activity log entries for client/deal/task/membership/template events
 - [x] CSV/XLSX import parsing, preview, confirmation and duplicate-phone skip
 - [x] CSV client export with permission and row-level visibility checks
 - [x] Alembic baseline migration
-- [x] GitHub Actions compile and test workflow
+- [x] GitHub Actions compile, tests and fresh database migration validation
 - [x] Automated service, import parser, permission and organization tests
 
 ## Remaining for full SalesPilot 1.0
@@ -31,9 +34,9 @@
 - [ ] XLSX export and configurable import field mapping
 - [ ] Configurable pipelines and stage management
 - [ ] Task editing, recurring tasks and daily digest
-- [ ] Client handoff and full audit history
-- [ ] Sales analytics, team reports and sales targets
-- [ ] Message templates and sales helper library
+- [ ] Full audit history and organization security settings
+- [ ] More complete sales analytics, conversion funnels and sales targets
+- [ ] Expanded objection handling and sales helper library
 - [ ] Automated backups and restore procedure
 - [ ] Production deployment guide, monitoring and end-to-end acceptance tests
 
