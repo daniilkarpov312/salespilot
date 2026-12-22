@@ -114,6 +114,8 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
     tables = set(sa.inspect(bind).get_table_names())
+    if "organizations" in tables and "pipeline_stages" in _columns("organizations"):
+        op.drop_column("organizations", "pipeline_stages")
     if "message_templates" in tables:
         op.drop_table("message_templates")
     if "sales_targets" in tables:
