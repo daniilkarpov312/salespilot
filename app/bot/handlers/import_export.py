@@ -7,8 +7,9 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import BufferedInputFile, Message
 from sqlalchemy import select
 
-from app.database.models import Client, Membership, User
+from app.database.models import Client
 from app.database.session import SessionFactory
+from app.services.accounts import get_active_membership
 from app.services.import_export import import_clients, parse_client_file
 from app.services.permissions import has_permission
 
@@ -77,16 +78,11 @@ async def export_clients_handler(message: Message) -> None:
     if message.from_user is None:
         return
     async with SessionFactory() as session:
-        row = (await session.execute(
-            select(User, Membership)
-            .join(Membership, Membership.user_id == User.id)
-            .where(User.telegram_id == message.from_user.id, Membership.is_active.is_(True))
-            .order_by(Membership.id)
-        )).first()
-        if row is None:
+        context = await get_active_membership(session, message.from_user.id)
+        if context is None:
             await message.answer("Сначала выполни /start.")
             return
-        user, membership = row
+        user, membership, _ = context
         if not has_permission(membership, "clients.export"):
             await message.answer("У тебя нет права экспортировать клиентскую базу.")
             return
