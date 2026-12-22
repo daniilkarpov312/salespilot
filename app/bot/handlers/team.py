@@ -18,6 +18,7 @@ ALLOWED_PERMISSIONS = {
     "tasks.view_all", "tasks.create", "tasks.complete_own", "tasks.complete_all",
     "team.manage", "analytics.view_own", "analytics.view", "templates.view", "templates.manage",
     "targets.set_own", "targets.view_own", "targets.view_all", "targets.manage",
+    "pipelines.view", "pipelines.manage",
 }
 
 
@@ -135,8 +136,6 @@ async def set_role_handler(message: Message) -> None:
             if actor_membership.role != "owner" and new_role == "admin":
                 raise PermissionError("Только владелец может назначать администраторов.")
             target_membership.role = new_role
-            # Role defaults change; discard old explicit grants to prevent privilege leakage.
-            target_membership.permissions = {}
             session.add(Activity(
                 organization_id=organization.id,
                 actor_user_id=actor.id,
