@@ -1,17 +1,14 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Client, Membership, User
+from app.database.models import Activity, Client
+from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
 
 async def _member_context(session: AsyncSession, telegram_id: int):
-    result = await session.execute(
-        select(User, Membership).join(Membership, Membership.user_id == User.id)
-        .where(User.telegram_id == telegram_id, Membership.is_active.is_(True))
-        .order_by(Membership.id)
-    )
-    return result.first()
+    row = await get_active_membership(session, telegram_id)
+    return (row[0], row[1]) if row else None
 
 
 async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: str | None = None,
