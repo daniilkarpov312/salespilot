@@ -30,6 +30,30 @@ jobs:
         env:
           DATABASE_URL: sqlite+aiosqlite:///./ci_migrations.db
         run: alembic upgrade head
+      - name: Verify application startup migrations
+        env:
+          BOT_TOKEN: "123456:CI_TEST_TOKEN"
+          DATABASE_URL: sqlite+aiosqlite:///./ci_startup.db
+        run: |
+          python - <<'PY'
+          import asyncio
+          import sqlite3
+
+          from app.database.session import close_database, init_database
+
+          async def main():
+              await init_database()
+              await close_database()
+
+          asyncio.run(main())
+          connection = sqlite3.connect("ci_startup.db")
+          assert connection.execute(
+              "SELECT name FROM sqlite_master WHERE type='table' AND name='sales_targets'"
+          ).fetchone()
+          user_columns = {row[1] for row in connection.execute("PRAGMA table_info(users)")}
+          assert {"timezone", "daily_digest_enabled", "daily_digest_time"} <= user_columns
+          connection.close()
+          PY
       - name: Verify upgrade from previous schema
         env:
           DATABASE_URL: sqlite+aiosqlite:///./ci_legacy.db
