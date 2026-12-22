@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models import Activity, Membership, Task, User
+from app.services.permissions import has_permission
 
 
 async def create_task(session: AsyncSession, telegram_id: int, title: str) -> Task:
@@ -14,7 +15,7 @@ async def create_task(session: AsyncSession, telegram_id: int, title: str) -> Ta
     if row is None:
         raise ValueError("Сначала выполните /start.")
     user, membership = row
-    if membership.role not in {"owner", "admin", "manager"}:
+    if not has_permission(membership, "tasks.create"):
         raise PermissionError("У вашей роли нет права создавать задачи.")
     task = Task(
         organization_id=membership.organization_id,
@@ -43,11 +44,13 @@ async def list_tasks(session: AsyncSession, telegram_id: int, limit: int = 20) -
     if row is None:
         return []
     user, membership = row
+    if not (has_permission(membership, "tasks.view_own") or has_permission(membership, "tasks.view_all")):
+        return []
     query = select(Task).where(
         Task.organization_id == membership.organization_id,
         Task.status == "open",
     )
-    if membership.role not in {"owner", "admin"}:
+    if not has_permission(membership, "tasks.view_all"):
         query = query.where(Task.owner_user_id == user.id)
     result = await session.execute(query.order_by(Task.id.desc()).limit(limit))
     return list(result.scalars().all())
@@ -68,7 +71,9 @@ async def complete_task(session: AsyncSession, telegram_id: int, task_id: int) -
         Task.organization_id == membership.organization_id,
         Task.status == "open",
     )
-    if membership.role not in {"owner", "admin"}:
+    if not has_permission(membership, "tasks.complete_all"):
+        if not has_permission(membership, "tasks.complete_own"):
+            return False
         query = query.where(Task.owner_user_id == user.id)
     task = (await session.execute(query)).scalar_one_or_none()
     if task is None:
