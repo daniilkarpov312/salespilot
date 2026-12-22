@@ -20,6 +20,19 @@ def upgrade() -> None:
     bind = op.get_bind()
     tables = set(sa.inspect(bind).get_table_names())
 
+    if "organizations" in tables and "pipeline_stages" not in _columns("organizations"):
+        op.add_column(
+            "organizations",
+            sa.Column(
+                "pipeline_stages",
+                sa.JSON(),
+                nullable=False,
+                server_default=sa.text(
+                    '\'[{"key":"new","label":"Новый"},{"key":"contacted","label":"Связались"},{"key":"negotiation","label":"Переговоры"},{"key":"proposal","label":"Предложение"},{"key":"won","label":"Успешно"},{"key":"lost","label":"Проиграно"}]\''
+                ),
+            ),
+        )
+
     if "users" in tables:
         columns = _columns("users")
         if "timezone" not in columns:
