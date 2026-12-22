@@ -8,6 +8,8 @@ BOT_COMMANDS = [
     BotCommand(command="target", description="План продаж"),
     BotCommand(command="settarget", description="Установить план"),
     BotCommand(command="audit", description="Журнал действий"),
+    BotCommand(command="playbook", description="Библиотека возражений"),
+    BotCommand(command="objection", description="Разобрать возражение"),
     BotCommand(command="addclient", description="Добавить физлицо"),
     BotCommand(command="addcompany", description="Добавить компанию"),
     BotCommand(command="clients", description="Мои клиенты"),
