@@ -1,4 +1,4 @@
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -8,6 +8,7 @@ router = Router(name="playbook")
 
 
 @router.message(Command("playbook"))
+@router.message(F.text.in_({"🛡 Возражения", "🎯 Библиотека возражений"}))
 async def playbook_handler(message: Message) -> None:
     items = list_objections()
     lines = ["📚 Библиотека работы с возражениями:"]
