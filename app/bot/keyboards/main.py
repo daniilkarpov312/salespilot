@@ -50,6 +50,15 @@ def sales_menu_keyboard() -> ReplyKeyboardMarkup:
     ], "Инструменты продаж")
 
 
+def sales_techniques_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["🧩 SPIN", "✨ FAB"],
+        ["📣 AIDA", "🤝 Выявление потребности"],
+        ["🔒 Закрытие сделки", "🎭 Тренировка диалога"],
+        ["⬅️ К продажам"],
+    ], "Выберите технику продаж")
+
+
 def more_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["👤 Профиль", "🏢 Организация"],
