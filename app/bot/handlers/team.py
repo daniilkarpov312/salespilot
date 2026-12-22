@@ -12,9 +12,9 @@ router = Router(name="team")
 
 ALLOWED_PERMISSIONS = {
     "clients.view_all", "clients.create", "clients.edit_all", "clients.archive",
-    "clients.import", "clients.export", "deals.view_all", "deals.create",
-    "deals.edit_all", "tasks.view_all", "tasks.create", "tasks.complete_all",
-    "team.manage", "analytics.view",
+    "clients.import", "clients.export", "clients.transfer",
+    "deals.view_all", "deals.create", "deals.edit_all", "tasks.view_all",
+    "tasks.create", "tasks.complete_all", "team.manage", "analytics.view",
 }
 
 
@@ -127,6 +127,8 @@ async def set_role_handler(message: Message) -> None:
             _, target_membership = target_row
             if target_membership.role == "owner":
                 raise PermissionError("Нельзя изменить роль владельца.")
+            if actor_membership.role != "owner" and target_membership.role == "admin":
+                raise PermissionError("Администратор не может менять роль другого администратора.")
             if actor_membership.role != "owner" and new_role == "admin":
                 raise PermissionError("Только владелец может назначать администраторов.")
             target_membership.role = new_role
