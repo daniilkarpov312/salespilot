@@ -12,6 +12,7 @@ from app.services.clients import add_client, add_client_note, get_client, list_c
 from app.services.deals import create_deal, list_deals, update_deal_stage
 from app.services.tasks import complete_task, create_task, list_tasks
 from app.services.templates import create_template, delete_template, get_template, list_templates
+from app.services.sales_targets import get_sales_target_progress, set_sales_target
 
 
 @pytest.mark.asyncio
@@ -63,6 +64,11 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert stats["deals"] == 1
         assert stats["won"] == 1
         assert stats["won_amount"] == 12500
+        await set_sales_target(session, telegram_user.id, 2_000_000)
+        target_progress = await get_sales_target_progress(session, telegram_user.id)
+        assert target_progress["target_minor"] == 2_000_000
+        assert target_progress["sold_minor"] == 1_250_000
+        assert target_progress["progress"] == 62
 
         due_at = datetime.now(timezone.utc) + timedelta(hours=1)
         task = await create_task(session, telegram_user.id, "Позвонить клиенту", due_at)
