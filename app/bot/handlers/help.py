@@ -1,4 +1,4 @@
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -6,6 +6,7 @@ router = Router(name="help")
 
 
 @router.message(Command("help"))
+@router.message(F.text == "❓ Помощь")
 async def help_handler(message: Message) -> None:
     await message.answer(
         "🚀 SalesPilot — быстрые команды\n\n"
