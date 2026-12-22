@@ -17,6 +17,7 @@ ALLOWED_PERMISSIONS = {
     "deals.create", "deals.edit_own", "deals.edit_all", "tasks.view_own",
     "tasks.view_all", "tasks.create", "tasks.complete_own", "tasks.complete_all",
     "team.manage", "analytics.view_own", "analytics.view", "templates.view", "templates.manage",
+    "targets.set_own", "targets.view_own", "targets.view_all", "targets.manage",
 }
 
 
