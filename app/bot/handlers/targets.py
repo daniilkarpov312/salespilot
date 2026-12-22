@@ -7,6 +7,8 @@ from aiogram.types import Message
 from app.database.session import SessionFactory
 from app.services.sales_targets import get_sales_target_progress, set_sales_target
 
+from app.bot.ui import send_screen
+
 router = Router(name="targets")
 
 
@@ -32,7 +34,7 @@ async def set_target_handler(message: Message) -> None:
         target_id = int(parts[1])
         amount_text = parts[2]
     else:
-        await message.answer("Формат: /settarget СУММА\nДля сотрудника: /settarget TELEGRAM_ID СУММА")
+        await send_screen(message, "Формат: /settarget СУММА\nДля сотрудника: /settarget TELEGRAM_ID СУММА")
         return
     try:
         amount_minor = _parse_rubles(amount_text)
@@ -41,9 +43,9 @@ async def set_target_handler(message: Message) -> None:
                 session, message.from_user.id, amount_minor, target_id
             )
     except (ValueError, PermissionError) as exc:
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
-    await message.answer(
+    await send_screen(message, 
         f"🎯 План установлен: {target.amount_target_minor / 100:,.2f} ₽ "
         f"на период {target.period_start:%d.%m}–{target.period_end:%d.%m}.".replace(",", " ")
     )
@@ -56,21 +58,21 @@ async def show_target_handler(message: Message) -> None:
     parts = (message.text or "").split()
     target_id = int(parts[1]) if len(parts) == 2 and parts[1].isdigit() else None
     if len(parts) > 2 or (len(parts) == 2 and target_id is None):
-        await message.answer("Формат: /target или /target TELEGRAM_ID")
+        await send_screen(message, "Формат: /target или /target TELEGRAM_ID")
         return
     try:
         async with SessionFactory() as session:
             progress = await get_sales_target_progress(session, message.from_user.id, target_id)
     except (ValueError, PermissionError) as exc:
-        await message.answer(str(exc))
+        await send_screen(message, str(exc))
         return
     if progress is None:
-        await message.answer("Сначала выполни /start.")
+        await send_screen(message, "Сначала выполни /start.")
         return
     if progress["target_minor"] == 0:
-        await message.answer("План на этот месяц ещё не установлен. Установить: /settarget 150000")
+        await send_screen(message, "План на этот месяц ещё не установлен. Установить: /settarget 150000")
         return
-    await message.answer(
+    await send_screen(message, 
         f"🎯 План · {progress['user']}\n"
         f"Период: {progress['period_start']:%d.%m}–{progress['period_end']:%d.%m}\n\n"
         f"План: {progress['target_minor'] / 100:,.2f} ₽\n"
