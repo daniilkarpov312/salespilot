@@ -9,6 +9,7 @@ from app.database.session import SessionFactory
 from app.services.accounts import change_member_role, get_active_membership
 from app.services.permissions import has_permission
 
+from app.bot.keyboards.main import main_menu_keyboard
 from app.bot.ui import send_screen
 
 router = Router(name="team")
@@ -57,7 +58,7 @@ async def members_handler(message: Message) -> None:
         lines.append(f"• {user.first_name or user.username or user.telegram_id} · ID {user.telegram_id} · {member.role}")
     lines.append("")
     lines.append("")
-    await send_screen(message, "\n".join(lines))
+    await send_screen(message, "\n".join(lines), reply_markup=main_menu_keyboard())
 
 
 @router.message(Command("grant"))
