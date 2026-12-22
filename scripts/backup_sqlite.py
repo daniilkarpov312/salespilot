@@ -37,6 +37,15 @@ def main() -> int:
                 print(f"Backup integrity check failed: {result}")
                 return 1
 
+    try:
+        keep_count = int(os.getenv("BACKUP_KEEP", "7"))
+    except ValueError:
+        keep_count = 7
+    keep_count = max(1, min(keep_count, 1000))
+    backups = sorted(backup_dir.glob("salespilot_*.sqlite3"), reverse=True)
+    for stale_backup in backups[keep_count:]:
+        stale_backup.unlink(missing_ok=True)
+
     print(f"Backup created: {destination}")
     return 0
 
