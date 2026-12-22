@@ -207,6 +207,10 @@ async def accept_invitation(session: AsyncSession, telegram_user, token: str):
             Membership.organization_id == invitation.organization_id,
         )
     )).scalar_one_or_none()
+    if membership is not None and membership.role == "owner":
+        raise ValueError("Ты уже владелец этого рабочего пространства.")
+    if membership is not None and membership.is_active:
+        raise ValueError("Ты уже состоишь в этом рабочем пространстве.")
     if membership is None:
         membership = Membership(
             user_id=user.id,
