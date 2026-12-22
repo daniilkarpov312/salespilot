@@ -24,18 +24,18 @@ async def playbook_handler(message: Message, state: FSMContext | None = None) ->
     lines.append("\nОпиши возражение клиента своими словами — подберу ответ и следующий шаг.")
     if state is not None:
         await state.set_state(ObjectionForm.query)
-    await send_screen(message, "\n".join(lines))
+    await send_screen(message, "\n".join(lines), reply_markup=sales_menu_keyboard())
 
 
 @router.message(ObjectionForm.query)
 async def objection_text_handler(message: Message, state: FSMContext) -> None:
     query = (message.text or "").strip()
     if not query:
-        await send_screen(message, "Напиши возражение текстом, например: «дорого» или «нужно подумать».")
+        await send_screen(message, "Напиши возражение текстом, например: «дорого» или «нужно подумать».", reply_markup=sales_menu_keyboard())
         return
     item = find_objection(query)
     if item is None:
-        await send_screen(message, "Не нашёл точное совпадение. Попробуй описать возражение другими словами.")
+        await send_screen(message, "Не нашёл точное совпадение. Попробуй описать возражение другими словами.", reply_markup=sales_menu_keyboard())
         return
     await state.clear()
     await send_screen(
@@ -49,6 +49,7 @@ async def objection_text_handler(message: Message, state: FSMContext) -> None:
         f"**Что зафиксировать в CRM**\n{item['crm_action']}\n\n"
         f"**Чего избегать**\n{item['avoid']}",
         parse_mode="Markdown",
+        reply_markup=sales_menu_keyboard(),
     )
 
 
