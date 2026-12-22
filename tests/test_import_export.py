@@ -34,7 +34,7 @@ def test_safe_csv_cell_prevents_spreadsheet_formulas():
 
 
 def test_parse_company_name_header_in_english():
-    data = "Company name,Phone,Contact\\nAcme Ltd,+12025550123,Alex\\n".encode()
+    data = "Company name,Phone,Contact\nAcme Ltd,+12025550123,Alex\n".encode()
     rows = parse_client_file("companies.csv", data)
     assert rows[0]["name"] == "Acme Ltd"
     assert rows[0]["type"] == "company"
