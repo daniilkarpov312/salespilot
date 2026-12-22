@@ -23,11 +23,11 @@ async def playbook_handler(message: Message) -> None:
 async def objection_handler(message: Message) -> None:
     query = (message.text or "").partition(" ")[2].strip()
     if not query:
-        await send_screen(message, "Напиши возражение. Например: /objection дорого")
+        await send_screen(message, "Напиши возражение своими словами, и я подберу подходящий ответ.")
         return
     item = find_objection(query)
     if item is None:
-        await send_screen(message, "Не нашёл точное совпадение. Посмотри доступные темы: /playbook")
+        await send_screen(message, "Не нашёл точное совпадение. Попробуй описать ситуацию другими словами.")
         return
     await send_screen(message, 
         f"🎯 {item['title']}\n\n"
