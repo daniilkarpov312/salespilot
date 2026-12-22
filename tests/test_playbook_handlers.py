@@ -58,6 +58,22 @@ async def test_sales_techniques_include_steps_and_real_dialogue_practice():
         assert "⚠️ Важно:" in body
 
 
+@pytest.mark.asyncio
+async def test_client_search_menu_button_prompts_for_a_query():
+    from app.bot.handlers.crm import search_clients_handler
+
+    message = SimpleNamespace(
+        text="🔎 Поиск клиента",
+        from_user=SimpleNamespace(id=123),
+        answer=AsyncMock(),
+    )
+    state = SimpleNamespace(set_state=AsyncMock())
+    await search_clients_handler(message, state)
+    state.set_state.assert_awaited_once()
+    message.answer.assert_awaited_once()
+    assert "Введи имя" in message.answer.await_args.args[0]
+
+
 def test_client_card_keyboard_exposes_compact_actions():
     from app.bot.handlers.crm import _client_card_keyboard
 
