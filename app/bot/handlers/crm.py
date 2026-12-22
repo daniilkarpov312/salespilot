@@ -234,13 +234,28 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
         return
     if action == "edit":
-        await state.update_data(client_id=client_id)
+        fields = [
+            ("Имя", "name"), ("Телефон", "phone"), ("Email", "email"),
+            ("Компания", "company_name"), ("Контакт", "contact_name"),
+            ("ИНН", "tax_id"), ("Адрес", "address"), ("Сфера", "industry"),
+            ("Источник", "source"), ("Город", "city"), ("Комментарий", "comment"),
+            ("Статус", "status"),
+        ]
+        rows = [[InlineKeyboardButton(text=label, callback_data=f"client:field:{client_id}:{field}")]
+                for label, field in fields]
+        await callback.message.answer("Выбери поле карточки для изменения:", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    elif action == "field":
+        if len(parts) != 4:
+            await callback.answer("Поле не указано.", show_alert=True)
+            return
+        field = parts[3]
+        allowed = {"name", "phone", "email", "company_name", "contact_name", "tax_id", "address", "industry", "source", "city", "comment", "status"}
+        if field not in allowed:
+            await callback.answer("Неизвестное поле.", show_alert=True)
+            return
+        await state.update_data(client_id=client_id, field=field)
         await state.set_state(ClientEditForm.value)
-        await callback.message.answer(
-            "Отправь поле и новое значение через |.\\n"
-            "Поля: name, phone, email, company_name, contact_name, tax_id, address, industry, source, city, comment, status\\n"
-            "Пример: phone | +79990000000. Отмена: /cancel"
-        )
+        await callback.message.answer(f"Введи новое значение для поля «{field}». Отмена: /cancel")
     elif action == "note":
         await state.update_data(client_id=client_id)
         await state.set_state(ClientNoteForm.value)
@@ -272,14 +287,14 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
 async def client_edit_value_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
-    raw = (message.text or "").split("|", 1)
-    if len(raw) != 2:
-        await message.answer("Формат: поле | новое значение. Например: phone | +79990000000")
+    value = (message.text or "").strip()
+    if not value:
+        await message.answer("Значение не должно быть пустым. Введи ещё раз или /cancel.")
         return
     data = await state.get_data()
     try:
         async with SessionFactory() as session:
-            changed = await update_client_field(session, message.from_user.id, int(data["client_id"]), raw[0].strip(), raw[1].strip())
+            changed = await update_client_field(session, message.from_user.id, int(data["client_id"]), data["field"], value)
     except (ValueError, PermissionError) as exc:
         await state.clear()
         await message.answer(str(exc))
