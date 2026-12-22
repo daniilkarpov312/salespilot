@@ -10,12 +10,25 @@ async def _member_context(session: AsyncSession, telegram_id: int):
     return await get_active_membership(session, telegram_id)
 
 
-async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: str | None = None,
-                     client_type: str = "person", company_name: str | None = None,\n                     email: str | None = None, contact_name: str | None = None,\n                     tax_id: str | None = None, address: str | None = None,\n                     industry: str | None = None, source: str | None = None,\n                     city: str | None = None) -> Client:
-    row = await _member_context(session, telegram_id)
-    if row is None:
+async def add_client(
+    session: AsyncSession,
+    telegram_id: int,
+    name: str,
+    phone: str | None = None,
+    client_type: str = "person",
+    company_name: str | None = None,
+    email: str | None = None,
+    contact_name: str | None = None,
+    tax_id: str | None = None,
+    address: str | None = None,
+    industry: str | None = None,
+    source: str | None = None,
+    city: str | None = None,
+) -> Client:
+    context = await _member_context(session, telegram_id)
+    if context is None:
         raise ValueError("Сначала выполните /start.")
-    user, membership, organization = row
+    user, membership, organization = context
     if not has_permission(membership, "clients.create"):
         raise PermissionError("У вашей роли нет права создавать клиентов.")
     if client_type not in {"person", "company"}:
@@ -27,6 +40,13 @@ async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: 
         name=name.strip(),
         phone=phone.strip() if phone else None,
         company_name=company_name.strip() if company_name else None,
+        email=email.strip() if email else None,
+        contact_name=contact_name.strip() if contact_name else None,
+        tax_id=tax_id.strip() if tax_id else None,
+        address=address.strip() if address else None,
+        industry=industry.strip() if industry else None,
+        source=source.strip() if source else None,
+        city=city.strip() if city else None,
     )
     session.add(client)
     await session.flush()
@@ -42,10 +62,10 @@ async def add_client(session: AsyncSession, telegram_id: int, name: str, phone: 
 
 
 async def list_clients(session: AsyncSession, telegram_id: int, limit: int = 10) -> list[Client]:
-    row = await _member_context(session, telegram_id)
-    if row is None:
+    context = await _member_context(session, telegram_id)
+    if context is None:
         return []
-    user, membership, organization = row
+    user, membership, organization = context
     if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
         return []
     query = select(Client).where(
@@ -59,10 +79,10 @@ async def list_clients(session: AsyncSession, telegram_id: int, limit: int = 10)
 
 
 async def get_client(session: AsyncSession, telegram_id: int, client_id: int) -> Client | None:
-    row = await _member_context(session, telegram_id)
-    if row is None:
+    context = await _member_context(session, telegram_id)
+    if context is None:
         return None
-    user, membership, organization = row
+    user, membership, organization = context
     if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
         return None
     query = select(Client).where(
@@ -75,11 +95,15 @@ async def get_client(session: AsyncSession, telegram_id: int, client_id: int) ->
     return (await session.execute(query)).scalar_one_or_none()
 
 
-async def update_client_field(session: AsyncSession, telegram_id: int, client_id: int,
-                              field: str, value: str) -> bool:
-    fields = {"name", "phone", "email", "company_name", "contact_name", "tax_id", "address", "industry", "source", "city", "comment", "status"}
+async def update_client_field(
+    session: AsyncSession, telegram_id: int, client_id: int, field: str, value: str
+) -> bool:
+    fields = {
+        "name", "phone", "email", "company_name", "contact_name",
+        "tax_id", "address", "industry", "source", "city", "comment", "status",
+    }
     if field not in fields:
-        raise ValueError("Поле должно быть: name, phone, email, company_name, comment или status.")
+        raise ValueError("Неизвестное поле карточки клиента.")
     context = await _member_context(session, telegram_id)
     if context is None:
         return False
@@ -97,7 +121,11 @@ async def update_client_field(session: AsyncSession, telegram_id: int, client_id
     if client is None:
         return False
     clean_value = value.strip()
-    limits = {"name": 200, "phone": 40, "email": 254, "company_name": 200, "contact_name": 160, "tax_id": 20, "address": 255, "industry": 120, "source": 80, "city": 100, "comment": 4000, "status": 30}
+    limits = {
+        "name": 200, "phone": 40, "email": 254, "company_name": 200,
+        "contact_name": 160, "tax_id": 20, "address": 255,
+        "industry": 120, "source": 80, "city": 100, "comment": 4000, "status": 30,
+    }
     if len(clean_value) > limits[field] or (field in {"name", "status"} and not clean_value):
         raise ValueError("Проверь значение поля: пустое значение или превышение длины.")
     setattr(client, field, clean_value or None)
@@ -113,10 +141,10 @@ async def update_client_field(session: AsyncSession, telegram_id: int, client_id
 
 
 async def add_client_note(session: AsyncSession, telegram_id: int, client_id: int, note: str) -> bool:
-    row = await _member_context(session, telegram_id)
-    if row is None:
+    context = await _member_context(session, telegram_id)
+    if context is None:
         return False
-    user, membership, organization = row
+    user, membership, organization = context
     if not has_permission(membership, "clients.note"):
         raise PermissionError("У твоей роли нет права добавлять заметки.")
     client_query = select(Client).where(
@@ -144,10 +172,10 @@ async def add_client_note(session: AsyncSession, telegram_id: int, client_id: in
 
 
 async def list_client_notes(session: AsyncSession, telegram_id: int, client_id: int) -> list[Activity]:
-    row = await _member_context(session, telegram_id)
-    if row is None:
+    context = await _member_context(session, telegram_id)
+    if context is None:
         return []
-    _, _, organization = row
+    _, _, organization = context
     if await get_client(session, telegram_id, client_id) is None:
         return []
     result = await session.execute(
@@ -160,12 +188,13 @@ async def list_client_notes(session: AsyncSession, telegram_id: int, client_id: 
     return list(result.scalars().all())
 
 
-async def set_client_archived(session: AsyncSession, telegram_id: int, client_id: int,
-                              archived: bool) -> bool:
-    row = await _member_context(session, telegram_id)
-    if row is None:
+async def set_client_archived(
+    session: AsyncSession, telegram_id: int, client_id: int, archived: bool
+) -> bool:
+    context = await _member_context(session, telegram_id)
+    if context is None:
         return False
-    user, membership, organization = row
+    user, membership, organization = context
     if not has_permission(membership, "clients.archive"):
         raise PermissionError("У вашей роли нет права архивировать клиентов.")
     query = select(Client).where(
@@ -190,8 +219,9 @@ async def set_client_archived(session: AsyncSession, telegram_id: int, client_id
     return True
 
 
-async def transfer_client(session: AsyncSession, telegram_id: int,
-                          client_id: int, target_telegram_id: int) -> bool:
+async def transfer_client(
+    session: AsyncSession, telegram_id: int, client_id: int, target_telegram_id: int
+) -> bool:
     context = await _member_context(session, telegram_id)
     if context is None:
         return False
@@ -228,7 +258,11 @@ async def transfer_client(session: AsyncSession, telegram_id: int,
     for deal in related_deals.scalars():
         deal.owner_user_id = target_user.id
     related_tasks = await session.execute(
-        select(Task).where(Task.organization_id == organization.id, Task.client_id == client.id, Task.status == "open")
+        select(Task).where(
+            Task.organization_id == organization.id,
+            Task.client_id == client.id,
+            Task.status == "open",
+        )
     )
     for task in related_tasks.scalars():
         task.owner_user_id = target_user.id
