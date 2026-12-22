@@ -6,32 +6,34 @@ from app.bot.keyboards.main import (
     sales_menu_keyboard, sales_techniques_keyboard, tasks_menu_keyboard,
 )
 
+from app.bot.ui import send_screen
+
 router = Router(name="menus")
 
 
 @router.message(F.text == "💼 Сделки")
 async def deals_menu(message: Message) -> None:
-    await message.answer("💼 Сделки\nВыбери действие.", reply_markup=deals_menu_keyboard())
+    await send_screen(message, "💼 Сделки\nВыбери действие.", reply_markup=deals_menu_keyboard())
 
 
 @router.message(F.text == "📅 Задачи")
 async def tasks_menu(message: Message) -> None:
-    await message.answer("📅 Задачи и напоминания\nВыбери действие.", reply_markup=tasks_menu_keyboard())
+    await send_screen(message, "📅 Задачи и напоминания\nВыбери действие.", reply_markup=tasks_menu_keyboard())
 
 
 @router.message(F.text == "🎯 Продажи")
 async def sales_menu(message: Message) -> None:
-    await message.answer("🎯 Инструменты продаж\nТехники, возражения и готовые сообщения.", reply_markup=sales_menu_keyboard())
+    await send_screen(message, "🎯 Инструменты продаж\nТехники, возражения и готовые сообщения.", reply_markup=sales_menu_keyboard())
 
 
 @router.message(F.text == "⚙️ Ещё")
 async def more_menu(message: Message) -> None:
-    await message.answer("⚙️ Дополнительные функции", reply_markup=more_menu_keyboard())
+    await send_screen(message, "⚙️ Дополнительные функции", reply_markup=more_menu_keyboard())
 
 
 @router.message(F.text == "⬅️ Главное меню")
 async def back_to_main(message: Message) -> None:
-    await message.answer("Главное меню SalesPilot", reply_markup=main_menu_keyboard())
+    await send_screen(message, "Главное меню SalesPilot", reply_markup=main_menu_keyboard())
 
 
 TECHNIQUES = {
@@ -106,7 +108,7 @@ TECHNIQUES = {
 
 @router.message(F.text == "🧠 Техники продаж")
 async def techniques_menu(message: Message) -> None:
-    await message.answer(
+    await send_screen(message, 
         "🧠 Практикум по продажам\nВыбери технику — внутри этапы, пример фраз и отработка.",
         reply_markup=sales_techniques_keyboard(),
     )
@@ -118,9 +120,9 @@ async def technique_detail(message: Message) -> None:
     lines = [title, ""]
     lines.extend(f"{label}: {description}" for label, description in steps)
     lines.extend(["", "🗣 Пример отработки:", example, "", f"⚠️ Важно: {caution}"])
-    await message.answer("\n".join(lines), reply_markup=sales_techniques_keyboard())
+    await send_screen(message, "\n".join(lines), reply_markup=sales_techniques_keyboard())
 
 
 @router.message(F.text == "⬅️ К продажам")
 async def back_to_sales(message: Message) -> None:
-    await message.answer("🎯 Инструменты продаж", reply_markup=sales_menu_keyboard())
+    await send_screen(message, "🎯 Инструменты продаж", reply_markup=sales_menu_keyboard())
