@@ -5,7 +5,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import Message
 from sqlalchemy import select
 
-from app.bot.keyboards.main import main_menu_keyboard
+from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard
 from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
@@ -25,7 +25,7 @@ class ClientForm(StatesGroup):
 
 
 @router.message(Command("addclient"))
-@router.message(F.text == "➕ Добавить")
+@router.message(F.text.in_({"➕ Добавить", "➕ Добавить клиента"}))
 async def add_client_start(message: Message, state: FSMContext) -> None:
     await state.set_state(ClientForm.name)
     await message.answer("Как зовут клиента? Для компании используй /addcompany.")
@@ -101,7 +101,7 @@ async def add_client_phone(message: Message, state: FSMContext) -> None:
 
 
 @router.message(Command("clients"))
-@router.message(F.text == "👥 Клиенты")
+@router.message(F.text.in_({"👥 Клиенты", "📋 Список клиентов"}))
 async def clients_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -121,7 +121,7 @@ async def clients_handler(message: Message) -> None:
     lines.append("Поиск: /search имя или телефон")
     lines.append("Архив: /archive ID · Восстановить: /restore ID")
     lines.append("Передать: /transfer CLIENT_ID TELEGRAM_ID")
-    await message.answer("\n".join(lines), reply_markup=main_menu_keyboard())
+    await message.answer("\n".join(lines), reply_markup=clients_menu_keyboard())
 
 
 @router.message(Command("client"))
@@ -195,6 +195,7 @@ async def add_note_handler(message: Message) -> None:
 
 
 @router.message(Command("notes"))
+@router.message(F.text == "📝 Заметки")
 async def list_notes_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -261,6 +262,7 @@ async def filter_clients_handler(message: Message) -> None:
 
 
 @router.message(Command("search"))
+@router.message(F.text == "🔎 Поиск клиента")
 async def search_clients_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -344,6 +346,7 @@ async def cancel_handler(message: Message, state: FSMContext) -> None:
     await message.answer("Действие отменено.", reply_markup=main_menu_keyboard())
 
 
+@router.message(F.text == "⬅️ Главное меню")
 @router.message(F.text == "🏠 Главная")
 async def home_handler(message: Message) -> None:
     if message.from_user is None:
@@ -351,7 +354,7 @@ async def home_handler(message: Message) -> None:
     async with SessionFactory() as session:
         stats = await get_dashboard_stats(session, message.from_user.id)
     if stats is None:
-        await message.answer("🏠 SalesPilot\n\nТвоё рабочее пространство готово. Нажми /help, чтобы увидеть команды.", reply_markup=main_menu_keyboard())
+        await message.answer("🏠 SalesPilot\n\nВыбери нужный раздел.", reply_markup=main_menu_keyboard())
         return
     await message.answer(
         f"🏠 SalesPilot · {stats['organization']}\n\n"
