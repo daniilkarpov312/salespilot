@@ -228,6 +228,16 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         await callback.answer("Некорректный ID.", show_alert=True)
         return
     action, client_id = parts[1], int(parts[2])
+    if action == "restore":
+        try:
+            async with SessionFactory() as session:
+                changed = await set_client_archived(session, callback.from_user.id, client_id, False)
+        except (ValueError, PermissionError) as exc:
+            await callback.answer(str(exc), show_alert=True)
+            return
+        await callback.message.answer("Клиент восстановлен." if changed else "Клиент не найден или нет доступа.")
+        await callback.answer()
+        return
     async with SessionFactory() as session:
         client = await get_client(session, callback.from_user.id, client_id)
     if client is None:
@@ -424,9 +434,12 @@ async def archived_clients_handler(message: Message) -> None:
     if not clients:
         await message.answer("Архив пуст или у тебя нет доступа.")
         return
-    lines = ["🗂 Архив клиентов:"]
-    lines.extend(f"#{client.id} · {client.name} — /restore {client.id}" for client in clients)
-    await message.answer("\\n".join(lines))
+    await message.answer("🗂 Архив клиентов:")
+    for client in clients:
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text=f"↩️ Восстановить #{client.id}", callback_data=f"client:restore:{client.id}")
+        ]])
+        await message.answer(f"#{client.id} · {client.name}", reply_markup=keyboard)
 
 
 @router.message(Command("filter"))
