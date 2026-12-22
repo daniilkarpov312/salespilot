@@ -9,6 +9,7 @@ from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.deals import create_deal, list_deals, update_deal_stage
 
+from app.bot.keyboards.main import deals_menu_keyboard
 from app.bot.ui import send_screen
 
 router = Router(name="deals")
@@ -113,7 +114,7 @@ async def deals_handler(message: Message) -> None:
         for deal in deals
     )
     lines.append("")
-    await send_screen(message, "\n".join(lines))
+    await send_screen(message, "\n".join(lines), reply_markup=deals_menu_keyboard())
 
 
 @router.message(Command("stage"))
