@@ -4,6 +4,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from app.bot.keyboards.main import deals_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.deals import create_deal, list_deals, update_deal_stage
@@ -103,7 +104,7 @@ async def deals_handler(message: Message) -> None:
         deals = await list_deals(session, message.from_user.id)
         context = await get_active_membership(session, message.from_user.id)
     if not deals:
-        await send_screen(message, "Сделок пока нет. Нажми «Новая сделка», чтобы создать первую.")
+        await send_screen(message, "Сделок пока нет. Нажми «Новая сделка», чтобы создать первую.", reply_markup=deals_menu_keyboard())
         return
     stage_labels = {item["key"]: item["label"] for item in (context[2].pipeline_stages or [])} if context else {}
     lines = ["💼 Последние сделки:"]
