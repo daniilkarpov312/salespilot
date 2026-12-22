@@ -187,10 +187,14 @@ async def update_task(
         task.title = title
     if clear_due:
         task.due_at = None
+        task.reminded_at = None
         task.recurrence_rule = "none"
         task.recurrence_until = None
     elif due_at is not None:
         task.due_at = due_at
+        # A previously sent reminder belongs to the old deadline. Rescheduling
+        # must make the task eligible for a reminder at its new deadline.
+        task.reminded_at = None
 
     session.add(Activity(
         organization_id=organization.id,
