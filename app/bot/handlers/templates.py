@@ -18,12 +18,12 @@ async def templates_handler(message: Message) -> None:
     async with SessionFactory() as session:
         templates = await list_templates(session, message.from_user.id)
     if not templates:
-        await send_screen(message, "Шаблонов пока нет или нет доступа. Создать: /template_add Название | Текст")
+        await send_screen(message, "Шаблонов пока нет или нет доступа. Создай первый шаблон в разделе шаблонов.")
         return
     lines = ["💬 Шаблоны сообщений:"]
     lines.extend(f"#{item.id} · {item.title}" for item in templates)
-    lines.append("\nОткрыть: /template ID")
-    lines.append("Создать: /template_add Название | Текст")
+    lines.append("")
+    lines.append("")
     await send_screen(message, "\n".join(lines))
 
 
@@ -34,7 +34,7 @@ async def template_add_handler(message: Message) -> None:
     raw = (message.text or "").partition(" ")[2]
     parts = raw.split("|", 1)
     if len(parts) != 2:
-        await send_screen(message, "Формат: /template_add Название | Текст сообщения")
+        await send_screen(message, "Укажи название и текст шаблона через |.")
         return
     try:
         async with SessionFactory() as session:
@@ -51,7 +51,7 @@ async def template_delete_handler(message: Message) -> None:
         return
     raw_id = (message.text or "").partition(" ")[2].strip()
     if not raw_id.isdigit():
-        await send_screen(message, "Формат: /template_delete ID")
+        await send_screen(message, "Укажи номер шаблона, который нужно удалить.")
         return
     try:
         async with SessionFactory() as session:
@@ -68,7 +68,7 @@ async def template_detail_handler(message: Message) -> None:
         return
     raw_id = (message.text or "").partition(" ")[2].strip()
     if not raw_id.isdigit():
-        await send_screen(message, "Формат: /template ID")
+        await send_screen(message, "Открой шаблон из списка.")
         return
     async with SessionFactory() as session:
         template = await get_template(session, message.from_user.id, int(raw_id))
