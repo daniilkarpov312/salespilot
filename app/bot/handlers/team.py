@@ -9,7 +9,6 @@ from app.database.session import SessionFactory
 from app.services.accounts import change_member_role, get_active_membership
 from app.services.permissions import has_permission
 
-from app.bot.keyboards.main import main_menu_keyboard
 from app.bot.ui import send_screen
 
 router = Router(name="team")
