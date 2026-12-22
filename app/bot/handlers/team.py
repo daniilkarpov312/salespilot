@@ -11,7 +11,7 @@ from app.services.permissions import has_permission
 router = Router(name="team")
 
 ALLOWED_PERMISSIONS = {
-    "clients.view_own", "clients.view_all", "clients.create", "clients.edit_all",
+    "clients.view_own", "clients.view_all", "clients.create", "clients.note", "clients.edit_all",
     "clients.archive", "clients.import", "clients.export", "clients.transfer",
     "deals.view_own", "deals.view_all", "deals.create", "deals.edit_own", "deals.edit_all",
     "tasks.view_own", "tasks.view_all", "tasks.create", "tasks.complete_own", "tasks.complete_all",
