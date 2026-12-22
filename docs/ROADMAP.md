@@ -11,7 +11,8 @@
 - [x] Team member list, role changes and permission administration
 - [x] Create and list B2C client records
 - [x] Create B2B company records
-- [x] Search clients by name, phone or company
+- [x] Search and open client cards
+- [x] Client notes and note history
 - [x] Archive and restore clients
 - [x] Transfer clients with related deals and open tasks
 - [x] Create and list deals linked to clients
@@ -24,12 +25,12 @@
 - [x] CSV/XLSX import parsing, preview, confirmation and duplicate-phone skip
 - [x] CSV client export with permission and row-level visibility checks
 - [x] Alembic baseline migration
-- [x] GitHub Actions compile, tests and fresh database migration validation
+- [x] GitHub Actions compile, app import smoke test, tests and fresh database migration validation
 - [x] Automated service, import parser, permission and organization tests
 
 ## Remaining for full SalesPilot 1.0
 - [ ] Robust upgrade migrations for databases created by earlier app versions
-- [ ] Client filters and advanced duplicate detection
+- [ ] Client filters, editable profile fields and advanced duplicate detection
 - [ ] Rich B2B contact fields and B2C profile fields
 - [ ] XLSX export and configurable import field mapping
 - [ ] Configurable pipelines and stage management
@@ -38,7 +39,7 @@
 - [ ] More complete sales analytics, conversion funnels and sales targets
 - [ ] Expanded objection handling and sales helper library
 - [ ] Automated backups and restore procedure
-- [ ] Production deployment guide, monitoring and end-to-end acceptance tests
+- [ ] Production deployment, monitoring and end-to-end acceptance tests
 
 ## Later
 - Telegram Mini App with light/dark theme switch
