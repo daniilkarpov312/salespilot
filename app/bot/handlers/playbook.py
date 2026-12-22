@@ -14,8 +14,8 @@ router = Router(name="playbook")
 async def playbook_handler(message: Message) -> None:
     items = list_objections()
     lines = ["📚 Библиотека работы с возражениями:"]
-    lines.extend(f"• {item['title']} — /objection {item['key']}" for item in items)
-    lines.append("\nВыбери возражение или отправь /objection и свою формулировку.")
+    lines.extend(f"• {item['title']}" for item in items)
+    lines.append("\nОпиши возражение своими словами, чтобы получить рекомендацию.")
     await send_screen(message, "\n".join(lines))
 
 
