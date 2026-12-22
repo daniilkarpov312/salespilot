@@ -1,4 +1,4 @@
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -9,6 +9,7 @@ router = Router(name="dashboard")
 
 
 @router.message(Command("stats"))
+@router.message(F.text == "📊 Аналитика")
 async def stats_handler(message: Message) -> None:
     if message.from_user is None:
         return
