@@ -11,7 +11,7 @@ from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.analytics import get_dashboard_stats
 from app.services.clients import (
-    add_client, add_client_note, get_client, list_archived_clients, list_client_notes,
+    add_client, add_client_note, get_client, list_archived_clients, list_client_activity, list_client_notes,
     list_clients, set_client_archived, transfer_client, update_client_field,
 )
 from app.services.permissions import has_permission
@@ -262,12 +262,23 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         await callback.message.answer("Отправь текст заметки. Отмена: /cancel")
     elif action == "history":
         async with SessionFactory() as session:
-            notes = await list_client_notes(session, callback.from_user.id, client_id)
-        if not notes:
-            await callback.message.answer("История заметок пока пуста.")
+            events = await list_client_activity(session, callback.from_user.id, client_id)
+        if not events:
+            await callback.message.answer("История действий пока пуста.")
         else:
-            lines = ["📚 История заметок:"]
-            lines.extend(f"• {item.created_at:%d.%m.%Y %H:%M} — {item.details}" for item in notes)
+            labels = {
+                "client.created": "Клиент создан",
+                "client.updated": "Изменение карточки",
+                "client.note": "Заметка",
+                "client.archived": "Перемещение в архив",
+                "client.restored": "Восстановление из архива",
+                "client.transferred": "Передача клиента",
+            }
+            lines = ["📚 История клиента:"]
+            lines.extend(
+                f"• {item.created_at:%d.%m.%Y %H:%M} — {labels.get(item.action, item.action)}: {item.details or '—'}"
+                for item in events
+            )
             await callback.message.answer("\\n".join(lines))
     elif action == "archive":
         try:
