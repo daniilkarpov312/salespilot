@@ -17,6 +17,7 @@
 - [x] Archive and restore clients
 - [x] Transfer clients with related deals and open tasks
 - [x] Create and list deals linked to clients
+- [x] Organization-specific configurable pipeline stages
 - [x] Update deal stage and require lost reason
 - [x] Track successful deal close timestamps
 - [x] Create, list and complete tasks
@@ -25,7 +26,7 @@
 - [x] Personal/team-scoped dashboard analytics
 - [x] Monthly sales targets and actual close progress
 - [x] Organization message templates with role checks
-- [x] Basic activity log entries for client/deal/task/membership/template events
+- [x] Basic activity log entries for client/deal/task/membership/template/pipeline events
 - [x] CSV/XLSX import parsing, preview, confirmation and duplicate-phone skip
 - [x] CSV client export with permission and row-level visibility checks
 - [x] Alembic baseline migration
@@ -36,7 +37,7 @@
 - [ ] Robust upgrade migrations for databases created by earlier app versions
 - [ ] Advanced duplicate detection and configurable import field mapping
 - [ ] XLSX export
-- [ ] Configurable pipelines and stage management
+- [ ] Multiple pipelines, stage reordering and required fields per stage
 - [ ] Task editing and recurring tasks
 - [ ] Full audit history and organization security settings
 - [ ] More complete sales analytics, conversion funnels and team-level targets
