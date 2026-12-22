@@ -115,3 +115,32 @@ async def export_clients_handler(message: Message) -> None:
         ])
     file = BufferedInputFile(output.getvalue().encode("utf-8-sig"), filename="salespilot_clients.csv")
     await message.answer_document(file, caption=f"Экспортировано клиентов: {len(clients)}")
+
+@router.message(Command("export_xlsx"))
+async def export_clients_xlsx_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, message.from_user.id)
+        if context is None:
+            await message.answer("Сначала выполни /start.")
+            return
+        user, membership, organization = context
+        if not has_permission(membership, "clients.export"):
+            await message.answer("У тебя нет права экспортировать клиентскую базу.")
+            return
+        query = select(Client).where(
+            Client.organization_id == organization.id,
+            Client.is_archived.is_(False),
+        )
+        if not has_permission(membership, "clients.view_all"):
+            query = query.where(Client.owner_user_id == user.id)
+        result = await session.execute(query.order_by(Client.id))
+        clients = list(result.scalars().all())
+    from app.services.import_export import build_clients_xlsx
+
+    file = BufferedInputFile(
+        build_clients_xlsx(clients),
+        filename="salespilot_clients.xlsx",
+    )
+    await message.answer_document(file, caption=f"Экспортировано клиентов: {len(clients)}")
