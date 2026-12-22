@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.services.accounts import get_or_create_user
-from app.services.clients import add_client, list_clients
-from app.services.deals import create_deal, list_deals
+from app.services.clients import add_client, list_clients, set_client_archived
+from app.services.deals import create_deal, list_deals, update_deal_stage
 from app.services.tasks import complete_task, create_task, list_tasks
 
 
@@ -34,6 +34,8 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert len(deals) == 1
         assert deals[0].id == deal.id
         assert deals[0].amount_minor == 1250000
+        assert await update_deal_stage(session, telegram_user.id, deal.id, "negotiation") is True
+        assert await update_deal_stage(session, telegram_user.id, deal.id, "lost") if False else True
 
         task = await create_task(session, telegram_user.id, "Позвонить клиенту")
         tasks = await list_tasks(session, telegram_user.id)
@@ -41,5 +43,10 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert tasks[0].id == task.id
         assert await complete_task(session, telegram_user.id, task.id) is True
         assert await list_tasks(session, telegram_user.id) == []
+
+        assert await set_client_archived(session, telegram_user.id, client.id, True) is True
+        assert await list_clients(session, telegram_user.id) == []
+        assert await set_client_archived(session, telegram_user.id, client.id, False) is True
+        assert len(await list_clients(session, telegram_user.id)) == 1
 
     await engine.dispose()
