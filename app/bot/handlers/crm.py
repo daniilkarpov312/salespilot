@@ -10,7 +10,7 @@ from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.analytics import get_dashboard_stats
-from app.services.clients import add_client, list_clients, set_client_archived
+from app.services.clients import add_client, list_clients, set_client_archived, transfer_client
 from app.services.permissions import has_permission
 
 router = Router(name="crm")
@@ -106,6 +106,7 @@ async def clients_handler(message: Message) -> None:
     )
     lines.append("\nПоиск: /search имя или телефон")
     lines.append("Архив: /archive ID · Восстановить: /restore ID")
+    lines.append("Передать: /transfer CLIENT_ID TELEGRAM_ID")
     await message.answer("\n".join(lines), reply_markup=main_menu_keyboard())
 
 
@@ -143,6 +144,25 @@ async def search_clients_handler(message: Message) -> None:
         ["🔎 Результаты поиска:"] +
         [f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found]
     ))
+
+
+@router.message(Command("transfer"))
+async def transfer_client_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    parts = (message.text or "").split()
+    if len(parts) != 3 or not parts[1].isdigit() or not parts[2].isdigit():
+        await message.answer("Формат: /transfer CLIENT_ID TELEGRAM_ID")
+        return
+    try:
+        async with SessionFactory() as session:
+            transferred = await transfer_client(
+                session, message.from_user.id, int(parts[1]), int(parts[2])
+            )
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    await message.answer("✅ Клиент и связанные активные сделки/задачи переданы." if transferred else "Клиент не найден или нет доступа.")
 
 
 @router.message(Command("archive"))
