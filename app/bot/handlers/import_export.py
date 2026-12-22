@@ -1,0 +1,106 @@
+from io import BytesIO
+
+from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import BufferedInputFile, Message
+from sqlalchemy import select
+
+from app.database.models import Client, Membership, User
+from app.database.session import SessionFactory
+from app.services.import_export import import_clients, parse_client_file
+
+router = Router(name="import_export")
+
+
+class ImportState(StatesGroup):
+    confirm = State()
+
+
+@router.message(F.document)
+async def import_document_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None or message.document is None:
+        return
+    document = message.document
+    filename = document.file_name or ""
+    if not filename.lower().endswith((".csv", ".xlsx")):
+        await message.answer("Пришли файл .xlsx или .csv. Максимальный размер — 5 МБ.")
+        return
+    if document.file_size and document.file_size > 5 * 1024 * 1024:
+        await message.answer("Файл больше 5 МБ. Уменьши его и попробуй снова.")
+        return
+    buffer = BytesIO()
+    try:
+        await message.bot.download(document.file_id, destination=buffer)
+        rows = parse_client_file(filename, buffer.getvalue())
+    except ValueError as exc:
+        await message.answer(str(exc))
+        return
+    except Exception:
+        await message.answer("Не удалось загрузить файл. Попробуй ещё раз.")
+        return
+    await state.update_data(import_rows=rows)
+    await state.set_state(ImportState.confirm)
+    preview = rows[:5]
+    lines = [f"📥 Найдено записей: {len(rows)}", "Предварительный просмотр:"]
+    lines.extend(f"• {item['name']} · {item.get('phone') or 'без телефона'}" for item in preview)
+    lines.append("\nПодтвердить импорт? Ответь «Да» или «Нет».")
+    await message.answer("\n".join(lines))
+
+
+@router.message(ImportState.confirm, F.text.casefold().in_({"да", "yes", "подтвердить"}))
+async def confirm_import_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    rows = data.get("import_rows", [])
+    try:
+        async with SessionFactory() as session:
+            imported, skipped = await import_clients(session, message.from_user.id, rows)
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await message.answer(str(exc))
+        return
+    await state.clear()
+    await message.answer(f"✅ Импорт завершён. Добавлено: {imported}. Пропущено дубликатов: {skipped}.")
+
+
+@router.message(ImportState.confirm, F.text.casefold().in_({"нет", "no", "отмена"}))
+async def cancel_import_handler(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await message.answer("Импорт отменён.")
+
+
+@router.message(F.text == "⬇️ Экспорт клиентов")
+async def export_clients_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        row = (await session.execute(
+            select(User, Membership)
+            .join(Membership, Membership.user_id == User.id)
+            .where(User.telegram_id == message.from_user.id, Membership.is_active.is_(True))
+            .order_by(Membership.id)
+        )).first()
+        if row is None:
+            await message.answer("Сначала выполни /start.")
+            return
+        user, membership = row
+        if membership.role not in {"owner", "admin"}:
+            await message.answer("Экспорт доступен владельцу и администратору.")
+            return
+        result = await session.execute(select(Client).where(
+            Client.organization_id == membership.organization_id,
+            Client.is_archived.is_(False),
+        ).order_by(Client.id))
+        clients = list(result.scalars().all())
+    import csv
+    from io import StringIO
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["ID", "Тип", "Имя / Компания", "Телефон", "Email", "Комментарий"])
+    for client in clients:
+        writer.writerow([client.id, client.client_type, client.name, client.phone or "",
+                         client.email or "", client.comment or ""])
+    file = BufferedInputFile(output.getvalue().encode("utf-8-sig"), filename="salespilot_clients.csv")
+    await message.answer_document(file, caption=f"Экспортировано клиентов: {len(clients)}")
