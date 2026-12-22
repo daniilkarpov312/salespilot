@@ -9,6 +9,7 @@ from app.bot.commands import BOT_COMMANDS
 from app.bot.handlers.router import root_router
 from app.config import get_settings
 from app.database.session import close_database, init_database
+from app.scheduler import create_scheduler
 
 
 async def main() -> None:
@@ -24,11 +25,15 @@ async def main() -> None:
     )
     dispatcher = Dispatcher(storage=MemoryStorage())
     dispatcher.include_router(root_router)
+    scheduler = create_scheduler(bot)
     try:
         await bot.set_my_commands(BOT_COMMANDS)
+        scheduler.start()
         logging.info("SalesPilot is starting")
         await dispatcher.start_polling(bot)
     finally:
+        if scheduler.running:
+            scheduler.shutdown(wait=False)
         await bot.session.close()
         await close_database()
 
