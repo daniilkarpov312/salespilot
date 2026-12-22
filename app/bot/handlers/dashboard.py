@@ -18,7 +18,7 @@ async def stats_handler(message: Message) -> None:
     async with SessionFactory() as session:
         stats = await get_dashboard_stats(session, message.from_user.id)
     if stats is None:
-        await send_screen(message, "Сначала выполни /start.")
+        await send_screen(message, "Сначала открой главное меню.")
         return
     await send_screen(message, 
         f"📊 Статистика · {stats['organization']}\n\n"
