@@ -22,8 +22,8 @@ async def stages_handler(message: Message) -> None:
         return
     lines = ["📊 Этапы воронки:"]
     lines.extend(f"• {item['key']} — {item['label']}" for item in stages)
-    lines.append("\nДобавить этап: /addstage key | Название")
-    lines.append("Удалить этап: /removestage key")
+    lines.append("")
+    lines.append("")
     await send_screen(message, "\n".join(lines))
 
 
@@ -33,7 +33,7 @@ async def add_stage_handler(message: Message) -> None:
         return
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|", 1)]
     if len(parts) != 2:
-        await send_screen(message, "Формат: /addstage key | Название этапа")
+        await send_screen(message, "Укажи ключ и название этапа через |.")
         return
     try:
         async with SessionFactory() as session:
@@ -50,7 +50,7 @@ async def remove_stage_handler(message: Message) -> None:
         return
     key = (message.text or "").partition(" ")[2].strip()
     if not key:
-        await send_screen(message, "Формат: /removestage key")
+        await send_screen(message, "Укажи ключ этапа, который нужно удалить.")
         return
     try:
         async with SessionFactory() as session:
