@@ -16,7 +16,7 @@ from app.services.clients import (
 from app.services.deals import create_deal, list_deals, update_deal_stage
 from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, remove_pipeline_stage
 from app.services.sales_targets import get_sales_target_progress, set_sales_target
-from app.services.tasks import complete_task, create_task, list_tasks
+from app.services.tasks import complete_task, create_task, list_tasks, update_task
 from app.services.templates import create_template, delete_template, get_template, list_templates
 
 
@@ -88,6 +88,13 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert len(tasks) == 1
         assert tasks[0].id == task.id
         assert tasks[0].due_at is not None
+        updated_due = datetime.now(timezone.utc) + timedelta(days=2)
+        assert await update_task(session, telegram_user.id, task.id, title="Новый срок звонка", due_at=updated_due) is True
+        updated_tasks = await list_tasks(session, telegram_user.id)
+        assert updated_tasks[0].title == "Новый срок звонка"
+        assert updated_tasks[0].due_at is not None
+        assert await update_task(session, telegram_user.id, task.id, clear_due=True) is True
+        assert (await list_tasks(session, telegram_user.id))[0].due_at is None
         assert await complete_task(session, telegram_user.id, task.id) is True
         assert await list_tasks(session, telegram_user.id) == []
 
