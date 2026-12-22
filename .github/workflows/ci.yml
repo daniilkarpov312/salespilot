@@ -9,6 +9,20 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: salespilot
+          POSTGRES_USER: salespilot
+          POSTGRES_PASSWORD: salespilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U salespilot -d salespilot"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -56,6 +70,10 @@ jobs:
           assert {"timezone", "daily_digest_enabled", "daily_digest_time"} <= user_columns
           connection.close()
           PY
+      - name: Verify PostgreSQL migrations
+        env:
+          DATABASE_URL: postgresql+asyncpg://salespilot:salespilot@localhost:5432/salespilot
+        run: alembic upgrade head
       - name: Verify upgrade from previous schema
         env:
           DATABASE_URL: sqlite+aiosqlite:///./ci_legacy.db
