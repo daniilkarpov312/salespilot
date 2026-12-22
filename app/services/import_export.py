@@ -28,6 +28,14 @@ HEADER_ALIASES = {
 }
 
 
+def _normalize_phone(value: str) -> str:
+    return "".join(character for character in value if character.isdigit())
+
+
+def _normalize_tax_id(value: str) -> str:
+    return "".join(character for character in value.upper() if character.isalnum())
+
+
 def _normalize_header(value: object) -> str:
     return str(value or "").strip().lower().replace("_", " ")
 
@@ -104,19 +112,31 @@ async def import_clients(session: AsyncSession, telegram_id: int,
     if not has_permission(membership, "clients.import"):
         raise PermissionError("У вашей роли нет права импортировать клиентов.")
     existing_result = await session.execute(
-        select(Client.phone).where(
+        select(Client.phone, Client.tax_id).where(
             Client.organization_id == organization.id,
-            Client.phone.is_not(None),
             Client.is_archived.is_(False),
         )
     )
-    existing_phones = {phone.strip() for phone in existing_result.scalars() if phone}
+    existing_phones: set[str] = set()
+    existing_tax_ids: set[str] = set()
+    for existing_phone, existing_tax_id in existing_result.all():
+        if existing_phone:
+            existing_phones.add(_normalize_phone(existing_phone))
+        if existing_tax_id:
+            existing_tax_ids.add(_normalize_tax_id(existing_tax_id))
     seen_phones: set[str] = set()
+    seen_tax_ids: set[str] = set()
     imported = 0
     skipped = 0
     for item in rows:
         phone = item.get("phone", "").strip()
-        if phone and (phone in existing_phones or phone in seen_phones):
+        tax_id = item.get("tax_id", "").strip()
+        normalized_phone = _normalize_phone(phone)
+        normalized_tax_id = _normalize_tax_id(tax_id)
+        if (
+            (normalized_phone and (normalized_phone in existing_phones or normalized_phone in seen_phones))
+            or (normalized_tax_id and (normalized_tax_id in existing_tax_ids or normalized_tax_id in seen_tax_ids))
+        ):
             skipped += 1
             continue
         client_type = item.get("type", "person")
@@ -137,9 +157,12 @@ async def import_clients(session: AsyncSession, telegram_id: int,
             comment=item.get("comment", "") or None,
         )
         session.add(client)
-        if phone:
-            seen_phones.add(phone)
-            existing_phones.add(phone)
+        if normalized_phone:
+            seen_phones.add(normalized_phone)
+            existing_phones.add(normalized_phone)
+        if normalized_tax_id:
+            seen_tax_ids.add(normalized_tax_id)
+            existing_tax_ids.add(normalized_tax_id)
         imported += 1
     session.add(Activity(
         organization_id=organization.id,
