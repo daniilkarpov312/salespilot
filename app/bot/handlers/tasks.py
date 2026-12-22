@@ -88,11 +88,16 @@ async def tasks_handler(message: Message) -> None:
     if not tasks:
         await message.answer("🎉 Активных задач нет. Добавить: /addtask Название")
         return
-    zone_name = context[0].timezone if context else "UTC"
-    zone = ZoneInfo(zone_name)
+    zone = ZoneInfo(context[0].timezone if context else "UTC")
     lines = ["✅ Активные задачи:"]
     for task in tasks:
-        due = task.due_at.astimezone(zone).strftime("%d.%m %H:%M") if task.due_at else "без срока"
+        if task.due_at:
+            due_value = task.due_at
+            if due_value.tzinfo is None:
+                due_value = due_value.replace(tzinfo=timezone.utc)
+            due = due_value.astimezone(zone).strftime("%d.%m %H:%M")
+        else:
+            due = "без срока"
         lines.append(f"#{task.id} · {task.title} · {due}")
     lines.append("\nЗавершить: /done ID")
     await message.answer("\n".join(lines))
