@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
-from app.services.import_export import build_clients_xlsx, import_clients, parse_client_file
+from app.services.import_export import build_clients_xlsx, import_clients, parse_client_file, safe_csv_cell
 from app.services.permissions import has_permission
 
 router = Router(name="import_export")
@@ -110,9 +110,12 @@ async def export_clients_handler(message: Message) -> None:
     ])
     for client in clients:
         writer.writerow([
-            client.id, client.client_type, client.name, client.phone or "", client.email or "",
-            client.contact_name or "", client.tax_id or "", client.address or "",
-            client.industry or "", client.source or "", client.city or "", client.comment or "",
+            client.id, client.client_type,
+            *(safe_csv_cell(value) for value in (
+                client.name, client.phone or "", client.email or "",
+                client.contact_name or "", client.tax_id or "", client.address or "",
+                client.industry or "", client.source or "", client.city or "", client.comment or "",
+            )),
         ])
     file = BufferedInputFile(output.getvalue().encode("utf-8-sig"), filename="salespilot_clients.csv")
     await message.answer_document(file, caption=f"Экспортировано клиентов: {len(clients)}")
