@@ -5,6 +5,8 @@ from aiogram.types import Message
 from app.database.session import SessionFactory
 from app.services.analytics import get_dashboard_stats
 
+from app.bot.ui import send_screen
+
 router = Router(name="dashboard")
 
 
@@ -16,9 +18,9 @@ async def stats_handler(message: Message) -> None:
     async with SessionFactory() as session:
         stats = await get_dashboard_stats(session, message.from_user.id)
     if stats is None:
-        await message.answer("Сначала выполни /start.")
+        await send_screen(message, "Сначала выполни /start.")
         return
-    await message.answer(
+    await send_screen(message, 
         f"📊 Статистика · {stats['organization']}\n\n"
         f"👥 Клиенты: {stats['clients']}\n"
         f"💼 Сделки: {stats['deals']}\n"
