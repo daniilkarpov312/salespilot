@@ -27,6 +27,8 @@
 - [x] Monthly sales targets and actual close progress
 - [x] Organization message templates with role checks
 - [x] Basic activity log entries for client/deal/task/membership/template/pipeline events
+- [x] Permission-protected organization audit log command
+- [x] SQLite online backup utility with integrity check
 - [x] CSV/XLSX import parsing, preview, confirmation and duplicate-phone skip
 - [x] CSV client export with permission and row-level visibility checks
 - [x] Alembic baseline migration
@@ -39,10 +41,10 @@
 - [ ] XLSX export
 - [ ] Multiple pipelines, stage reordering and required fields per stage
 - [ ] Task editing and recurring tasks
-- [ ] Full audit history and organization security settings
+- [ ] Broader audit coverage and organization security settings
 - [ ] More complete sales analytics, conversion funnels and team-level targets
 - [ ] Expanded objection handling and sales helper library
-- [ ] Automated backups and restore procedure
+- [ ] Automated scheduled backups and tested restore procedure for production databases
 - [ ] Production deployment, monitoring and end-to-end acceptance tests
 
 ## Later
