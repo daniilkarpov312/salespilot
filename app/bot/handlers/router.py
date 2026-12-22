@@ -5,6 +5,7 @@ from app.bot.handlers.crm import router as crm_router
 from app.bot.handlers.dashboard import router as dashboard_router
 from app.bot.handlers.deals import router as deals_router
 from app.bot.handlers.help import router as help_router
+from app.bot.handlers.menus import router as menus_router
 from app.bot.handlers.import_export import router as import_export_router
 from app.bot.handlers.organizations import router as organizations_router
 from app.bot.handlers.pipelines import router as pipelines_router
@@ -18,6 +19,7 @@ from app.bot.handlers.templates import router as templates_router
 root_router = Router()
 root_router.include_router(start_router)
 root_router.include_router(help_router)
+root_router.include_router(menus_router)
 root_router.include_router(playbook_router)
 root_router.include_router(organizations_router)
 root_router.include_router(team_router)
