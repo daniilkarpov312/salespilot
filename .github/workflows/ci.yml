@@ -58,6 +58,7 @@ jobs:
 
           connection = sqlite3.connect("ci_legacy.db")
           expected = {
+              "organizations": {"pipeline_stages"},
               "users": {"timezone", "daily_digest_enabled", "daily_digest_time", "last_digest_date"},
               "clients": {"contact_name", "tax_id", "address", "industry", "source", "city"},
               "deals": {"closed_at"},
