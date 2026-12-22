@@ -84,3 +84,17 @@ def test_client_card_callback_parser_accepts_field_callbacks_and_rejects_bad_dat
     assert _parse_client_callback("client:field:not-a-number:email") is None
     assert _parse_client_callback("client:archive:42:1") is None
     assert _parse_client_callback("other:edit:42") is None
+
+def test_client_list_keyboard_opens_individual_cards():
+    from types import SimpleNamespace
+
+    from app.bot.handlers.crm import _client_list_keyboard
+
+    keyboard = _client_list_keyboard([
+        SimpleNamespace(id=7, name="Иван Петров"),
+        SimpleNamespace(id=8, name="ООО Ромашка"),
+    ])
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+    assert [button.callback_data for button in buttons] == [
+        "client:open:7", "client:open:8",
+    ]
