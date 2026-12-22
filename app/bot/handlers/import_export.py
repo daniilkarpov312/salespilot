@@ -1,4 +1,5 @@
-from io import BytesIO
+import csv
+from io import BytesIO, StringIO
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from app.database.models import Client, Membership, User
 from app.database.session import SessionFactory
 from app.services.import_export import import_clients, parse_client_file
+from app.services.permissions import has_permission
 
 router = Router(name="import_export")
 
@@ -23,7 +25,7 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
         return
     document = message.document
     filename = document.file_name or ""
-    if not filename.lower().endswith((".csv", ".xlsx")):
+    if not filename.lower().endswith((".xlsx", ".csv")):
         await message.answer("Пришли файл .xlsx или .csv. Максимальный размер — 5 МБ.")
         return
     if document.file_size and document.file_size > 5 * 1024 * 1024:
@@ -41,9 +43,8 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
         return
     await state.update_data(import_rows=rows)
     await state.set_state(ImportState.confirm)
-    preview = rows[:5]
     lines = [f"📥 Найдено записей: {len(rows)}", "Предварительный просмотр:"]
-    lines.extend(f"• {item['name']} · {item.get('phone') or 'без телефона'}" for item in preview)
+    lines.extend(f"• {item['name']} · {item.get('phone') or 'без телефона'}" for item in rows[:5])
     lines.append("\nПодтвердить импорт? Ответь «Да» или «Нет».")
     await message.answer("\n".join(lines))
 
@@ -86,16 +87,14 @@ async def export_clients_handler(message: Message) -> None:
             await message.answer("Сначала выполни /start.")
             return
         user, membership = row
-        if membership.role not in {"owner", "admin"}:
-            await message.answer("Экспорт доступен владельцу и администратору.")
+        if not has_permission(membership, "clients.export"):
+            await message.answer("У тебя нет права экспортировать клиентскую базу.")
             return
         result = await session.execute(select(Client).where(
             Client.organization_id == membership.organization_id,
             Client.is_archived.is_(False),
         ).order_by(Client.id))
         clients = list(result.scalars().all())
-    import csv
-    from io import StringIO
     output = StringIO()
     writer = csv.writer(output)
     writer.writerow(["ID", "Тип", "Имя / Компания", "Телефон", "Email", "Комментарий"])
