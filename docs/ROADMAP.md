@@ -26,8 +26,9 @@
 - [x] Personal/team-scoped dashboard analytics
 - [x] Monthly sales targets and actual close progress
 - [x] Organization message templates with role checks
-- [x] Basic activity log entries for client/deal/task/membership/template/pipeline events
+- [x] Basic activity log entries for organization/invitation/client/deal/task/membership/template/pipeline events
 - [x] Permission-protected organization audit log command
+- [x] Offline sales objection playbook for common objections
 - [x] SQLite online backup utility with integrity check
 - [x] CSV/XLSX import parsing, preview, confirmation and duplicate detection by normalized phone and tax ID
 - [x] CSV and XLSX client export with permission and row-level visibility checks
@@ -41,7 +42,7 @@
 - [ ] Recurring tasks
 - [ ] Broader audit coverage and organization security settings
 - [ ] More complete sales analytics, conversion funnels and team-level targets
-- [ ] Expanded objection handling and sales helper library
+- [ ] Expanded industry-specific objection handling and sales helper library
 - [ ] Automated scheduled backups and tested restore procedure for production databases
 - [ ] Production deployment, monitoring and end-to-end acceptance tests
 
