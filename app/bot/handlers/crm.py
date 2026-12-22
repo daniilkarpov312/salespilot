@@ -12,7 +12,7 @@ from app.services.accounts import get_active_membership
 from app.services.analytics import get_dashboard_stats
 from app.services.clients import (
     add_client, add_client_note, get_client, list_client_notes,
-    list_clients, set_client_archived, transfer_client,
+    list_clients, set_client_archived, transfer_client, update_client_field,
 )
 from app.services.permissions import has_permission
 
@@ -138,6 +138,23 @@ async def client_detail_handler(message: Message) -> None:
         f"Статус: {client.status}\n\n"
         f"Заметки: /notes {client.id}\nДобавить заметку: /note {client.id} | Текст"
     )
+
+
+@router.message(Command("editclient"))
+async def edit_client_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|", 2)]
+    if len(parts) != 3 or not parts[0].isdigit():
+        await message.answer("Формат: /editclient ID | поле | значение\\nПоля: name, phone, email, company_name, comment, status")
+        return
+    try:
+        async with SessionFactory() as session:
+            changed = await update_client_field(session, message.from_user.id, int(parts[0]), parts[1], parts[2])
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    await message.answer("✅ Карточка обновлена." if changed else "Клиент не найден или нет доступа.")
 
 
 @router.message(Command("note"))
