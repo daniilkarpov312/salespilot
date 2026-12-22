@@ -257,7 +257,7 @@ async def filter_clients_handler(message: Message) -> None:
         return
     lines = [f"🔎 Клиенты · {field}: {value}"]
     lines.extend(f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found)
-    await message.answer("\\n".join(lines))
+    await message.answer("\n".join(lines))
 
 
 @router.message(Command("search"))
