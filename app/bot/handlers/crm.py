@@ -202,6 +202,15 @@ async def client_detail_handler(message: Message) -> None:
 
 
 
+def _normalize_client_edit_value(field: str, value: str) -> str:
+    clean_value = value.strip()
+    if clean_value == "—":
+        clean_value = ""
+    if not clean_value and field in {"name", "status"}:
+        raise ValueError("Это поле нельзя очистить. Введи непустое значение.")
+    return clean_value
+
+
 def _client_card_text(client: Client) -> str:
     return (
         f"👤 Карточка #{client.id}\n"
@@ -368,13 +377,12 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
 async def client_edit_value_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
-    value = (message.text or "").strip()
-    if value == "—":
-        value = ""
-    if not value:
-        await message.answer("Значение не должно быть пустым. Для очистки необязательного поля отправь «—».")
-        return
     data = await state.get_data()
+    try:
+        value = _normalize_client_edit_value(data["field"], message.text or "")
+    except ValueError as exc:
+        await message.answer(str(exc))
+        return
     try:
         async with SessionFactory() as session:
             changed = await update_client_field(session, message.from_user.id, int(data["client_id"]), data["field"], value)
