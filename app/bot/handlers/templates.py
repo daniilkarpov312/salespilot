@@ -19,13 +19,13 @@ async def templates_handler(message: Message) -> None:
     async with SessionFactory() as session:
         templates = await list_templates(session, message.from_user.id)
     if not templates:
-        await send_screen(message, "Шаблонов пока нет или нет доступа. Создай первый шаблон в разделе шаблонов.")
+        await send_screen(message, "Шаблонов пока нет или нет доступа. Создай первый шаблон в разделе шаблонов.", reply_markup=sales_menu_keyboard())
         return
     lines = ["💬 Шаблоны сообщений:"]
     lines.extend(f"#{item.id} · {item.title}" for item in templates)
     lines.append("")
     lines.append("")
-    await send_screen(message, "\n".join(lines))
+    await send_screen(message, "\n".join(lines), reply_markup=sales_menu_keyboard())
 
 
 @router.message(Command("template_add"))
@@ -76,4 +76,4 @@ async def template_detail_handler(message: Message) -> None:
     if template is None:
         await send_screen(message, "Шаблон не найден или нет доступа.")
         return
-    await send_screen(message, f"💬 {template.title}\n\n{template.body}")
+    await send_screen(message, f"💬 {template.title}\n\n{template.body}", reply_markup=sales_menu_keyboard())
