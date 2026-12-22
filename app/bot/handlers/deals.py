@@ -3,6 +3,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from app.database.session import SessionFactory
+from app.services.accounts import get_active_membership
 from app.services.deals import create_deal, list_deals, update_deal_stage
 
 router = Router(name="deals")
@@ -39,15 +40,17 @@ async def deals_handler(message: Message) -> None:
         return
     async with SessionFactory() as session:
         deals = await list_deals(session, message.from_user.id)
+        context = await get_active_membership(session, message.from_user.id)
     if not deals:
         await message.answer("Сделок пока нет. Создать: /adddeal ID | Название | Сумма")
         return
+    stage_labels = {item["key"]: item["label"] for item in (context[2].pipeline_stages or [])} if context else {}
     lines = ["💼 Последние сделки:"]
     lines.extend(
-        f"#{deal.id} · {deal.title} · {deal.amount_minor / 100:,.2f} {deal.currency} · {deal.stage}"
+        f"#{deal.id} · {deal.title} · {deal.amount_minor / 100:,.2f} {deal.currency} · {stage_labels.get(deal.stage, deal.stage)}"
         for deal in deals
     )
-    lines.append("\nЭтап: /stage ID | contacted / negotiation / proposal / won / lost | причина (для lost)")
+    lines.append("\nЭтап: /stage ID | ключ этапа | причина (для lost). Список: /stages")
     await message.answer("\n".join(lines))
 
 
