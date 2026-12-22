@@ -187,6 +187,7 @@ async def accept_invitation(session: AsyncSession, telegram_user, token: str):
             Invitation.accepted_at.is_(None),
             Invitation.expires_at > datetime.now(timezone.utc),
         )
+        .with_for_update()
     )).scalar_one_or_none()
     if invitation is None:
         raise ValueError("Приглашение недействительно или срок его действия истёк.")
