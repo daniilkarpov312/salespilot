@@ -32,6 +32,7 @@ BOT_COMMANDS = [
     BotCommand(command="removestage", description="Удалить этап"),
     BotCommand(command="stage", description="Изменить этап сделки"),
     BotCommand(command="addtask", description="Создать задачу"),
+    BotCommand(command="addrecurring", description="Создать повторяющуюся задачу"),
     BotCommand(command="edittask", description="Изменить задачу"),
     BotCommand(command="tasks", description="Мои задачи"),
     BotCommand(command="done", description="Завершить задачу"),
