@@ -9,6 +9,7 @@ BOT_COMMANDS = [
     BotCommand(command="addcompany", description="Добавить компанию"),
     BotCommand(command="clients", description="Мои клиенты"),
     BotCommand(command="client", description="Карточка клиента"),
+    BotCommand(command="editclient", description="Изменить карточку"),
     BotCommand(command="search", description="Найти клиента"),
     BotCommand(command="note", description="Заметка о клиенте"),
     BotCommand(command="notes", description="История заметок"),
