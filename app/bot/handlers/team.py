@@ -3,6 +3,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 from sqlalchemy import select
 
+from app.bot.keyboards.main import main_menu_keyboard
 from app.database.models import Activity, Membership, User
 from app.database.session import SessionFactory
 from app.services.accounts import change_member_role, get_active_membership
