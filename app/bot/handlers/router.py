@@ -1,5 +1,6 @@
 from aiogram import Router
 
+from app.bot.handlers.audit import router as audit_router
 from app.bot.handlers.crm import router as crm_router
 from app.bot.handlers.dashboard import router as dashboard_router
 from app.bot.handlers.deals import router as deals_router
@@ -23,6 +24,7 @@ root_router.include_router(import_export_router)
 root_router.include_router(templates_router)
 root_router.include_router(targets_router)
 root_router.include_router(pipelines_router)
+root_router.include_router(audit_router)
 root_router.include_router(crm_router)
 root_router.include_router(deals_router)
 root_router.include_router(tasks_router)
