@@ -14,6 +14,9 @@ async def get_dashboard_stats(session: AsyncSession, telegram_id: int) -> dict |
     if context is None:
         return None
     user, membership, organization = context
+    if not (has_permission(membership, "analytics.view_own") or has_permission(membership, "analytics.view")):
+        return None
+
     client_filter = [
         Client.organization_id == organization.id,
         Client.is_archived.is_(False),
