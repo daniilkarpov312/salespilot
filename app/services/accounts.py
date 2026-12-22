@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models import Invitation, Membership, Organization, User
+from app.services.permissions import has_permission
 
 
 async def get_active_membership(session: AsyncSession, telegram_id: int):
@@ -115,9 +116,9 @@ async def create_invitation(session: AsyncSession, telegram_id: int, role: str =
     if context is None:
         raise ValueError("Сначала выполни /start.")
     user, membership, organization = context
-    if membership.role not in {"owner", "admin"}:
-        raise PermissionError("Только владелец или администратор может приглашать сотрудников.")
-    allowed_roles = {"manager", "observer"} if membership.role == "admin" else {"admin", "manager", "observer"}
+    if not has_permission(membership, "team.manage"):
+        raise PermissionError("У тебя нет права приглашать сотрудников.")
+    allowed_roles = {"manager", "observer"} if membership.role != "owner" else {"admin", "manager", "observer"}
     if role not in allowed_roles:
         raise ValueError("Недопустимая роль для приглашения.")
     invitation = Invitation(
