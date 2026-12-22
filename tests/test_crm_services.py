@@ -13,6 +13,7 @@ from app.services.deals import create_deal, list_deals, update_deal_stage
 from app.services.tasks import complete_task, create_task, list_tasks
 from app.services.templates import create_template, delete_template, get_template, list_templates
 from app.services.sales_targets import get_sales_target_progress, set_sales_target
+from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, remove_pipeline_stage
 
 
 @pytest.mark.asyncio
@@ -69,6 +70,13 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert target_progress["target_minor"] == 2_000_000
         assert target_progress["sold_minor"] == 1_250_000
         assert target_progress["progress"] == 62
+        assert any(item["key"] == "new" for item in await list_pipeline_stages(session, telegram_user.id))
+        await add_pipeline_stage(session, telegram_user.id, "demo", "Демонстрация")
+        assert await update_deal_stage(session, telegram_user.id, deal.id, "demo") is True
+        with pytest.raises(ValueError, match="сделки"):
+            await remove_pipeline_stage(session, telegram_user.id, "demo")
+        assert await update_deal_stage(session, telegram_user.id, deal.id, "won") is True
+        assert await remove_pipeline_stage(session, telegram_user.id, "demo") is True
 
         due_at = datetime.now(timezone.utc) + timedelta(hours=1)
         task = await create_task(session, telegram_user.id, "Позвонить клиенту", due_at)
