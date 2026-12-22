@@ -33,6 +33,13 @@ def test_safe_csv_cell_prevents_spreadsheet_formulas():
     assert safe_csv_cell(123) == 123
 
 
+def test_parse_company_name_header_in_english():
+    data = "Company name,Phone,Contact\\nAcme Ltd,+12025550123,Alex\\n".encode()
+    rows = parse_client_file("companies.csv", data)
+    assert rows[0]["name"] == "Acme Ltd"
+    assert rows[0]["type"] == "company"
+
+
 def test_reject_csv_without_name_column():
     with pytest.raises(ValueError, match="обязательный столбец"):
         parse_client_file("clients.csv", b"Phone,Email\n123,a@b.com\n")
