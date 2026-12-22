@@ -16,6 +16,7 @@ async def help_handler(message: Message) -> None:
         "/client ID — карточка клиента\n"
         "/editclient ID | поле | значение — изменить\n"
         "/search запрос — поиск\n"
+        "/filter type company — фильтр по типу\n"
         "/note ID | Текст — добавить заметку\n"
         "/notes ID — история заметок\n"
         "/archive ID и /restore ID — архив\n"
