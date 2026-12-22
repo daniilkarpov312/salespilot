@@ -10,9 +10,13 @@ def test_sqlite_backup_script_creates_integrity_checked_copy(tmp_path):
         connection.execute("CREATE TABLE sample (value TEXT)")
         connection.execute("INSERT INTO sample (value) VALUES ('salespilot')")
     backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    stale_backup = backup_dir / "salespilot_20000101T000000Z.sqlite3"
+    stale_backup.write_text("stale", encoding="utf-8")
     env = os.environ.copy()
     env["DATABASE_URL"] = f"sqlite+aiosqlite:///{database}"
     env["BACKUP_DIR"] = str(backup_dir)
+    env["BACKUP_KEEP"] = "1"
     result = subprocess.run(
         [sys.executable, "scripts/backup_sqlite.py"],
         check=False,
@@ -23,6 +27,8 @@ def test_sqlite_backup_script_creates_integrity_checked_copy(tmp_path):
     assert result.returncode == 0, result.stderr + result.stdout
     backups = list(backup_dir.glob("salespilot_*.sqlite3"))
     assert len(backups) == 1
+    assert backups[0] != stale_backup
+    assert not stale_backup.exists()
     with sqlite3.connect(backups[0]) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("SELECT value FROM sample").fetchone()[0] == "salespilot"
