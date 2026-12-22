@@ -6,8 +6,9 @@ from aiogram.types import Message
 from sqlalchemy import select
 
 from app.bot.keyboards.main import main_menu_keyboard
-from app.database.models import Client, Membership, User
+from app.database.models import Client
 from app.database.session import SessionFactory
+from app.services.accounts import get_active_membership
 from app.services.clients import add_client, list_clients, set_client_archived
 from app.services.permissions import has_permission
 
@@ -22,7 +23,6 @@ class ClientForm(StatesGroup):
 @router.message(Command("addclient"))
 @router.message(F.text == "➕ Добавить")
 async def add_client_start(message: Message, state: FSMContext) -> None:
-    await state.update_data(client_type="person")
     await state.set_state(ClientForm.name)
     await message.answer("Как зовут клиента? Для компании используй /addcompany.")
 
@@ -117,16 +117,14 @@ async def search_clients_handler(message: Message) -> None:
         await message.answer("Укажи минимум два символа: /search Иван")
         return
     async with SessionFactory() as session:
-        membership_row = (await session.execute(
-            select(User, Membership)
-            .join(Membership, Membership.user_id == User.id)
-            .where(User.telegram_id == message.from_user.id, Membership.is_active.is_(True))
-            .order_by(Membership.id)
-        )).first()
-        if membership_row is None:
+        context = await get_active_membership(session, message.from_user.id)
+        if context is None:
             await message.answer("Сначала выполни /start.")
             return
-        user, membership = membership_row
+        user, membership, _ = context
+        if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
+            await message.answer("У тебя нет права просматривать клиентов.")
+            return
         query = select(Client).where(
             Client.organization_id == membership.organization_id,
             Client.is_archived.is_(False),
@@ -186,7 +184,9 @@ async def home_handler(message: Message) -> None:
         "/archive ID и /restore ID — архив\n"
         "/adddeal ID | Название | Сумма\n"
         "/deals — список сделок\n"
-        "/addtask Название и /tasks — задачи",
+        "/addtask Название и /tasks — задачи\n"
+        "/orgs — рабочие пространства\n"
+        "/invite manager — пригласить сотрудника",
         reply_markup=main_menu_keyboard(),
     )
 
@@ -195,7 +195,15 @@ async def home_handler(message: Message) -> None:
 async def profile_handler(message: Message) -> None:
     if message.from_user is None:
         return
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, message.from_user.id)
+    if context is None:
+        await message.answer("Сначала выполни /start.")
+        return
+    _, membership, organization = context
     await message.answer(
         f"👤 Telegram ID: {message.from_user.id}\n"
-        "Личное рабочее пространство создано. Управление командами будет добавлено следующим этапом."
+        f"🏢 {organization.name}\n"
+        f"Роль: {membership.role}\n"
+        "Рабочие пространства: /orgs"
     )
