@@ -1,7 +1,26 @@
+from datetime import datetime, timedelta, timezone
+import secrets
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Membership, Organization, User
+from app.database.models import Invitation, Membership, Organization, User
+
+
+async def get_active_membership(session: AsyncSession, telegram_id: int):
+    result = await session.execute(
+        select(User, Membership, Organization)
+        .join(Membership, Membership.user_id == User.id)
+        .join(Organization, Organization.id == Membership.organization_id)
+        .where(
+            User.telegram_id == telegram_id,
+            Membership.is_active.is_(True),
+            (User.active_organization_id == Membership.organization_id)
+            | (User.active_organization_id.is_(None)),
+        )
+        .order_by(Membership.id)
+    )
+    return result.first()
 
 
 async def get_or_create_user(session: AsyncSession, telegram_user) -> tuple[User, Organization]:
@@ -16,15 +35,12 @@ async def get_or_create_user(session: AsyncSession, telegram_user) -> tuple[User
         session.add(user)
         await session.flush()
 
-    membership_result = await session.execute(
-        select(Membership).where(Membership.user_id == user.id, Membership.is_active.is_(True))
-        .order_by(Membership.id)
-    )
-    membership = membership_result.scalars().first()
-    if membership is None:
+    context = await get_active_membership(session, user.telegram_id)
+    if context is None:
         organization = Organization(name=f"{user.first_name or 'Моё'} — личное пространство")
         session.add(organization)
         await session.flush()
+        user.active_organization_id = organization.id
         session.add(Membership(
             user_id=user.id,
             organization_id=organization.id,
@@ -33,20 +49,133 @@ async def get_or_create_user(session: AsyncSession, telegram_user) -> tuple[User
             can_manage_team=True,
         ))
     else:
-        organization_result = await session.execute(
-            select(Organization).where(Organization.id == membership.organization_id)
-        )
-        organization = organization_result.scalar_one()
+        _, membership, organization = context
+        user.active_organization_id = membership.organization_id
+        user.username = telegram_user.username
+        user.first_name = telegram_user.first_name or user.first_name
     await session.commit()
+    if context is None:
+        await session.refresh(organization)
     return user, organization
 
 
-async def get_membership(session: AsyncSession, telegram_id: int):
+async def create_organization(session: AsyncSession, telegram_id: int, name: str) -> Organization:
+    user_result = await session.execute(select(User).where(User.telegram_id == telegram_id))
+    user = user_result.scalar_one_or_none()
+    if user is None:
+        raise ValueError("Сначала выполни /start.")
+    clean_name = name.strip()
+    if len(clean_name) < 2 or len(clean_name) > 160:
+        raise ValueError("Название организации должно содержать от 2 до 160 символов.")
+    organization = Organization(name=clean_name, kind="team")
+    session.add(organization)
+    await session.flush()
+    session.add(Membership(
+        user_id=user.id,
+        organization_id=organization.id,
+        role="owner",
+        can_view_all_clients=True,
+        can_manage_team=True,
+    ))
+    user.active_organization_id = organization.id
+    await session.commit()
+    return organization
+
+
+async def list_user_organizations(session: AsyncSession, telegram_id: int):
     result = await session.execute(
-        select(User, Membership, Organization)
-        .join(Membership, Membership.user_id == User.id)
-        .join(Organization, Organization.id == Membership.organization_id)
+        select(Organization, Membership, User.active_organization_id)
+        .join(Membership, Membership.organization_id == Organization.id)
+        .join(User, User.id == Membership.user_id)
         .where(User.telegram_id == telegram_id, Membership.is_active.is_(True))
-        .order_by(Membership.id)
+        .order_by(Organization.id)
     )
-    return result.first()
+    return result.all()
+
+
+async def switch_organization(session: AsyncSession, telegram_id: int, organization_id: int) -> bool:
+    row = (await session.execute(
+        select(User, Membership).join(Membership, Membership.user_id == User.id)
+        .where(
+            User.telegram_id == telegram_id,
+            Membership.organization_id == organization_id,
+            Membership.is_active.is_(True),
+        )
+    )).first()
+    if row is None:
+        return False
+    user, _ = row
+    user.active_organization_id = organization_id
+    await session.commit()
+    return True
+
+
+async def create_invitation(session: AsyncSession, telegram_id: int, role: str = "manager") -> Invitation:
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
+        raise ValueError("Сначала выполни /start.")
+    user, membership, organization = context
+    if membership.role not in {"owner", "admin"}:
+        raise PermissionError("Только владелец или администратор может приглашать сотрудников.")
+    if role not in {"admin", "manager", "observer"}:
+        raise ValueError("Можно пригласить только admin, manager или observer.")
+    invitation = Invitation(
+        token=secrets.token_urlsafe(12),
+        organization_id=organization.id,
+        created_by_user_id=user.id,
+        role=role,
+        expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+    )
+    session.add(invitation)
+    await session.commit()
+    return invitation
+
+
+async def accept_invitation(session: AsyncSession, telegram_user, token: str):
+    invitation = (await session.execute(
+        select(Invitation).where(
+            Invitation.token == token,
+            Invitation.is_active.is_(True),
+            Invitation.accepted_at.is_(None),
+            Invitation.expires_at > datetime.now(timezone.utc),
+        )
+    )).scalar_one_or_none()
+    if invitation is None:
+        raise ValueError("Приглашение недействительно или срок его действия истёк.")
+    user = (await session.execute(
+        select(User).where(User.telegram_id == telegram_user.id)
+    )).scalar_one_or_none()
+    if user is None:
+        user = User(
+            telegram_id=telegram_user.id,
+            username=telegram_user.username,
+            first_name=telegram_user.first_name or "",
+        )
+        session.add(user)
+        await session.flush()
+    membership = (await session.execute(
+        select(Membership).where(
+            Membership.user_id == user.id,
+            Membership.organization_id == invitation.organization_id,
+        )
+    )).scalar_one_or_none()
+    if membership is None:
+        membership = Membership(
+            user_id=user.id,
+            organization_id=invitation.organization_id,
+            role=invitation.role,
+            is_active=True,
+        )
+        session.add(membership)
+    else:
+        membership.is_active = True
+        membership.role = invitation.role
+    organization = (await session.execute(
+        select(Organization).where(Organization.id == invitation.organization_id)
+    )).scalar_one()
+    user.active_organization_id = organization.id
+    invitation.accepted_by_user_id = user.id
+    invitation.accepted_at = datetime.now(timezone.utc)
+    invitation.is_active = False
+    await session.commit()
+    return organization
