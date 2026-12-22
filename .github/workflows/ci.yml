@@ -34,6 +34,22 @@ jobs:
           pip install -r requirements.txt
       - name: Compile Python
         run: python -m compileall -q app main.py tests migrations
+      - name: Smoke test bot imports and Telegram command registry
+        env:
+          BOT_TOKEN: "123456:CI_TEST_TOKEN"
+        run: |
+          python - <<'PY'
+          from app.bot.commands import BOT_COMMANDS
+          from app.bot.handlers.router import root_router
+          from main import main
+
+          assert root_router is not None
+          assert callable(main)
+          names = [command.command for command in BOT_COMMANDS]
+          assert len(names) == len(set(names)), "duplicate Telegram commands"
+          assert "start" in names and "help" in names
+          print(f"Imported bot handlers and {len(names)} Telegram commands")
+          PY
       - name: Static checks
         run: ruff check --select E4,E7,E9,F --ignore F401 app main.py tests migrations
       - name: Run tests
