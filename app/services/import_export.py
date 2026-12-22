@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models import Activity, Client, Membership, User
+from app.services.permissions import has_permission
 
 
 MAX_IMPORT_ROWS = 500
@@ -66,9 +67,8 @@ def parse_client_file(filename: str, content: bytes) -> list[dict[str, str]]:
             text = content.decode("utf-8-sig")
         except UnicodeDecodeError as exc:
             raise ValueError("CSV должен быть сохранён в кодировке UTF-8.") from exc
-        sample = text[:4096]
         try:
-            dialect = csv.Sniffer().sniff(sample, delimiters=",;\\t")
+            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\\t")
         except csv.Error:
             dialect = csv.excel
         return _records_from_rows(csv.reader(io.StringIO(text), dialect))
@@ -97,7 +97,7 @@ async def import_clients(session: AsyncSession, telegram_id: int,
     if row is None:
         raise ValueError("Сначала выполните /start.")
     user, membership = row
-    if membership.role not in {"owner", "admin", "manager"}:
+    if not has_permission(membership, "clients.import"):
         raise PermissionError("У вашей роли нет права импортировать клиентов.")
     existing_result = await session.execute(
         select(Client.phone).where(
