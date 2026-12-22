@@ -8,7 +8,8 @@ from sqlalchemy import select
 from app.bot.keyboards.main import main_menu_keyboard
 from app.database.models import Client, Membership, User
 from app.database.session import SessionFactory
-from app.services.clients import add_client, list_clients
+from app.services.clients import add_client, list_clients, set_client_archived
+from app.services.permissions import has_permission
 
 router = Router(name="crm")
 
@@ -103,6 +104,7 @@ async def clients_handler(message: Message) -> None:
         for client in clients
     )
     lines.append("\nПоиск: /search имя или телефон")
+    lines.append("Архив: /archive ID · Восстановить: /restore ID")
     await message.answer("\n".join(lines), reply_markup=main_menu_keyboard())
 
 
@@ -131,7 +133,7 @@ async def search_clients_handler(message: Message) -> None:
             (Client.name.ilike(f"%{term}%")) | (Client.phone.ilike(f"%{term}%")) |
             (Client.company_name.ilike(f"%{term}%")),
         )
-        if membership.role not in {"owner", "admin"} and not membership.can_view_all_clients:
+        if not has_permission(membership, "clients.view_all"):
             query = query.where(Client.owner_user_id == user.id)
         result = await session.execute(query.order_by(Client.id.desc()).limit(15))
         found = list(result.scalars().all())
@@ -142,6 +144,28 @@ async def search_clients_handler(message: Message) -> None:
         ["🔎 Результаты поиска:"] +
         [f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found]
     ))
+
+
+@router.message(Command("archive"))
+@router.message(Command("restore"))
+async def archive_restore_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    command = (message.text or "").split(maxsplit=1)
+    if len(command) != 2 or not command[1].isdigit():
+        await message.answer("Укажи ID клиента: /archive 12 или /restore 12")
+        return
+    archived = command[0].split("@")[0] == "/archive"
+    try:
+        async with SessionFactory() as session:
+            changed = await set_client_archived(session, message.from_user.id, int(command[1]), archived)
+    except PermissionError as exc:
+        await message.answer(str(exc))
+        return
+    await message.answer(
+        "Клиент перемещён в архив." if archived and changed else
+        "Клиент восстановлен." if changed else "Клиент не найден или нет доступа."
+    )
 
 
 @router.message(Command("cancel"))
@@ -158,11 +182,11 @@ async def home_handler(message: Message) -> None:
         "/addclient — добавить физлицо\n"
         "/addcompany — добавить компанию B2B\n"
         "/clients — список клиентов\n"
-        "/search — поиск клиента\n"
-        "/adddeal — создать сделку\n"
+        "/search запрос — поиск клиента\n"
+        "/archive ID и /restore ID — архив\n"
+        "/adddeal ID | Название | Сумма\n"
         "/deals — список сделок\n"
-        "/addtask — создать задачу\n"
-        "/tasks — список задач",
+        "/addtask Название и /tasks — задачи",
         reply_markup=main_menu_keyboard(),
     )
 
