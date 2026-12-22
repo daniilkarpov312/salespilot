@@ -305,7 +305,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
             for client in clients
         )
         await send_screen(
-            callback.message, "\\n".join(lines),
+            callback.message, "\n".join(lines),
             reply_markup=_client_list_keyboard(clients),
         )
         return
@@ -554,7 +554,7 @@ async def archived_clients_handler(message: Message) -> None:
     lines = ["🗂 Архив клиентов:"]
     lines.extend(f"• #{client.id} · {client.name}" for client in clients)
     await send_screen(
-        message, "\\n".join(lines),
+        message, "\n".join(lines),
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
     )
 
