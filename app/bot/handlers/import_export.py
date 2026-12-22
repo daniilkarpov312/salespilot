@@ -86,10 +86,13 @@ async def export_clients_handler(message: Message) -> None:
         if not has_permission(membership, "clients.export"):
             await message.answer("У тебя нет права экспортировать клиентскую базу.")
             return
-        result = await session.execute(select(Client).where(
+        query = select(Client).where(
             Client.organization_id == membership.organization_id,
             Client.is_archived.is_(False),
-        ).order_by(Client.id))
+        )
+        if not has_permission(membership, "clients.view_all"):
+            query = query.where(Client.owner_user_id == user.id)
+        result = await session.execute(query.order_by(Client.id))
         clients = list(result.scalars().all())
     output = StringIO()
     writer = csv.writer(output)
