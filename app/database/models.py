@@ -18,6 +18,9 @@ class User(Base):
     username: Mapped[str | None] = mapped_column(String(64), nullable=True)
     first_name: Mapped[str] = mapped_column(String(128), default="")
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    daily_digest_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    daily_digest_time: Mapped[str] = mapped_column(String(5), default="09:00")
+    last_digest_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     active_organization_id: Mapped[int | None] = mapped_column(
         ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True
     )
