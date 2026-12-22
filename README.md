@@ -63,6 +63,7 @@ SalesPilot 1.0 находится в активной разработке. Ре
 - `/digest on|off`, `/digesttime 09:00` — ежедневная сводка.
 - `/templates`, `/template_add Название | Текст`, `/template ID`.
 - `/audit` — журнал действий владельца/администратора.
+- `/playbook`, `/objection дорого` — офлайн-библиотека ответов на частые возражения.
 - `/orgcreate Название`, `/orgs`, `/switch ID`.
 - `/invite manager|observer|admin` — создать приглашение.
 - `/members`, `/grant ID permission true|false`, `/setrole ID role`.
