@@ -92,6 +92,18 @@ def test_client_card_keyboard_exposes_compact_actions():
     assert archived_buttons[-1].callback_data == "client:restore:42"
 
 
+def test_client_edit_value_allows_clearing_optional_fields_only():
+    from app.bot.handlers.crm import _normalize_client_edit_value
+
+    assert _normalize_client_edit_value("phone", "—") == ""
+    assert _normalize_client_edit_value("comment", "  —  ") == ""
+    assert _normalize_client_edit_value("name", " Иван ") == "Иван"
+    with pytest.raises(ValueError, match="нельзя очистить"):
+        _normalize_client_edit_value("name", "—")
+    with pytest.raises(ValueError, match="нельзя очистить"):
+        _normalize_client_edit_value("status", " ")
+
+
 def test_client_card_callback_parser_accepts_field_callbacks_and_rejects_bad_data():
     from app.bot.handlers.crm import _parse_client_callback
 
