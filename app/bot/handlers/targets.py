@@ -34,7 +34,7 @@ async def set_target_handler(message: Message) -> None:
         target_id = int(parts[1])
         amount_text = parts[2]
     else:
-        await send_screen(message, "Формат: /settarget СУММА\nДля сотрудника: /settarget TELEGRAM_ID СУММА")
+        await send_screen(message, "Укажи сумму плана. Для сотрудника также укажи его Telegram ID. ")
         return
     try:
         amount_minor = _parse_rubles(amount_text)
@@ -58,7 +58,7 @@ async def show_target_handler(message: Message) -> None:
     parts = (message.text or "").split()
     target_id = int(parts[1]) if len(parts) == 2 and parts[1].isdigit() else None
     if len(parts) > 2 or (len(parts) == 2 and target_id is None):
-        await send_screen(message, "Формат: /target или /target TELEGRAM_ID")
+        await send_screen(message, "Укажи корректный Telegram ID сотрудника или открой свой план.")
         return
     try:
         async with SessionFactory() as session:
@@ -67,10 +67,10 @@ async def show_target_handler(message: Message) -> None:
         await send_screen(message, str(exc))
         return
     if progress is None:
-        await send_screen(message, "Сначала выполни /start.")
+        await send_screen(message, "Сначала открой главное меню.")
         return
     if progress["target_minor"] == 0:
-        await send_screen(message, "План на этот месяц ещё не установлен. Установить: /settarget 150000")
+        await send_screen(message, "План на этот месяц ещё не установлен. Установи его в настройках целей.")
         return
     await send_screen(message, 
         f"🎯 План · {progress['user']}\n"
