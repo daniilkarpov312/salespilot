@@ -8,8 +8,3 @@ alembic>=1.14,<2.0
 APScheduler>=3.10,<4.0
 tzdata>=2024.1,<2027.0
 openpyxl>=3.1,<4.0
-
-# Development and tests
-pytest>=8.0,<9.0
-pytest-asyncio>=0.25,<2.0
-ruff>=0.9,<1.0
