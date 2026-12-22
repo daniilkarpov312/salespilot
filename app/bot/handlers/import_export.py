@@ -22,6 +22,7 @@ class ImportState(StatesGroup):
 
 
 @router.message(Command("import"))
+@router.message(F.text == "📥 Импорт")
 async def import_help_handler(message: Message) -> None:
     await message.answer("Для импорта отправь сюда файл .xlsx или .csv (до 5 МБ). Перед загрузкой будет предпросмотр.")
 
@@ -80,7 +81,7 @@ async def cancel_import_handler(message: Message, state: FSMContext) -> None:
 
 
 @router.message(Command("export"))
-@router.message(F.text == "⬇️ Экспорт клиентов")
+@router.message(F.text.in_({"⬇️ Экспорт клиентов", "📤 Экспорт"}))
 async def export_clients_handler(message: Message) -> None:
     if message.from_user is None:
         return
