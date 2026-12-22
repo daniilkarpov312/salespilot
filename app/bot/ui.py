@@ -8,13 +8,12 @@ from aiogram.types import Message
 logger = logging.getLogger(__name__)
 
 # One replaceable screen per private chat/user for the lifetime of the bot process.
-_screen_messages: dict[tuple[int, int], int] = {}
+_screen_messages: dict[int, int] = {}
 
 
 async def send_screen(message: Message, text: str, **kwargs):
     """Replace the previous bot screen, then send the new one."""
-    user_id = message.from_user.id if message.from_user else 0
-    key = (message.chat.id, user_id)
+    key = message.chat.id
     previous_id = _screen_messages.get(key)
     if previous_id is not None:
         try:
