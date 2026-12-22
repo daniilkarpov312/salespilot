@@ -5,6 +5,9 @@ from app.database.models import Activity, Client, Deal, Membership, User
 from app.services.permissions import has_permission
 
 
+VALID_STAGES = {"new", "contacted", "negotiation", "proposal", "won", "lost"}
+
+
 async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, title: str,
                       amount_minor: int, currency: str = "RUB") -> Deal:
     row = (await session.execute(
@@ -67,3 +70,42 @@ async def list_deals(session: AsyncSession, telegram_id: int, limit: int = 20) -
         query = query.where(Deal.owner_user_id == user.id)
     result = await session.execute(query.order_by(Deal.id.desc()).limit(limit))
     return list(result.scalars().all())
+
+
+async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: int,
+                            stage: str, lost_reason: str | None = None) -> bool:
+    if stage not in VALID_STAGES:
+        raise ValueError("Неизвестный этап сделки.")
+    row = (await session.execute(
+        select(User, Membership)
+        .join(Membership, Membership.user_id == User.id)
+        .where(User.telegram_id == telegram_id, Membership.is_active.is_(True))
+        .order_by(Membership.id)
+    )).first()
+    if row is None:
+        return False
+    user, membership = row
+    query = select(Deal).where(
+        Deal.id == deal_id,
+        Deal.organization_id == membership.organization_id,
+    )
+    if not has_permission(membership, "deals.edit_all"):
+        if not has_permission(membership, "deals.edit_own"):
+            raise PermissionError("У вашей роли нет права изменять сделки.")
+        query = query.where(Deal.owner_user_id == user.id)
+    deal = (await session.execute(query)).scalar_one_or_none()
+    if deal is None:
+        return False
+    if stage == "lost" and not (lost_reason or "").strip():
+        raise ValueError("Для проигранной сделки укажи причину: /stage ID | lost | Причина")
+    deal.stage = stage
+    deal.lost_reason = lost_reason.strip() if stage == "lost" and lost_reason else None
+    session.add(Activity(
+        organization_id=membership.organization_id,
+        actor_user_id=user.id,
+        client_id=deal.client_id,
+        action="deal.stage_changed",
+        details=f"Сделка #{deal.id} переведена на этап {stage}",
+    ))
+    await session.commit()
+    return True
