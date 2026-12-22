@@ -117,8 +117,9 @@ async def create_invitation(session: AsyncSession, telegram_id: int, role: str =
     user, membership, organization = context
     if membership.role not in {"owner", "admin"}:
         raise PermissionError("Только владелец или администратор может приглашать сотрудников.")
-    if role not in {"admin", "manager", "observer"}:
-        raise ValueError("Можно пригласить только admin, manager или observer.")
+    allowed_roles = {"manager", "observer"} if membership.role == "admin" else {"admin", "manager", "observer"}
+    if role not in allowed_roles:
+        raise ValueError("Недопустимая роль для приглашения.")
     invitation = Invitation(
         token=secrets.token_urlsafe(12),
         organization_id=organization.id,
