@@ -2,6 +2,7 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from app.bot.keyboards.main import more_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.accounts import create_invitation, create_organization, list_user_organizations, switch_organization
 
@@ -21,7 +22,7 @@ async def create_org_handler(message: Message) -> None:
     except ValueError as exc:
         await send_screen(message, str(exc))
         return
-    await send_screen(message, f"🏢 Организация «{organization.name}» создана и выбрана активной.")
+    await send_screen(message, f"🏢 Организация «{organization.name}» создана и выбрана активной.", reply_markup=more_menu_keyboard())
 
 
 @router.message(Command("orgs"))
@@ -52,7 +53,7 @@ async def switch_org_handler(message: Message) -> None:
         return
     async with SessionFactory() as session:
         changed = await switch_organization(session, message.from_user.id, int(raw_id))
-    await send_screen(message, "Рабочее пространство переключено." if changed else "Организация не найдена или нет доступа.")
+    await send_screen(message, "Рабочее пространство переключено." if changed else "Организация не найдена или нет доступа.", reply_markup=more_menu_keyboard())
 
 
 @router.message(Command("invite"))
