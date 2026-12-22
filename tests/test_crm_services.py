@@ -36,6 +36,8 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert len(clients) == 1
         assert clients[0].name == "Иван Петров"
         assert (await get_client(session, telegram_user.id, client.id)).id == client.id
+        assert await update_client_field(session, telegram_user.id, client.id, "email", "ivan@example.com") is True
+        assert (await get_client(session, telegram_user.id, client.id)).email == "ivan@example.com"
         assert await add_client_note(session, telegram_user.id, client.id, "Позвонил, ждёт предложение.") is True
         notes = await list_client_notes(session, telegram_user.id, client.id)
         assert len(notes) == 1 and notes[0].details == "Позвонил, ждёт предложение."
