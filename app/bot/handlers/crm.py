@@ -11,7 +11,7 @@ from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.analytics import get_dashboard_stats
 from app.services.clients import (
-    add_client, add_client_note, get_client, list_client_notes,
+    add_client, add_client_note, get_client, list_archived_clients, list_client_notes,
     list_clients, set_client_archived, transfer_client, update_client_field,
 )
 from app.services.permissions import has_permission
@@ -22,6 +22,10 @@ router = Router(name="crm")
 class ClientForm(StatesGroup):
     name = State()
     phone = State()
+
+
+class NotesLookup(StatesGroup):
+    client_id = State()
 
 
 @router.message(Command("addclient"))
@@ -196,12 +200,13 @@ async def add_note_handler(message: Message) -> None:
 
 @router.message(Command("notes"))
 @router.message(F.text == "📝 Заметки")
-async def list_notes_handler(message: Message) -> None:
+async def list_notes_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
     raw_id = (message.text or "").partition(" ")[2].strip()
     if not raw_id.isdigit():
-        await message.answer("Формат: /notes CLIENT_ID")
+        await state.set_state(NotesLookup.client_id)
+        await message.answer("Введи номер клиента, чтобы открыть его историю заметок. Отмена: /cancel")
         return
     async with SessionFactory() as session:
         notes = await list_client_notes(session, message.from_user.id, int(raw_id))
@@ -211,6 +216,39 @@ async def list_notes_handler(message: Message) -> None:
     lines = ["📝 История заметок:"]
     lines.extend(f"• {note.created_at:%d.%m.%Y %H:%M} — {note.details}" for note in notes)
     await message.answer("\n".join(lines))
+
+
+@router.message(NotesLookup.client_id)
+async def notes_lookup_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    raw_id = (message.text or "").strip()
+    if not raw_id.isdigit():
+        await message.answer("Нужен числовой ID клиента. Попробуй ещё раз или /cancel.")
+        return
+    async with SessionFactory() as session:
+        notes = await list_client_notes(session, message.from_user.id, int(raw_id))
+    await state.clear()
+    if not notes:
+        await message.answer("Заметок нет или клиент не найден.")
+        return
+    lines = ["📝 История заметок:"]
+    lines.extend(f"• {note.created_at:%d.%m.%Y %H:%M} — {note.details}" for note in notes)
+    await message.answer("\\n".join(lines))
+
+
+@router.message(F.text == "🗂 Архив клиентов")
+async def archived_clients_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        clients = await list_archived_clients(session, message.from_user.id)
+    if not clients:
+        await message.answer("Архив пуст или у тебя нет доступа.")
+        return
+    lines = ["🗂 Архив клиентов:"]
+    lines.extend(f"#{client.id} · {client.name} — /restore {client.id}" for client in clients)
+    await message.answer("\\n".join(lines))
 
 
 @router.message(Command("filter"))
