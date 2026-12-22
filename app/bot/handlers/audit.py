@@ -18,11 +18,11 @@ async def audit_handler(message: Message) -> None:
     client_id = None
     if len(parts) == 2:
         if not parts[1].isdigit():
-            await send_screen(message, "Формат: /audit или /audit CLIENT_ID")
+            await send_screen(message, "Открой журнал действий через раздел аналитики или укажи корректный номер клиента.")
             return
         client_id = int(parts[1])
     elif len(parts) > 2:
-        await send_screen(message, "Формат: /audit или /audit CLIENT_ID")
+        await send_screen(message, "Открой журнал действий через раздел аналитики или укажи корректный номер клиента.")
         return
     try:
         async with SessionFactory() as session:
