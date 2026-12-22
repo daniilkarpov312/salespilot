@@ -9,16 +9,16 @@ ROLE_DEFAULTS: dict[str, set[str]] = {
         "deals.view_all", "deals.create", "deals.edit_all",
         "tasks.view_all", "tasks.create", "tasks.complete_all",
         "team.manage", "analytics.view", "templates.manage", "templates.view",
-        "targets.manage", "targets.view_all",
+        "targets.manage", "targets.view_all", "pipelines.manage", "pipelines.view",
     },
     "manager": {
         "clients.view_own", "clients.create", "clients.note", "clients.edit_own",
         "deals.view_own", "deals.create", "deals.edit_own",
         "tasks.view_own", "tasks.create", "tasks.complete_own",
         "analytics.view_own", "templates.view",
-        "targets.set_own", "targets.view_own",
+        "targets.set_own", "targets.view_own", "pipelines.view",
     },
-    "observer": {"clients.view_own", "deals.view_own", "tasks.view_own", "templates.view"},
+    "observer": {"clients.view_own", "deals.view_own", "tasks.view_own", "templates.view", "pipelines.view"},
 }
 
 
@@ -36,8 +36,8 @@ def has_permission(membership: Membership, permission: str) -> bool:
         return permission.rsplit(".", 1)[0] + ".view_all" in defaults
     if permission.endswith(".edit_own"):
         return permission.rsplit(".", 1)[0] + ".edit_all" in defaults
-    if permission.endswith(".set_own"):
-        return permission.rsplit(".", 1)[0] + ".manage" in defaults
     if permission.endswith(".complete_own"):
         return permission.rsplit(".", 1)[0] + ".complete_all" in defaults
+    if permission.endswith(".set_own"):
+        return permission.rsplit(".", 1)[0] + ".manage" in defaults
     return False
