@@ -3,7 +3,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from app.database.session import SessionFactory
-from app.services.deals import create_deal, list_deals
+from app.services.deals import create_deal, list_deals, update_deal_stage
 
 router = Router(name="deals")
 
@@ -27,7 +27,7 @@ async def add_deal_handler(message: Message) -> None:
     try:
         async with SessionFactory() as session:
             deal = await create_deal(session, message.from_user.id, client_id, title, amount * 100)
-    except ValueError as exc:
+    except (ValueError, PermissionError) as exc:
         await message.answer(str(exc))
         return
     await message.answer(f"💼 Сделка #{deal.id} создана: {deal.title} · {amount:,} ₽".replace(",", " "))
@@ -47,4 +47,25 @@ async def deals_handler(message: Message) -> None:
         f"#{deal.id} · {deal.title} · {deal.amount_minor / 100:,.2f} {deal.currency} · {deal.stage}"
         for deal in deals
     )
+    lines.append("\nЭтап: /stage ID | contacted / negotiation / proposal / won / lost | причина (для lost)")
     await message.answer("\n".join(lines))
+
+
+@router.message(Command("stage"))
+async def update_stage_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
+    if len(parts) < 2 or not parts[0].isdigit():
+        await message.answer("Формат: /stage ID | этап | причина отказа (если lost)")
+        return
+    reason = parts[2] if len(parts) > 2 else None
+    try:
+        async with SessionFactory() as session:
+            changed = await update_deal_stage(
+                session, message.from_user.id, int(parts[0]), parts[1], reason
+            )
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    await message.answer("Этап сделки обновлён." if changed else "Сделка не найдена или нет доступа.")
