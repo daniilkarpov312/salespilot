@@ -542,14 +542,21 @@ async def archived_clients_handler(message: Message) -> None:
     async with SessionFactory() as session:
         clients = await list_archived_clients(session, message.from_user.id)
     if not clients:
-        await send_screen(message, "Архив пуст или у тебя нет доступа.")
+        await send_screen(message, "Архив пуст или у тебя нет доступа.", reply_markup=clients_menu_keyboard())
         return
-    await send_screen(message, "🗂 Архив клиентов:")
-    for client in clients:
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text=f"↩️ Восстановить #{client.id}", callback_data=f"client:restore:{client.id}")
-        ]])
-        await send_screen(message, f"#{client.id} · {client.name}", reply_markup=keyboard)
+    rows = [[InlineKeyboardButton(
+        text=f"↩️ Восстановить #{client.id} · {client.name[:35]}",
+        callback_data=f"client:restore:{client.id}",
+    )] for client in clients]
+    rows.append([InlineKeyboardButton(
+        text="⬅️ К клиентам", callback_data="client:back:0",
+    )])
+    lines = ["🗂 Архив клиентов:"]
+    lines.extend(f"• #{client.id} · {client.name}" for client in clients)
+    await send_screen(
+        message, "\\n".join(lines),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+    )
 
 
 @router.message(Command("filter"))
@@ -743,5 +750,6 @@ async def profile_handler(message: Message) -> None:
         f"👤 Telegram ID: {message.from_user.id}\n"
         f"🏢 {organization.name}\n"
         f"Роль: {membership.role}\n"
-        "Рабочие пространства доступны в разделе «Организация»."
+        "Рабочие пространства доступны в разделе «Организация».",
+        reply_markup=more_menu_keyboard(),
     )
