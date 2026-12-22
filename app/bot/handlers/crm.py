@@ -50,7 +50,7 @@ class ClientNoteForm(StatesGroup):
 @router.message(F.text.in_({"➕ Добавить", "➕ Добавить клиента"}))
 async def add_client_start(message: Message, state: FSMContext) -> None:
     await state.set_state(ClientForm.name)
-    await send_screen(message, "Как зовут клиента? Для добавления компании вернись в раздел клиентов и выбери «Добавить компанию». ")
+    await send_screen(message, "Как зовут клиента? Для добавления компании вернись в раздел клиентов и выбери «Добавить компанию». ", reply_markup=clients_menu_keyboard())
 
 
 @router.message(Command("addcompany"))
@@ -60,7 +60,7 @@ async def add_company_handler(message: Message, state: FSMContext) -> None:
         return
     if (message.text or "").strip() == "🏢 Добавить компанию":
         await state.set_state(CompanyForm.details)
-        await send_screen(message, "Введи данные через | в формате:\nНазвание | Телефон | Контактное лицо | ИНН | Email | Адрес | Сфера\nОбязательное поле — название.")
+        await send_screen(message, "Введи данные через | в формате:\nНазвание | Телефон | Контактное лицо | ИНН | Email | Адрес | Сфера\nОбязательное поле — название.", reply_markup=clients_menu_keyboard())
         return
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
     if len(parts) < 1 or len(parts[0]) < 2:
@@ -167,7 +167,7 @@ async def clients_handler(message: Message) -> None:
     async with SessionFactory() as session:
         clients = await list_clients(session, message.from_user.id)
     if not clients:
-        await send_screen(message, "Пока клиентов нет. Нажми «➕ Добавить», чтобы создать первого.")
+        await send_screen(message, "Пока клиентов нет. Нажми «➕ Добавить клиента», чтобы создать первого.", reply_markup=clients_menu_keyboard())
         return
     lines = ["👥 Последние клиенты:"]
     lines.extend(
@@ -504,16 +504,16 @@ async def list_notes_handler(message: Message, state: FSMContext) -> None:
     raw_id = (message.text or "").partition(" ")[2].strip()
     if not raw_id.isdigit():
         await state.set_state(NotesLookup.client_id)
-        await send_screen(message, "Введи номер клиента, чтобы открыть его историю заметок.")
+        await send_screen(message, "Введи номер клиента, чтобы открыть его историю заметок.", reply_markup=clients_menu_keyboard())
         return
     async with SessionFactory() as session:
         notes = await list_client_notes(session, message.from_user.id, int(raw_id))
     if not notes:
-        await send_screen(message, "Заметок нет или клиент не найден.")
+        await send_screen(message, "Заметок нет или клиент не найден.", reply_markup=clients_menu_keyboard())
         return
     lines = ["📝 История заметок:"]
     lines.extend(f"• {note.created_at:%d.%m.%Y %H:%M} — {note.details}" for note in notes)
-    await send_screen(message, "\n".join(lines))
+    await send_screen(message, "\n".join(lines), reply_markup=clients_menu_keyboard())
 
 
 @router.message(NotesLookup.client_id, F.text != "/cancel")
@@ -614,7 +614,7 @@ async def search_clients_handler(message: Message, state: FSMContext) -> None:
         return
     if (message.text or "").strip() == "🔎 Поиск клиента":
         await state.set_state(ClientSearchForm.query)
-        await send_screen(message, "Введи имя, телефон, компанию, email или ИНН для поиска.")
+        await send_screen(message, "Введи имя, телефон, компанию, email или ИНН для поиска.", reply_markup=clients_menu_keyboard())
         return
     term = (message.text or "").partition(" ")[2].strip()
     if len(term) < 2:
@@ -657,7 +657,7 @@ async def _send_client_search_results(message: Message, term: str) -> None:
         result = await session.execute(query.order_by(Client.id.desc()).limit(15))
         found = list(result.scalars().all())
     if not found:
-        await send_screen(message, "Ничего не найдено.")
+        await send_screen(message, "Ничего не найдено.", reply_markup=clients_menu_keyboard())
         return
     await send_screen(message, 
         "\n".join(
