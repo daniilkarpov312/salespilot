@@ -11,6 +11,7 @@ BOT_COMMANDS = [
     BotCommand(command="search", description="Найти клиента"),
     BotCommand(command="archive", description="В архив клиента"),
     BotCommand(command="restore", description="Восстановить клиента"),
+    BotCommand(command="transfer", description="Передать клиента"),
     BotCommand(command="import", description="Импортировать CSV/XLSX"),
     BotCommand(command="export", description="Экспортировать клиентов"),
     BotCommand(command="adddeal", description="Создать сделку"),
