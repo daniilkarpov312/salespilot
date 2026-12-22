@@ -6,6 +6,8 @@
 - [x] Async SQLAlchemy database foundation (SQLite default, PostgreSQL URL supported)
 - [x] Telegram onboarding and automatic personal workspace
 - [x] Create and list B2C client records
+- [x] Create B2B company records
+- [x] Search clients by name, phone or company
 - [x] Create and list deals linked to clients
 - [x] Create, list and complete tasks
 - [x] Basic activity log entries for client/deal/task events
@@ -14,9 +16,9 @@
 
 ## Remaining for full SalesPilot 1.0
 - [ ] Organization creation, invitations, membership switching
-- [ ] Flexible permission matrix enforced by every operation
-- [ ] B2B client form and richer client fields
-- [ ] Client search, filters, archive and restore
+- [ ] Complete flexible permission matrix and admin controls
+- [ ] Rich B2B contact fields and B2C profile fields
+- [ ] Client filters, archive and restore
 - [ ] XLSX/CSV import preview, validation, deduplication and export
 - [ ] Deal stages, configurable pipelines and lost reasons
 - [ ] Task due dates, reminders and daily digest
