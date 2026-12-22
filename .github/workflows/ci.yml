@@ -30,3 +30,49 @@ jobs:
         env:
           DATABASE_URL: sqlite+aiosqlite:///./ci_migrations.db
         run: alembic upgrade head
+      - name: Verify upgrade from previous schema
+        env:
+          DATABASE_URL: sqlite+aiosqlite:///./ci_legacy.db
+        run: |
+          python - <<'PY'
+          import sqlite3
+
+          connection = sqlite3.connect("ci_legacy.db")
+          connection.executescript("""
+          CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL);
+          INSERT INTO alembic_version (version_num) VALUES ('0001_initial');
+          CREATE TABLE organizations (id INTEGER PRIMARY KEY, name VARCHAR(160) NOT NULL, kind VARCHAR(20) NOT NULL, created_at DATETIME NOT NULL);
+          CREATE TABLE users (id INTEGER PRIMARY KEY, telegram_id BIGINT NOT NULL UNIQUE, username VARCHAR(64), first_name VARCHAR(128) NOT NULL, active_organization_id INTEGER, created_at DATETIME NOT NULL);
+          CREATE TABLE memberships (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, organization_id INTEGER NOT NULL, role VARCHAR(24) NOT NULL, is_active BOOLEAN NOT NULL, can_view_all_clients BOOLEAN NOT NULL, can_manage_team BOOLEAN NOT NULL, permissions JSON NOT NULL);
+          CREATE TABLE invitations (id INTEGER PRIMARY KEY, token VARCHAR(80) NOT NULL UNIQUE, organization_id INTEGER NOT NULL, created_by_user_id INTEGER NOT NULL, role VARCHAR(24) NOT NULL, expires_at DATETIME NOT NULL, accepted_by_user_id INTEGER, accepted_at DATETIME, is_active BOOLEAN NOT NULL);
+          CREATE TABLE clients (id INTEGER PRIMARY KEY, organization_id INTEGER NOT NULL, owner_user_id INTEGER NOT NULL, client_type VARCHAR(20) NOT NULL, name VARCHAR(200) NOT NULL, phone VARCHAR(40), email VARCHAR(254), company_name VARCHAR(200), comment TEXT, status VARCHAR(30) NOT NULL, is_archived BOOLEAN NOT NULL, created_at DATETIME NOT NULL);
+          CREATE TABLE deals (id INTEGER PRIMARY KEY, organization_id INTEGER NOT NULL, client_id INTEGER NOT NULL, owner_user_id INTEGER NOT NULL, title VARCHAR(200) NOT NULL, amount_minor INTEGER NOT NULL, currency VARCHAR(3) NOT NULL, stage VARCHAR(40) NOT NULL, lost_reason TEXT, created_at DATETIME NOT NULL);
+          CREATE TABLE tasks (id INTEGER PRIMARY KEY, organization_id INTEGER NOT NULL, owner_user_id INTEGER NOT NULL, client_id INTEGER, title VARCHAR(200) NOT NULL, due_at DATETIME, status VARCHAR(20) NOT NULL, created_at DATETIME NOT NULL);
+          CREATE TABLE activities (id INTEGER PRIMARY KEY, organization_id INTEGER NOT NULL, actor_user_id INTEGER NOT NULL, client_id INTEGER, action VARCHAR(80) NOT NULL, details TEXT, created_at DATETIME NOT NULL);
+          """)
+          connection.close()
+          PY
+          alembic upgrade head
+          python - <<'PY'
+          import sqlite3
+
+          connection = sqlite3.connect("ci_legacy.db")
+          expected = {
+              "users": {"timezone", "daily_digest_enabled", "daily_digest_time", "last_digest_date"},
+              "clients": {"contact_name", "tax_id", "address", "industry", "source", "city"},
+              "deals": {"closed_at"},
+              "tasks": {"reminded_at"},
+              "sales_targets": {"amount_target_minor", "period_start", "period_end"},
+              "message_templates": {"title", "body"},
+          }
+          for table, columns in expected.items():
+              actual = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+              missing = columns - actual
+              assert not missing, f"{table} missing columns: {sorted(missing)}"
+          unique_constraints = connection.execute("PRAGMA index_list(memberships)").fetchall()
+          assert any(
+              [row[2] for row in connection.execute(f"PRAGMA index_info({index[1]})")] == ["user_id", "organization_id"]
+              for index in unique_constraints
+          ), "membership uniqueness constraint was not migrated"
+          connection.close()
+          PY
