@@ -63,7 +63,7 @@ async def send_daily_digests(bot: Bot) -> None:
             context = await get_active_membership(session, user.telegram_id)
             if context is None:
                 continue
-            active_user, _membership, organization = context
+            active_user, _, organization = context
             day_start = datetime.combine(local_now.date(), time.min, tzinfo=zone).astimezone(timezone.utc)
             next_day = datetime.combine(local_now.date() + timedelta(days=1), time.min, tzinfo=zone).astimezone(timezone.utc)
             tasks_due = await session.scalar(
