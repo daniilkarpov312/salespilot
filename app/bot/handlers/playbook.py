@@ -20,9 +20,10 @@ async def playbook_handler(message: Message, state: FSMContext | None = None) ->
     items = list_objections()
     lines = ["📚 Библиотека работы с возражениями:"]
     lines.extend(f"• {item['title']}" for item in items)
-    lines.append("\\nОпиши возражение клиента своими словами — подберу ответ и следующий шаг.")
-    if state is not None:\n        await state.set_state(ObjectionForm.query)
-    await send_screen(message, "\\n".join(lines))
+    lines.append("\nОпиши возражение клиента своими словами — подберу ответ и следующий шаг.")
+    if state is not None:
+        await state.set_state(ObjectionForm.query)
+    await send_screen(message, "\n".join(lines))
 
 
 @router.message(ObjectionForm.query)
@@ -38,14 +39,14 @@ async def objection_text_handler(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(
         message,
-        f"🎯 {item['title']}\\n\\n"
-        f"**1. Как понять причину**\\n{item['diagnosis']}\\n\\n"
-        f"**2. Базовый ответ**\\n{item['response']}\\n\\n"
-        f"**3. Пример фразы**\\n{item['script']}\\n\\n"
-        f"**4. Уточняющий вопрос**\\n{item['question']}\\n\\n"
-        f"**5. Следующий шаг**\\n{item['next_step']}\\n\\n"
-        f"**Что зафиксировать в CRM**\\n{item['crm_action']}\\n\\n"
-        f"**Чего избегать**\\n{item['avoid']}",
+        f"🎯 {item['title']}\n\n"
+        f"**1. Как понять причину**\n{item['diagnosis']}\n\n"
+        f"**2. Базовый ответ**\n{item['response']}\n\n"
+        f"**3. Пример фразы**\n{item['script']}\n\n"
+        f"**4. Уточняющий вопрос**\n{item['question']}\n\n"
+        f"**5. Следующий шаг**\n{item['next_step']}\n\n"
+        f"**Что зафиксировать в CRM**\n{item['crm_action']}\n\n"
+        f"**Чего избегать**\n{item['avoid']}",
         parse_mode="Markdown",
     )
 
@@ -59,5 +60,5 @@ async def objection_handler(message: Message) -> None:
         return
     await send_screen(
         message,
-        f"🎯 {item['title']}\\n\\n{item['response']}\\n\\n{item['script']}\\n\\nСледующий шаг: {item['next_step']}",
+        f"🎯 {item['title']}\n\n{item['response']}\n\n{item['script']}\n\nСледующий шаг: {item['next_step']}",
     )
