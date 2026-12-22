@@ -108,3 +108,12 @@ async def test_send_screen_adds_main_menu_keyboard_when_no_section_was_opened():
     assert [button.text for row in markup.keyboard for button in row] == [
         button.text for row in main_menu_keyboard().keyboard for button in row
     ]
+
+
+def test_main_menu_does_not_repeat_home_navigation_button():
+    labels = [button.text for row in main_menu_keyboard().keyboard for button in row]
+
+    assert "🏠 Главная" not in labels
+    assert "👥 Клиенты" in labels
+    assert "💼 Сделки" in labels
+    assert "⚙️ Ещё" in labels
