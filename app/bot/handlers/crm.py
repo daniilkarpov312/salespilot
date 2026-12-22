@@ -346,7 +346,6 @@ async def cancel_handler(message: Message, state: FSMContext) -> None:
     await message.answer("Действие отменено.", reply_markup=main_menu_keyboard())
 
 
-@router.message(F.text == "⬅️ Главное меню")
 @router.message(F.text == "🏠 Главная")
 async def home_handler(message: Message) -> None:
     if message.from_user is None:
