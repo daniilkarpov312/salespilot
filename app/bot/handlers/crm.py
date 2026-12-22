@@ -614,7 +614,7 @@ async def _send_client_search_results(message: Message, term: str) -> None:
         await message.answer("Ничего не найдено.")
         return
     await message.answer(
-        "\\n".join(
+        "\n".join(
             ["🔎 Результаты поиска:"] +
             [f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found]
         ),
