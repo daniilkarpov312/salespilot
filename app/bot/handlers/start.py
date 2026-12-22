@@ -6,6 +6,8 @@ from app.bot.keyboards.main import main_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.accounts import accept_invitation, get_or_create_user
 
+from app.bot.ui import send_screen
+
 router = Router(name="start")
 
 
@@ -20,9 +22,9 @@ async def start_handler(message: Message) -> None:
             async with SessionFactory() as session:
                 organization = await accept_invitation(session, message.from_user, token)
         except ValueError as exc:
-            await message.answer(str(exc))
+            await send_screen(message, str(exc))
             return
-        await message.answer(
+        await send_screen(message, 
             f"🎉 Ты присоединился к организации «{organization.name}».",
             reply_markup=main_menu_keyboard(),
         )
@@ -30,7 +32,7 @@ async def start_handler(message: Message) -> None:
     async with SessionFactory() as session:
         _, organization = await get_or_create_user(session, message.from_user)
     first_name = message.from_user.first_name or "друг"
-    await message.answer(
+    await send_screen(message, 
         f"Привет, {first_name}! 👋\n\n"
         "Добро пожаловать в SalesPilot. Твоё рабочее пространство готово.\n"
         f"🏢 {organization.name}\n\n"
