@@ -13,6 +13,8 @@ _screen_messages: dict[int, int] = {}
 
 async def send_screen(message: Message, text: str, **kwargs):
     """Replace the previous bot screen, then send the new one."""
+    if not hasattr(message, "chat"):
+        return await message.answer(text, **kwargs)
     key = message.chat.id
     previous_id = _screen_messages.get(key)
     if previous_id is not None:
