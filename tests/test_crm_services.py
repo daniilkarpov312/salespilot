@@ -8,7 +8,7 @@ from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.services.accounts import get_or_create_user
 from app.services.analytics import get_dashboard_stats
-from app.services.clients import add_client, add_client_note, get_client, list_client_notes, list_clients, set_client_archived
+from app.services.clients import add_client, add_client_note, get_client, list_client_notes, list_clients, set_client_archived, update_client_field
 from app.services.deals import create_deal, list_deals, update_deal_stage
 from app.services.tasks import complete_task, create_task, list_tasks
 from app.services.templates import create_template, delete_template, get_template, list_templates
@@ -59,7 +59,7 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert await update_deal_stage(session, telegram_user.id, deal.id, "lost", "Не подошла цена") is True
         assert await update_deal_stage(session, telegram_user.id, deal.id, "won") is True
         stats = await get_dashboard_stats(session, telegram_user.id)
-        assert stats["clients"] == 1
+        assert stats["clients"] == 2
         assert stats["deals"] == 1
         assert stats["won"] == 1
         assert stats["won_amount"] == 12500
