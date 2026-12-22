@@ -32,9 +32,15 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert len(await list_templates(session, telegram_user.id)) == 1
 
         client = await add_client(session, telegram_user.id, "Иван Петров", "+79990000000")
+        company = await add_client(
+            session, telegram_user.id, "ООО Ромашка", "+79991110000",
+            client_type="company", company_name="ООО Ромашка",
+            contact_name="Иванов Иван", tax_id="7700000000", address="Москва", industry="IT",
+        )
+        assert (await get_client(session, telegram_user.id, company.id)).contact_name == "Иванов Иван"
         clients = await list_clients(session, telegram_user.id)
-        assert len(clients) == 1
-        assert clients[0].name == "Иван Петров"
+        assert len(clients) == 2
+        assert clients[0].name == "ООО Ромашка"
         assert (await get_client(session, telegram_user.id, client.id)).id == client.id
         assert await update_client_field(session, telegram_user.id, client.id, "email", "ivan@example.com") is True
         assert (await get_client(session, telegram_user.id, client.id)).email == "ivan@example.com"
@@ -68,9 +74,9 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert await list_tasks(session, telegram_user.id) == []
 
         assert await set_client_archived(session, telegram_user.id, client.id, True) is True
-        assert await list_clients(session, telegram_user.id) == []
-        assert await set_client_archived(session, telegram_user.id, client.id, False) is True
         assert len(await list_clients(session, telegram_user.id)) == 1
+        assert await set_client_archived(session, telegram_user.id, client.id, False) is True
+        assert len(await list_clients(session, telegram_user.id)) == 2
         assert await delete_template(session, telegram_user.id, template.id) is True
         assert await list_templates(session, telegram_user.id) == []
 
