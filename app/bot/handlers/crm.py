@@ -54,7 +54,7 @@ async def add_company_handler(message: Message, state: FSMContext) -> None:
         return
     if (message.text or "").strip() == "🏢 Добавить компанию":
         await state.set_state(CompanyForm.details)
-        await message.answer("Введи данные через | в формате:\\nНазвание | Телефон | Контактное лицо | ИНН | Email | Адрес | Сфера\\nОбязательное поле — название. Отмена: /cancel")
+        await message.answer("Введи данные через | в формате:\nНазвание | Телефон | Контактное лицо | ИНН | Email | Адрес | Сфера\nОбязательное поле — название. Отмена: /cancel")
         return
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
     if len(parts) < 1 or len(parts[0]) < 2:
@@ -196,23 +196,49 @@ async def client_detail_handler(message: Message) -> None:
 
 def _client_card_text(client: Client) -> str:
     return (
-        f"👤 Карточка #{client.id}\\n"
-        f"Имя: {client.name}\\nТелефон: {client.phone or 'не указан'}\\n"
-        f"Email: {client.email or 'не указан'}\\nКомпания: {client.company_name or '—'}\\n"
-        f"Контакт: {client.contact_name or '—'}\\nИНН: {client.tax_id or '—'}\\n"
-        f"Адрес: {client.address or '—'}\\nСфера: {client.industry or '—'}\\n"
-        f"Источник: {client.source or '—'}\\nГород: {client.city or '—'}\\n"
-        f"Комментарий: {client.comment or '—'}\\nСтатус: {client.status}"
+        f"👤 Карточка #{client.id}\n"
+        f"Имя: {client.name}\nТелефон: {client.phone or 'не указан'}\n"
+        f"Email: {client.email or 'не указан'}\nКомпания: {client.company_name or '—'}\n"
+        f"Контакт: {client.contact_name or '—'}\nИНН: {client.tax_id or '—'}\n"
+        f"Адрес: {client.address or '—'}\nСфера: {client.industry or '—'}\n"
+        f"Источник: {client.source or '—'}\nГород: {client.city or '—'}\n"
+        f"Комментарий: {client.comment or '—'}\nСтатус: {client.status}"
     )
 
 
 def _client_card_keyboard(client_id: int, archived: bool = False) -> InlineKeyboardMarkup:
+    archive_button = InlineKeyboardButton(
+        text="↩️ Восстановить из архива" if archived else "🗂 В архив",
+        callback_data=f"client:{'restore' if archived else 'archive'}:{client_id}",
+    )
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="✏️ Редактировать", callback_data=f"client:edit:{client_id}")],
-        [InlineKeyboardButton(text="📝 Добавить заметку", callback_data=f"client:note:{client_id}"),
-         InlineKeyboardButton(text="📚 История", callback_data=f"client:history:{client_id}")],
-        [InlineKeyboardButton(text="🗂 В архив", callback_data=f"client:archive:{client_id}:1")],
+        [
+            InlineKeyboardButton(text="📝 Добавить заметку", callback_data=f"client:note:{client_id}"),
+            InlineKeyboardButton(text="📚 История", callback_data=f"client:history:{client_id}"),
+        ],
+        [InlineKeyboardButton(text="📒 Заметки", callback_data=f"client:notes:{client_id}")],
+        [archive_button],
     ])
+
+
+def _parse_client_callback(data: str) -> tuple[str, int, str | None] | None:
+    """Validate a client-card callback and return action, client ID and optional field."""
+    parts = data.split(":")
+    if len(parts) not in {3, 4} or parts[0] != "client" or not parts[2].isdigit():
+        return None
+    action = parts[1]
+    if action == "field":
+        allowed = {
+            "name", "phone", "email", "company_name", "contact_name", "tax_id",
+            "address", "industry", "source", "city", "comment", "status",
+        }
+        if len(parts) != 4 or parts[3] not in allowed:
+            return None
+        return action, int(parts[2]), parts[3]
+    if len(parts) != 3 or action not in {"edit", "note", "notes", "history", "archive", "restore"}:
+        return None
+    return action, int(parts[2]), None
 
 
 @router.callback_query(F.data.startswith("client:"))
@@ -220,14 +246,11 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
     if callback.from_user is None or callback.data is None:
         await callback.answer()
         return
-    parts = callback.data.split(":")
-    if len(parts) != 3 and not (len(parts) == 4 and parts[1] == "archive"):
-        await callback.answer("Некорректное действие.", show_alert=True)
+    parsed = _parse_client_callback(callback.data)
+    if parsed is None:
+        await callback.answer("Некорректное действие или ID.", show_alert=True)
         return
-    if not parts[2].isdigit():
-        await callback.answer("Некорректный ID.", show_alert=True)
-        return
-    action, client_id = parts[1], int(parts[2])
+    action, client_id, field = parsed
     if action == "restore":
         try:
             async with SessionFactory() as session:
@@ -255,21 +278,35 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
                 for label, field in fields]
         await callback.message.answer("Выбери поле карточки для изменения:", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     elif action == "field":
-        if len(parts) != 4:
-            await callback.answer("Поле не указано.", show_alert=True)
-            return
-        field = parts[3]
-        allowed = {"name", "phone", "email", "company_name", "contact_name", "tax_id", "address", "industry", "source", "city", "comment", "status"}
-        if field not in allowed:
-            await callback.answer("Неизвестное поле.", show_alert=True)
-            return
+        field_labels = {
+            "name": "Имя / название", "phone": "Телефон", "email": "Email",
+            "company_name": "Компания", "contact_name": "Контактное лицо",
+            "tax_id": "ИНН", "address": "Адрес", "industry": "Сфера",
+            "source": "Источник", "city": "Город", "comment": "Комментарий",
+            "status": "Статус",
+        }
         await state.update_data(client_id=client_id, field=field)
         await state.set_state(ClientEditForm.value)
-        await callback.message.answer(f"Введи новое значение для поля «{field}». Отмена: /cancel")
+        await callback.message.answer(
+            f"Введи новое значение для поля «{field_labels[field]}».\n"
+            "Чтобы очистить необязательное поле, отправь «—». Отмена: /cancel"
+        )
     elif action == "note":
         await state.update_data(client_id=client_id)
         await state.set_state(ClientNoteForm.value)
         await callback.message.answer("Отправь текст заметки. Отмена: /cancel")
+    elif action == "notes":
+        async with SessionFactory() as session:
+            notes = await list_client_notes(session, callback.from_user.id, client_id)
+        if not notes:
+            await callback.message.answer("У этого клиента пока нет заметок.")
+        else:
+            lines = ["📒 Заметки клиента:"]
+            lines.extend(
+                f"• {item.created_at:%d.%m.%Y %H:%M}\n{item.details}"
+                for item in notes
+            )
+            await callback.message.answer("\n\n".join(lines))
     elif action == "history":
         async with SessionFactory() as session:
             events = await list_client_activity(session, callback.from_user.id, client_id)
@@ -289,7 +326,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
                 f"• {item.created_at:%d.%m.%Y %H:%M} — {labels.get(item.action, item.action)}: {item.details or '—'}"
                 for item in events
             )
-            await callback.message.answer("\\n".join(lines))
+            await callback.message.answer("\n".join(lines))
     elif action == "archive":
         try:
             async with SessionFactory() as session:
@@ -298,7 +335,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
             await callback.answer(str(exc), show_alert=True)
             return
         if changed:
-            await callback.message.answer("Клиент перемещён в архив.")
+            await callback.message.answer("Клиент перемещён в архив. Восстановить его можно в разделе «Архив клиентов».")
         else:
             await callback.answer("Не удалось изменить архив.", show_alert=True)
     await callback.answer()
@@ -309,8 +346,10 @@ async def client_edit_value_handler(message: Message, state: FSMContext) -> None
     if message.from_user is None:
         return
     value = (message.text or "").strip()
+    if value == "—":
+        value = ""
     if not value:
-        await message.answer("Значение не должно быть пустым. Введи ещё раз или /cancel.")
+        await message.answer("Значение не должно быть пустым. Для очистки необязательного поля отправь «—».")
         return
     data = await state.get_data()
     try:
@@ -328,7 +367,7 @@ async def client_edit_value_handler(message: Message, state: FSMContext) -> None
     async with SessionFactory() as session:
         client = await get_client(session, message.from_user.id, client_id)
     if client:
-        await message.answer("✅ Данные обновлены.\\n\\n" + _client_card_text(client), reply_markup=_client_card_keyboard(client.id))
+        await message.answer("✅ Данные обновлены.\n\n" + _client_card_text(client), reply_markup=_client_card_keyboard(client.id, client.is_archived))
 
 
 @router.message(ClientNoteForm.value, F.text != "/cancel")
@@ -422,7 +461,7 @@ async def notes_lookup_handler(message: Message, state: FSMContext) -> None:
         return
     lines = ["📝 История заметок:"]
     lines.extend(f"• {note.created_at:%d.%m.%Y %H:%M} — {note.details}" for note in notes)
-    await message.answer("\\n".join(lines))
+    await message.answer("\n".join(lines))
 
 
 @router.message(F.text == "🗂 Архив клиентов")
