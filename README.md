@@ -53,6 +53,7 @@ SQLite используется по умолчанию. Для PostgreSQL ук�
 - `/archive ID`, `/restore ID`, `/transfer CLIENT_ID TELEGRAM_ID`.
 - Отправь `.xlsx` или `.csv` после `/import` — предпросмотр и импорт после подтверждения.
 - `/export` — экспорт доступных клиентов в CSV.
+- `/export_xlsx` — экспорт доступных клиентов в XLSX.
 - `/adddeal ID | Название | Сумма`, `/deals`, `/stage ID | этап | причина`.
 - `/stages`, `/addstage key | Название`, `/removestage key` — настройка воронки.
 - `/addtask Название` — задача без срока.
