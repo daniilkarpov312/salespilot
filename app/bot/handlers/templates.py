@@ -2,6 +2,7 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
+from app.bot.keyboards.main import sales_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.templates import create_template, delete_template, get_template, list_templates
 
