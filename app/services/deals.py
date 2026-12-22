@@ -15,6 +15,8 @@ async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, t
     if row is None:
         raise ValueError("Сначала выполните /start.")
     user, membership = row
+    if membership.role not in {"owner", "admin", "manager"}:
+        raise PermissionError("У вашей роли нет права создавать сделки.")
     client = (await session.execute(
         select(Client).where(
             Client.id == client_id,
@@ -24,6 +26,8 @@ async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, t
     )).scalar_one_or_none()
     if client is None:
         raise ValueError("Клиент не найден в вашем рабочем пространстве.")
+    if membership.role == "manager" and client.owner_user_id != user.id:
+        raise PermissionError("Нельзя создать сделку для чужого клиента.")
     deal = Deal(
         organization_id=membership.organization_id,
         client_id=client.id,
@@ -56,7 +60,7 @@ async def list_deals(session: AsyncSession, telegram_id: int, limit: int = 20) -
         return []
     user, membership = row
     query = select(Deal).where(Deal.organization_id == membership.organization_id)
-    if membership.role == "manager":
+    if membership.role not in {"owner", "admin"}:
         query = query.where(Deal.owner_user_id == user.id)
     result = await session.execute(query.order_by(Deal.id.desc()).limit(limit))
     return list(result.scalars().all())
