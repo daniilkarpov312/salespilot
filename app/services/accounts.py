@@ -133,6 +133,52 @@ async def create_invitation(session: AsyncSession, telegram_id: int, role: str =
     return invitation
 
 
+
+
+
+async def change_member_role(
+    session: AsyncSession, actor_telegram_id: int, target_telegram_id: int, new_role: str
+) -> bool:
+    if new_role not in {"admin", "manager", "observer"}:
+        raise ValueError("Недопустимая роль.")
+    context = await get_active_membership(session, actor_telegram_id)
+    if context is None:
+        raise ValueError("Сначала выполни /start.")
+    actor, actor_membership, organization = context
+    if not has_permission(actor_membership, "team.manage"):
+        raise PermissionError("У тебя нет права управлять командой.")
+    target_row = (await session.execute(
+        select(User, Membership)
+        .join(Membership, Membership.user_id == User.id)
+        .where(
+            User.telegram_id == target_telegram_id,
+            Membership.organization_id == organization.id,
+            Membership.is_active.is_(True),
+        )
+    )).first()
+    if target_row is None:
+        raise ValueError("Сотрудник не найден.")
+    _, target_membership = target_row
+    if target_membership.role == "owner":
+        raise PermissionError("Нельзя изменить роль владельца.")
+    if actor_membership.role != "owner" and (
+        target_membership.role == "admin" or new_role == "admin"
+    ):
+        raise PermissionError("Только владелец может менять роль администратора или назначать администраторов.")
+    if target_membership.role != new_role:
+        target_membership.role = new_role
+        # Never carry privileged overrides into a different role.
+        target_membership.permissions = {}
+        session.add(Activity(
+            organization_id=organization.id,
+            actor_user_id=actor.id,
+            action="membership.role_changed",
+            details=f"Пользователь {target_telegram_id}: роль {new_role}; индивидуальные права сброшены",
+        ))
+        await session.commit()
+    return True
+
+
 async def accept_invitation(session: AsyncSession, telegram_user, token: str):
     invitation = (await session.execute(
         select(Invitation).where(
