@@ -13,10 +13,10 @@ def _keyboard(rows: list[list[str]], placeholder: str) -> ReplyKeyboardMarkup:
 def main_menu_keyboard() -> ReplyKeyboardMarkup:
     """Compact top-level navigation; detailed actions live in section menus."""
     return _keyboard([
-        ["🏠 Главная", "👥 Клиенты"],
-        ["💼 Сделки", "📅 Задачи"],
-        ["🎯 Продажи", "📊 Аналитика"],
-        ["👥 Команда", "⚙️ Ещё"],
+        ["👥 Клиенты", "💼 Сделки"],
+        ["📅 Задачи", "🎯 Продажи"],
+        ["📊 Аналитика", "👥 Команда"],
+        ["⚙️ Ещё"],
     ], "Выберите раздел SalesPilot")
 
 
