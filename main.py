@@ -5,7 +5,6 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.fsm.storage.memory import MemoryStorage
 
-from app.bot.commands import BOT_COMMANDS
 from app.bot.handlers.router import root_router
 from app.bot.ui import DeleteIncomingMessageMiddleware
 from app.config import get_settings
@@ -29,7 +28,7 @@ async def main() -> None:
     dispatcher.include_router(root_router)
     scheduler = create_scheduler(bot)
     try:
-        await bot.set_my_commands(BOT_COMMANDS)
+        await bot.set_my_commands([])
         scheduler.start()
         logging.info("SalesPilot is starting")
         await dispatcher.start_polling(bot)
