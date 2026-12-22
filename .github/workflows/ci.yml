@@ -21,4 +21,6 @@ jobs:
       - name: Compile Python
         run: python -m compileall -q app main.py tests
       - name: Run tests
-        run: pytest -q
+        env:
+          PYTHONPATH: .
+        run: python -m pytest -q
