@@ -1,4 +1,6 @@
-from datetime import datetime
+from calendar import monthrange
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,12 +10,50 @@ from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
 
-async def create_task(session: AsyncSession, telegram_id: int, title: str,
-                      due_at: datetime | None = None) -> Task:
+RECURRENCE_RULES = {"none", "daily", "weekly", "monthly"}
+
+
+def _next_due_date(value: datetime, rule: str) -> datetime:
+    if rule == "daily":
+        return value + timedelta(days=1)
+    if rule == "weekly":
+        return value + timedelta(weeks=1)
+    if rule == "monthly":
+        year = value.year + (1 if value.month == 12 else 0)
+        month = 1 if value.month == 12 else value.month + 1
+        day = min(value.day, monthrange(year, month)[1])
+        return value.replace(year=year, month=month, day=day)
+    raise ValueError("Неизвестный период повторения задачи.")
+
+
+async def create_task(
+    session: AsyncSession,
+    telegram_id: int,
+    title: str,
+    due_at: datetime | None = None,
+    recurrence_rule: str = "none",
+    recurrence_until: date | None = None,
+) -> Task:
     row = await get_active_membership(session, telegram_id)
     if row is None:
         raise ValueError("Сначала выполните /start.")
     user, membership, _ = row
+    if recurrence_rule not in RECURRENCE_RULES:
+        raise ValueError("Повторение может быть daily, weekly или monthly.")
+    if recurrence_rule == "none" and recurrence_until is not None:
+        raise ValueError("Для даты окончания укажи период повторения.")
+    if recurrence_rule != "none" and (due_at is None or recurrence_until is None):
+        raise ValueError("Для повторяющейся задачи нужны срок и дата окончания.")
+    if recurrence_rule != "none" and due_at is not None and recurrence_until is not None:
+        local_due = due_at
+        if local_due.tzinfo is None:
+            local_due = local_due.replace(tzinfo=timezone.utc)
+        try:
+            local_due = local_due.astimezone(ZoneInfo(user.timezone))
+        except ZoneInfoNotFoundError:
+            local_due = local_due.astimezone(timezone.utc)
+        if recurrence_until < local_due.date():
+            raise ValueError("Дата окончания повторения не может быть раньше первого срока.")
     if not has_permission(membership, "tasks.create"):
         raise PermissionError("У вашей роли нет права создавать задачи.")
     task = Task(
@@ -21,6 +61,8 @@ async def create_task(session: AsyncSession, telegram_id: int, title: str,
         owner_user_id=user.id,
         title=title.strip(),
         due_at=due_at,
+        recurrence_rule=recurrence_rule,
+        recurrence_until=recurrence_until,
     )
     session.add(task)
     await session.flush()
@@ -55,7 +97,7 @@ async def complete_task(session: AsyncSession, telegram_id: int, task_id: int) -
     row = await get_active_membership(session, telegram_id)
     if row is None:
         return False
-    user, membership, _ = row
+    user, membership, organization = row
     query = select(Task).where(
         Task.id == task_id,
         Task.organization_id == membership.organization_id,
@@ -69,6 +111,36 @@ async def complete_task(session: AsyncSession, telegram_id: int, task_id: int) -
     if task is None:
         return False
     task.status = "done"
+    if (
+        task.recurrence_rule in {"daily", "weekly", "monthly"}
+        and task.due_at is not None
+        and task.recurrence_until is not None
+    ):
+        due_value = task.due_at
+        if due_value.tzinfo is None:
+            due_value = due_value.replace(tzinfo=timezone.utc)
+        try:
+            zone = ZoneInfo(user.timezone)
+        except ZoneInfoNotFoundError:
+            zone = ZoneInfo("UTC")
+        next_due_local = _next_due_date(due_value.astimezone(zone), task.recurrence_rule)
+        if next_due_local.date() <= task.recurrence_until:
+            next_task = Task(
+                organization_id=organization.id,
+                owner_user_id=task.owner_user_id,
+                client_id=task.client_id,
+                title=task.title,
+                due_at=next_due_local.astimezone(timezone.utc),
+                recurrence_rule=task.recurrence_rule,
+                recurrence_until=task.recurrence_until,
+            )
+            session.add(next_task)
+            session.add(Activity(
+                organization_id=organization.id,
+                actor_user_id=user.id,
+                action="task.recurring_created",
+                details=f"Создан следующий повтор задачи: {task.title}",
+            ))
     session.add(Activity(
         organization_id=membership.organization_id,
         actor_user_id=user.id,
@@ -115,6 +187,8 @@ async def update_task(
         task.title = title
     if clear_due:
         task.due_at = None
+        task.recurrence_rule = "none"
+        task.recurrence_until = None
     elif due_at is not None:
         task.due_at = due_at
 
