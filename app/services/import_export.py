@@ -1,0 +1,141 @@
+import csv
+import io
+from collections.abc import Iterable
+
+from openpyxl import load_workbook
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database.models import Activity, Client, Membership, User
+
+
+MAX_IMPORT_ROWS = 500
+HEADER_ALIASES = {
+    "name": {"name", "имя", "фио", "клиент", "название", "название компании"},
+    "phone": {"phone", "телефон", "номер", "мобильный"},
+    "email": {"email", "почта", "электронная почта"},
+    "type": {"type", "тип", "тип клиента"},
+    "company": {"company", "компания", "организация"},
+    "comment": {"comment", "комментарий", "примечание"},
+}
+
+
+def _normalize_header(value: object) -> str:
+    return str(value or "").strip().lower().replace("_", " ")
+
+
+def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]:
+    iterator = iter(rows)
+    try:
+        headers = [_normalize_header(value) for value in next(iterator)]
+    except StopIteration:
+        raise ValueError("Файл пустой.")
+    mapping: dict[str, int] = {}
+    for key, aliases in HEADER_ALIASES.items():
+        for index, header in enumerate(headers):
+            if header in aliases:
+                mapping[key] = index
+                break
+    if "name" not in mapping:
+        raise ValueError("Не найден обязательный столбец «Имя» или «Название компании».")
+    result: list[dict[str, str]] = []
+    for line_number, row in enumerate(iterator, start=2):
+        values = list(row)
+        name = str(values[mapping["name"]] or "").strip() if mapping["name"] < len(values) else ""
+        if not name:
+            continue
+        item = {}
+        for key in HEADER_ALIASES:
+            index = mapping.get(key)
+            item[key] = str(values[index] or "").strip() if index is not None and index < len(values) else ""
+        item["type"] = "company" if item["type"].lower() in {"company", "компания", "b2b"} or item["company"] else "person"
+        item["name"] = name
+        item["_line"] = str(line_number)
+        result.append(item)
+        if len(result) > MAX_IMPORT_ROWS:
+            raise ValueError(f"За один импорт можно загрузить не более {MAX_IMPORT_ROWS} строк.")
+    return result
+
+
+def parse_client_file(filename: str, content: bytes) -> list[dict[str, str]]:
+    if len(content) > 5 * 1024 * 1024:
+        raise ValueError("Размер файла не должен превышать 5 МБ.")
+    lower = filename.lower()
+    if lower.endswith(".csv"):
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValueError("CSV должен быть сохранён в кодировке UTF-8.") from exc
+        sample = text[:4096]
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=",;\\t")
+        except csv.Error:
+            dialect = csv.excel
+        return _records_from_rows(csv.reader(io.StringIO(text), dialect))
+    if lower.endswith(".xlsx"):
+        try:
+            workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+            worksheet = workbook.active
+            records = _records_from_rows(worksheet.iter_rows(values_only=True))
+            workbook.close()
+            return records
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError("Не удалось прочитать XLSX. Проверь файл.") from exc
+    raise ValueError("Поддерживаются только файлы .xlsx и .csv.")
+
+
+async def import_clients(session: AsyncSession, telegram_id: int,
+                         rows: list[dict[str, str]]) -> tuple[int, int]:
+    row = (await session.execute(
+        select(User, Membership)
+        .join(Membership, Membership.user_id == User.id)
+        .where(User.telegram_id == telegram_id, Membership.is_active.is_(True))
+        .order_by(Membership.id)
+    )).first()
+    if row is None:
+        raise ValueError("Сначала выполните /start.")
+    user, membership = row
+    if membership.role not in {"owner", "admin", "manager"}:
+        raise PermissionError("У вашей роли нет права импортировать клиентов.")
+    existing_result = await session.execute(
+        select(Client.phone).where(
+            Client.organization_id == membership.organization_id,
+            Client.phone.is_not(None),
+            Client.is_archived.is_(False),
+        )
+    )
+    existing_phones = {phone.strip() for phone in existing_result.scalars() if phone}
+    seen_phones: set[str] = set()
+    imported = 0
+    skipped = 0
+    for item in rows:
+        phone = item.get("phone", "").strip()
+        if phone and (phone in existing_phones or phone in seen_phones):
+            skipped += 1
+            continue
+        client_type = item.get("type", "person")
+        client = Client(
+            organization_id=membership.organization_id,
+            owner_user_id=user.id,
+            client_type=client_type if client_type in {"person", "company"} else "person",
+            name=item["name"][:200],
+            phone=phone[:40] or None,
+            email=item.get("email", "")[:254] or None,
+            company_name=(item.get("company") or (item["name"] if client_type == "company" else ""))[:200] or None,
+            comment=item.get("comment", "") or None,
+        )
+        session.add(client)
+        if phone:
+            seen_phones.add(phone)
+            existing_phones.add(phone)
+        imported += 1
+    session.add(Activity(
+        organization_id=membership.organization_id,
+        actor_user_id=user.id,
+        action="clients.imported",
+        details=f"Импортировано: {imported}; пропущено дубликатов: {skipped}",
+    ))
+    await session.commit()
+    return imported, skipped
