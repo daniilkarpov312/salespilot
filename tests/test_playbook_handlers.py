@@ -4,35 +4,43 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.bot.handlers.help import help_handler
-from app.bot.handlers.playbook import objection_handler, playbook_handler
+from app.bot.handlers.playbook import objection_handler, objection_text_handler, playbook_handler
 
 
 @pytest.mark.asyncio
-async def test_help_handler_sends_one_complete_message():
+async def test_help_handler_uses_button_navigation_without_slash_commands():
     message = SimpleNamespace(answer=AsyncMock())
     await help_handler(message)
     message.answer.assert_awaited_once()
     help_text = message.answer.await_args.args[0]
-    assert "/playbook" in help_text
-    assert "/objection" in help_text
+    assert "Клиенты" in help_text and "Сделки" in help_text
+    assert "/clients" not in help_text and "/addclient" not in help_text
 
 
 @pytest.mark.asyncio
-async def test_playbook_handlers_show_topics_and_objection_guidance():
+async def test_playbook_handler_shows_topics_without_command_instructions():
     menu_message = SimpleNamespace(answer=AsyncMock())
-    await playbook_handler(menu_message)
+    state = SimpleNamespace(set_state=AsyncMock())
+    await playbook_handler(menu_message, state)
     menu_message.answer.assert_awaited_once()
-    assert "/objection дорого" in menu_message.answer.await_args.args[0]
+    assert "дорого" not in menu_message.answer.await_args.args[0].lower() or "опиши возражение" in menu_message.answer.await_args.args[0].lower()
+    assert "/objection" not in menu_message.answer.await_args.args[0]
+    state.set_state.assert_awaited_once()
 
-    objection_message = SimpleNamespace(text="/objection дорого", answer=AsyncMock())
-    await objection_handler(objection_message)
-    objection_message.answer.assert_awaited_once()
-    answer = objection_message.answer.await_args.args[0]
+
+@pytest.mark.asyncio
+async def test_objection_text_handler_returns_practical_guidance():
+    message = SimpleNamespace(text="дорого", answer=AsyncMock())
+    state = SimpleNamespace(clear=AsyncMock())
+    await objection_text_handler(message, state)
+    message.answer.assert_awaited_once()
+    answer = message.answer.await_args.args[0]
     assert "Уточняющий вопрос" in answer
     assert "Следующий шаг" in answer
     assert "Как понять причину" in answer
     assert "Пример фразы" in answer
     assert "Что зафиксировать в CRM" in answer
+    state.clear.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -116,9 +124,8 @@ def test_client_card_callback_parser_accepts_field_callbacks_and_rejects_bad_dat
     assert _parse_client_callback("client:archive:42:1") is None
     assert _parse_client_callback("other:edit:42") is None
 
-def test_client_list_keyboard_opens_individual_cards():
-    from types import SimpleNamespace
 
+def test_client_list_keyboard_opens_individual_cards():
     from app.bot.handlers.crm import _client_list_keyboard
 
     keyboard = _client_list_keyboard([
