@@ -30,6 +30,9 @@ async def test_playbook_handlers_show_topics_and_objection_guidance():
     answer = objection_message.answer.await_args.args[0]
     assert "Уточняющий вопрос" in answer
     assert "Следующий шаг" in answer
+    assert "Как понять причину" in answer
+    assert "Пример фразы" in answer
+    assert "Что зафиксировать в CRM" in answer
 
 
 @pytest.mark.asyncio
