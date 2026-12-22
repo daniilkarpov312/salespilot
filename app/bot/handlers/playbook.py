@@ -53,7 +53,6 @@ def _objection_text(item: dict[str, object]) -> str:
 @router.message(Command("playbook"))
 @router.message(F.text.in_({"🛡 Возражения", "🎯 Библиотека возражений"}))
 async def playbook_handler(message: Message, state: FSMContext | None = None) -> None:
-    items = list_objections()
     lines = ["📚 Библиотека работы с возражениями:", ""]
     lines.append("Нажми на возражение, чтобы открыть готовую отработку.")
     lines.append("Или опиши ситуацию клиента обычным сообщением — подберу подходящий вариант.")
