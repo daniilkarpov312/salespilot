@@ -56,7 +56,7 @@ def _normalize(value: str) -> str:
     return " ".join(value.lower().replace("ё", "е").split())
 
 
-def find_objection(query: str) -> dict[str, str] | None:
+def find_objection(query: str) -> dict[str, object] | None:
     normalized = _normalize(query)
     if not normalized:
         return None
@@ -67,5 +67,5 @@ def find_objection(query: str) -> dict[str, str] | None:
     return None
 
 
-def list_objections() -> list[dict[str, str]]:
+def list_objections() -> list[dict[str, object]]:
     return [{"key": key, **item} for key, item in OBJECTIONS.items()]
