@@ -174,7 +174,11 @@ async def clients_handler(message: Message) -> None:
     lines.append("Поиск: /search имя или телефон")
     lines.append("Архив: /archive ID · Восстановить: /restore ID")
     lines.append("Передать: /transfer CLIENT_ID TELEGRAM_ID")
-    await message.answer("\n".join(lines), reply_markup=clients_menu_keyboard())
+    await message.answer(
+        "\n".join(lines),
+        reply_markup=clients_menu_keyboard(),
+    )
+    await message.answer("Открой карточку клиента:", reply_markup=_client_list_keyboard(clients))
 
 
 @router.message(Command("client"))
@@ -204,6 +208,16 @@ def _client_card_text(client: Client) -> str:
         f"Источник: {client.source or '—'}\nГород: {client.city or '—'}\n"
         f"Комментарий: {client.comment or '—'}\nСтатус: {client.status}"
     )
+
+
+def _client_list_keyboard(clients: list[Client]) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text=f"#{client.id} · {client.name[:45]}",
+            callback_data=f"client:open:{client.id}",
+        )]
+        for client in clients
+    ])
 
 
 def _client_card_keyboard(client_id: int, archived: bool = False) -> InlineKeyboardMarkup:
@@ -236,7 +250,7 @@ def _parse_client_callback(data: str) -> tuple[str, int, str | None] | None:
         if len(parts) != 4 or parts[3] not in allowed:
             return None
         return action, int(parts[2]), parts[3]
-    if len(parts) != 3 or action not in {"edit", "note", "notes", "history", "archive", "restore"}:
+    if len(parts) != 3 or action not in {"open", "edit", "note", "notes", "history", "archive", "restore"}:
         return None
     return action, int(parts[2]), None
 
@@ -266,7 +280,12 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
     if client is None:
         await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
         return
-    if action == "edit":
+    if action == "open":
+        await callback.message.answer(
+            _client_card_text(client),
+            reply_markup=_client_card_keyboard(client.id, client.is_archived),
+        )
+    elif action == "edit":
         fields = [
             ("Имя", "name"), ("Телефон", "phone"), ("Email", "email"),
             ("Компания", "company_name"), ("Контакт", "contact_name"),
@@ -384,7 +403,16 @@ async def client_note_value_handler(message: Message, state: FSMContext) -> None
         return
     client_id = int(data["client_id"])
     await state.clear()
-    await message.answer(f"📝 Заметка сохранена для клиента #{client_id}." if saved else "Клиент не найден или нет доступа.")
+    if not saved:
+        await message.answer("Клиент не найден или нет доступа.")
+        return
+    async with SessionFactory() as session:
+        client = await get_client(session, message.from_user.id, client_id)
+    if client is not None:
+        await message.answer(
+            f"📝 Заметка сохранена для клиента #{client_id}.",
+            reply_markup=_client_card_keyboard(client.id, client.is_archived),
+        )
 
 
 @router.message(Command("editclient"))
@@ -561,10 +589,13 @@ async def search_clients_handler(message: Message) -> None:
     if not found:
         await message.answer("Ничего не найдено.")
         return
-    await message.answer("\n".join(
-        ["🔎 Результаты поиска:"] +
-        [f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found]
-    ))
+    await message.answer(
+        "\n".join(
+            ["🔎 Результаты поиска:"] +
+            [f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found]
+        ),
+        reply_markup=_client_list_keyboard(found),
+    )
 
 
 @router.message(Command("transfer"))
