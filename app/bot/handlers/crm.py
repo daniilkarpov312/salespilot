@@ -221,13 +221,15 @@ def _client_card_text(client: Client) -> str:
 
 
 def _client_list_keyboard(clients: list[Client]) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
+    rows = [
         [InlineKeyboardButton(
             text=f"#{client.id} · {client.name[:45]}",
             callback_data=f"client:open:{client.id}",
         )]
         for client in clients
-    ])
+    ]
+    rows.append([InlineKeyboardButton(text="⬅️ Главное меню", callback_data="client:home:0")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def _client_card_keyboard(client_id: int, archived: bool = False) -> InlineKeyboardMarkup:
@@ -243,6 +245,7 @@ def _client_card_keyboard(client_id: int, archived: bool = False) -> InlineKeybo
         ],
         [InlineKeyboardButton(text="📒 Заметки", callback_data=f"client:notes:{client_id}")],
         [archive_button],
+        [InlineKeyboardButton(text="⬅️ К списку клиентов", callback_data="client:back:0")],
     ])
 
 
@@ -252,6 +255,8 @@ def _parse_client_callback(data: str) -> tuple[str, int, str | None] | None:
     if len(parts) not in {3, 4} or parts[0] != "client" or not parts[2].isdigit():
         return None
     action = parts[1]
+    if action in {"home", "back"} and len(parts) == 3 and parts[2] == "0":
+        return action, 0, None
     if action == "field":
         allowed = {
             "name", "phone", "email", "company_name", "contact_name", "tax_id",
@@ -275,6 +280,33 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         await callback.answer("Некорректное действие или ID.", show_alert=True)
         return
     action, client_id, field = parsed
+    if action == "home":
+        await callback.answer()
+        await send_screen(
+            callback.message, "Главное меню SalesPilot",
+            reply_markup=main_menu_keyboard(),
+        )
+        return
+    if action == "back":
+        async with SessionFactory() as session:
+            clients = await list_clients(session, callback.from_user.id)
+        await callback.answer()
+        if not clients:
+            await send_screen(
+                callback.message, "Пока клиентов нет.",
+                reply_markup=clients_menu_keyboard(),
+            )
+            return
+        lines = ["👥 Последние клиенты:"]
+        lines.extend(
+            f"• #{client.id} {client.name}" + (f" — {client.phone}" if client.phone else "")
+            for client in clients
+        )
+        await send_screen(
+            callback.message, "\\n".join(lines),
+            reply_markup=_client_list_keyboard(clients),
+        )
+        return
     if action == "restore":
         try:
             async with SessionFactory() as session:
