@@ -39,7 +39,7 @@ async def test_custom_pipeline_stages_and_used_stage_protection():
             await update_deal_stage(session, telegram_user.id, deal.id, "not_a_stage")
 
         assert await remove_pipeline_stage(session, telegram_user.id, "missing") is False
-        with pytest.raises(ValueError, match="(?i)нельзя удалить"):
+        with pytest.raises(ValueError, match="(?i)удалить нельзя"):
             await remove_pipeline_stage(session, telegram_user.id, "won")
 
     await engine.dispose()
