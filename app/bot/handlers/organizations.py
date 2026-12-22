@@ -33,14 +33,14 @@ async def list_orgs_handler(message: Message) -> None:
     async with SessionFactory() as session:
         organizations = await list_user_organizations(session, message.from_user.id)
     if not organizations:
-        await send_screen(message, "Рабочие пространства не найдены. Сначала открой главное меню.")
+        await send_screen(message, "Рабочие пространства не найдены. Сначала открой главное меню.", reply_markup=more_menu_keyboard())
         return
     lines = ["🏢 Твои рабочие пространства:"]
     for organization, membership, active_id in organizations:
         marker = " ✓" if organization.id == active_id else ""
         lines.append(f"#{organization.id} · {organization.name} · {membership.role}{marker}")
     lines.append("")
-    await send_screen(message, "\n".join(lines))
+    await send_screen(message, "\n".join(lines), reply_markup=more_menu_keyboard())
 
 
 @router.message(Command("switch"))
