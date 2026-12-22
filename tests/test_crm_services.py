@@ -8,6 +8,7 @@ from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.services.accounts import get_or_create_user
 from app.services.audit import list_audit_events
+from app.services.import_export import import_clients
 from app.services.analytics import get_dashboard_stats
 from app.services.clients import (
     add_client, add_client_note, get_client, list_client_notes, list_clients,
@@ -104,6 +105,15 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert len(await list_clients(session, telegram_user.id)) == 2
         assert await delete_template(session, telegram_user.id, template.id) is True
         assert await list_templates(session, telegram_user.id) == []
+
+        imported, skipped = await import_clients(session, telegram_user.id, [
+            {"name": "Дубликат по телефону", "phone": "+7 (999) 000-00-00", "type": "person"},
+            {"name": "Дубликат по ИНН", "phone": "", "tax_id": "77 0000 0000", "type": "company"},
+            {"name": "Новый импортированный клиент", "phone": "+79998887766", "tax_id": "7800000000", "type": "company"},
+        ])
+        assert imported == 1
+        assert skipped == 2
+        assert any(item.name == "Новый импортированный клиент" for item in await list_clients(session, telegram_user.id))
         audit = await list_audit_events(session, telegram_user.id)
         assert any(event.action == "client.note" for event, _actor in audit)
 
