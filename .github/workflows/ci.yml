@@ -20,6 +20,8 @@ jobs:
           pip install -r requirements.txt
       - name: Compile Python
         run: python -m compileall -q app main.py tests migrations
+      - name: Static checks
+        run: ruff check --select E4,E7,E9,F --ignore F401 app main.py tests migrations
       - name: Run tests
         env:
           PYTHONPATH: .
