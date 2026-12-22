@@ -34,6 +34,8 @@ def has_permission(membership: Membership, permission: str) -> bool:
         return True
     if permission.endswith(".view_own"):
         return permission.rsplit(".", 1)[0] + ".view_all" in defaults
+    if permission.endswith(".edit_own"):
+        return permission.rsplit(".", 1)[0] + ".edit_all" in defaults
     if permission.endswith(".complete_own"):
         return permission.rsplit(".", 1)[0] + ".complete_all" in defaults
     return False
