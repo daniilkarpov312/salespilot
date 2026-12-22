@@ -47,7 +47,7 @@ def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]
                 break
     company_profile_columns = "tax_id" in mapping and ("contact" in mapping or "industry" in mapping)
     if "name" not in mapping:
-        raise ValueError("Не найден обязательный столбец «Имя» или «Название компании»." )
+        raise ValueError("Не найден обязательный столбец «Имя» или «Название компании».")
     result: list[dict[str, str]] = []
     for line_number, row in enumerate(iterator, start=2):
         values = list(row)
@@ -77,7 +77,7 @@ def parse_client_file(filename: str, content: bytes) -> list[dict[str, str]]:
         except UnicodeDecodeError as exc:
             raise ValueError("CSV должен быть сохранён в кодировке UTF-8.") from exc
         try:
-            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\\t")
+            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
         except csv.Error:
             dialect = csv.excel
         return _records_from_rows(csv.reader(io.StringIO(text), dialect))
