@@ -23,6 +23,7 @@ BOT_COMMANDS = [
     BotCommand(command="timezone", description="Часовой пояс и напоминания"),
     BotCommand(command="templates", description="Шаблоны сообщений"),
     BotCommand(command="template_add", description="Создать шаблон"),
+    BotCommand(command="template_delete", description="Удалить шаблон"),
     BotCommand(command="orgs", description="Рабочие пространства"),
     BotCommand(command="orgcreate", description="Создать организацию"),
     BotCommand(command="switch", description="Переключить организацию"),
