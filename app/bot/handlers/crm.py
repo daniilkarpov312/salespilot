@@ -50,7 +50,7 @@ class ClientNoteForm(StatesGroup):
 @router.message(F.text.in_({"➕ Добавить", "➕ Добавить клиента"}))
 async def add_client_start(message: Message, state: FSMContext) -> None:
     await state.set_state(ClientForm.name)
-    await send_screen(message, "Как зовут клиента? Для компании используй /addcompany.")
+    await send_screen(message, "Как зовут клиента? Для добавления компании вернись в раздел клиентов и выбери «Добавить компанию». ")
 
 
 @router.message(Command("addcompany"))
@@ -60,12 +60,12 @@ async def add_company_handler(message: Message, state: FSMContext) -> None:
         return
     if (message.text or "").strip() == "🏢 Добавить компанию":
         await state.set_state(CompanyForm.details)
-        await send_screen(message, "Введи данные через | в формате:\nНазвание | Телефон | Контактное лицо | ИНН | Email | Адрес | Сфера\nОбязательное поле — название. Отмена: /cancel")
+        await send_screen(message, "Введи данные через | в формате:\nНазвание | Телефон | Контактное лицо | ИНН | Email | Адрес | Сфера\nОбязательное поле — название.")
         return
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
     if len(parts) < 1 or len(parts[0]) < 2:
         await send_screen(message, 
-            "Формат: /addcompany Название | Телефон | Контактное лицо | ИНН | Email | Адрес | Сфера"
+            "Проверь данные: название, телефон, контактное лицо, ИНН, email, адрес и сферу укажи через |."
         )
         return
     values = (parts + [""] * 7)[:7]
@@ -188,7 +188,7 @@ async def client_detail_handler(message: Message) -> None:
         return
     raw_id = (message.text or "").partition(" ")[2].strip()
     if not raw_id.isdigit():
-        await send_screen(message, "Формат: /client ID")
+        await send_screen(message, "Открой карточку через список клиентов.")
         return
     async with SessionFactory() as session:
         client = await get_client(session, message.from_user.id, int(raw_id))
@@ -318,12 +318,12 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         await state.set_state(ClientEditForm.value)
         await send_screen(callback.message, 
             f"Введи новое значение для поля «{field_labels[field]}».\n"
-            "Чтобы очистить необязательное поле, отправь «—». Отмена: /cancel"
+            "Чтобы очистить необязательное поле, отправь «—». "
         )
     elif action == "note":
         await state.update_data(client_id=client_id)
         await state.set_state(ClientNoteForm.value)
-        await send_screen(callback.message, "Отправь текст заметки. Отмена: /cancel")
+        await send_screen(callback.message, "Отправь текст заметки.")
     elif action == "notes":
         async with SessionFactory() as session:
             notes = await list_client_notes(session, callback.from_user.id, client_id)
@@ -431,7 +431,7 @@ async def edit_client_handler(message: Message) -> None:
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|", 2)]
     if len(parts) != 3 or not parts[0].isdigit():
         await send_screen(message, 
-            "Формат: /editclient ID | поле | значение\n"
+            "Проверь номер клиента, название поля и новое значение.\n"
             "Поля: name, phone, email, company_name, contact_name, tax_id, address, industry, source, city, comment, status"
         )
         return
@@ -451,7 +451,7 @@ async def add_note_handler(message: Message) -> None:
     raw = (message.text or "").partition(" ")[2]
     parts = raw.split("|", 1)
     if len(parts) != 2 or not parts[0].strip().isdigit():
-        await send_screen(message, "Формат: /note CLIENT_ID | Текст заметки")
+        await send_screen(message, "Открой карточку клиента и выбери добавление заметки.")
         return
     try:
         async with SessionFactory() as session:
@@ -470,7 +470,7 @@ async def list_notes_handler(message: Message, state: FSMContext) -> None:
     raw_id = (message.text or "").partition(" ")[2].strip()
     if not raw_id.isdigit():
         await state.set_state(NotesLookup.client_id)
-        await send_screen(message, "Введи номер клиента, чтобы открыть его историю заметок. Отмена: /cancel")
+        await send_screen(message, "Введи номер клиента, чтобы открыть его историю заметок.")
         return
     async with SessionFactory() as session:
         notes = await list_client_notes(session, message.from_user.id, int(raw_id))
@@ -488,7 +488,7 @@ async def notes_lookup_handler(message: Message, state: FSMContext) -> None:
         return
     raw_id = (message.text or "").strip()
     if not raw_id.isdigit():
-        await send_screen(message, "Нужен числовой ID клиента. Попробуй ещё раз или /cancel.")
+        await send_screen(message, "Нужен числовой номер клиента. Попробуй ещё раз.")
         return
     async with SessionFactory() as session:
         notes = await list_client_notes(session, message.from_user.id, int(raw_id))
@@ -525,7 +525,7 @@ async def filter_clients_handler(message: Message) -> None:
     parts = (message.text or "").split(maxsplit=2)
     if len(parts) != 3 or parts[1] not in {"type", "status", "source", "city", "industry"}:
         await send_screen(message, 
-            "Формат: /filter type company\n"
+            "Укажи тип фильтра и значение.\n"
             "Поля: type, status, source, city, industry"
         )
         return
@@ -536,7 +536,7 @@ async def filter_clients_handler(message: Message) -> None:
     async with SessionFactory() as session:
         context = await get_active_membership(session, message.from_user.id)
         if context is None:
-            await send_screen(message, "Сначала выполни /start.")
+            await send_screen(message, "Сначала открой SalesPilot кнопкой «Начать». ")
             return
         user, membership, organization = context
         if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
@@ -573,11 +573,11 @@ async def search_clients_handler(message: Message, state: FSMContext) -> None:
         return
     if (message.text or "").strip() == "🔎 Поиск клиента":
         await state.set_state(ClientSearchForm.query)
-        await send_screen(message, "Введи имя, телефон, компанию, email или ИНН для поиска. Отмена: /cancel")
+        await send_screen(message, "Введи имя, телефон, компанию, email или ИНН для поиска.")
         return
     term = (message.text or "").partition(" ")[2].strip()
     if len(term) < 2:
-        await send_screen(message, "Укажи минимум два символа: /search Иван или нажми «🔎 Поиск клиента» и введи запрос.")
+        await send_screen(message, "Укажи минимум два символа для поиска.")
         return
     await _send_client_search_results(message, term)
 
@@ -588,7 +588,7 @@ async def client_search_query_handler(message: Message, state: FSMContext) -> No
         return
     term = (message.text or "").strip()
     if len(term) < 2:
-        await send_screen(message, "Введи минимум два символа или /cancel для отмены.")
+        await send_screen(message, "Введи минимум два символа для поиска.")
         return
     await state.clear()
     await _send_client_search_results(message, term)
@@ -598,7 +598,7 @@ async def _send_client_search_results(message: Message, term: str) -> None:
     async with SessionFactory() as session:
         context = await get_active_membership(session, message.from_user.id)
         if context is None:
-            await send_screen(message, "Сначала выполни /start.")
+            await send_screen(message, "Сначала открой SalesPilot кнопкой «Начать». ")
             return
         user, membership, organization = context
         if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
@@ -633,7 +633,7 @@ async def transfer_client_handler(message: Message) -> None:
         return
     parts = (message.text or "").split()
     if len(parts) != 3 or not parts[1].isdigit() or not parts[2].isdigit():
-        await send_screen(message, "Формат: /transfer CLIENT_ID TELEGRAM_ID")
+        await send_screen(message, "Укажи номер клиента и Telegram ID сотрудника.")
         return
     try:
         async with SessionFactory() as session:
@@ -653,7 +653,7 @@ async def archive_restore_handler(message: Message) -> None:
         return
     command = (message.text or "").split(maxsplit=1)
     if len(command) != 2 or not command[1].isdigit():
-        await send_screen(message, "Укажи ID клиента: /archive 12 или /restore 12")
+        await send_screen(message, "Укажи номер клиента.")
         return
     archived = command[0].split("@")[0] == "/archive"
     try:
@@ -690,7 +690,7 @@ async def home_handler(message: Message) -> None:
         f"⚠️ Просрочено: {stats['overdue']}\n"
         f"🏆 Продажи: {stats['won_amount']:,.0f} ₽\n"
         f"📈 Конверсия: {stats['conversion']}%\n\n"
-        "Быстрые действия: /addclient · /addtask · /stats".replace(",", " "),
+        "Используй кнопки разделов для быстрого доступа к действиям.".replace(",", " "),
         reply_markup=main_menu_keyboard(),
     )
 
@@ -702,12 +702,12 @@ async def profile_handler(message: Message) -> None:
     async with SessionFactory() as session:
         context = await get_active_membership(session, message.from_user.id)
     if context is None:
-        await send_screen(message, "Сначала выполни /start.")
+        await send_screen(message, "Сначала открой SalesPilot кнопкой «Начать». ")
         return
     _, membership, organization = context
     await send_screen(message, 
         f"👤 Telegram ID: {message.from_user.id}\n"
         f"🏢 {organization.name}\n"
         f"Роль: {membership.role}\n"
-        "Рабочие пространства: /orgs"
+        "Рабочие пространства доступны в разделе «Организация»."
     )
