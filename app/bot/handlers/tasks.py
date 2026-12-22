@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.database.models import User
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
-from app.services.tasks import complete_task, create_task, list_tasks
+from app.services.tasks import complete_task, create_task, list_tasks, update_task
 
 router = Router(name="tasks")
 
@@ -168,3 +168,44 @@ async def done_task_handler(message: Message) -> None:
     async with SessionFactory() as session:
         completed = await complete_task(session, message.from_user.id, int(raw_id))
     await message.answer("✅ Задача выполнена." if completed else "Задача не найдена или у тебя нет доступа.")
+
+@router.message(Command("edittask"))
+async def edit_task_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
+    if len(parts) != 3 or not parts[0].isdigit():
+        await message.answer(
+            "Формат: /edittask ID | Новое название | YYYY-MM-DD HH:MM\n"
+            "Убрать срок: /edittask ID | Новое название | без срока"
+        )
+        return
+
+    task_id, title, due_text = int(parts[0]), parts[1], parts[2]
+    clear_due = due_text.lower() in {"без срока", "none", "no"}
+    due_at = None
+    if not clear_due:
+        try:
+            async with SessionFactory() as session:
+                user = (await session.execute(
+                    select(User).where(User.telegram_id == message.from_user.id)
+                )).scalar_one_or_none()
+                zone_name = user.timezone if user else "UTC"
+            local_time = datetime.strptime(due_text, "%Y-%m-%d %H:%M").replace(
+                tzinfo=ZoneInfo(zone_name)
+            )
+            due_at = local_time.astimezone(timezone.utc)
+        except (ValueError, ZoneInfoNotFoundError):
+            await message.answer("Срок должен быть в формате YYYY-MM-DD HH:MM или «без срока».")
+            return
+
+    try:
+        async with SessionFactory() as session:
+            changed = await update_task(
+                session, message.from_user.id, task_id,
+                title=title, due_at=due_at, clear_due=clear_due,
+            )
+    except (ValueError, PermissionError) as exc:
+        await message.answer(str(exc))
+        return
+    await message.answer("✅ Задача обновлена." if changed else "Задача не найдена или нет доступа.")
