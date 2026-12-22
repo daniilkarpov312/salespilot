@@ -17,6 +17,7 @@ def test_role_defaults_and_explicit_overrides():
     assert has_permission(owner, "anything.at.all") is True
     assert has_permission(admin, "clients.edit_own") is True
     assert has_permission(admin, "targets.view_own") is True
+    assert has_permission(admin, "targets.set_own") is True
 
 
 def test_explicit_permission_override_wins():
