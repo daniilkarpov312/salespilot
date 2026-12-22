@@ -24,7 +24,7 @@ _screen_messages: dict[int, int] = {}
 
 async def send_screen(message: Message, text: str, **kwargs):
     """Replace the previous bot screen, then send the new one."""
-    if not hasattr(message, "chat"):
+    if not hasattr(message, "chat") or message.chat.type != "private":
         return await message.answer(text, **kwargs)
     key = message.chat.id
     previous_id = _screen_messages.get(key)
@@ -40,6 +40,8 @@ async def send_screen(message: Message, text: str, **kwargs):
 
 async def delete_incoming_message(message: Message) -> None:
     """Best-effort cleanup of user input after its handler has processed it."""
+    if not hasattr(message, "chat") or message.chat.type != "private":
+        return
     try:
         await message.delete()
     except TelegramAPIError:
