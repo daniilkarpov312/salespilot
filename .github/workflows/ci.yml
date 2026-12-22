@@ -26,6 +26,8 @@ jobs:
         env:
           PYTHONPATH: .
         run: python -m pytest -q
+      - name: Build production Docker image
+        run: docker build --tag salespilot:ci .
       - name: Verify fresh database migration
         env:
           DATABASE_URL: sqlite+aiosqlite:///./ci_migrations.db
