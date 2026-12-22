@@ -84,7 +84,7 @@ async def add_company_handler(message: Message, state: FSMContext) -> None:
     await message.answer(f"🏢 Компания добавлена: #{client.id} · {client.name}")
 
 
-@router.message(CompanyForm.details)
+@router.message(CompanyForm.details, F.text != "/cancel")
 async def add_company_details(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
@@ -116,7 +116,7 @@ async def add_company_details(message: Message, state: FSMContext) -> None:
     await message.answer(f"🏢 Компания добавлена: #{client.id} · {client.name}", reply_markup=clients_menu_keyboard())
 
 
-@router.message(ClientForm.name)
+@router.message(ClientForm.name, F.text != "/cancel")
 async def add_client_name(message: Message, state: FSMContext) -> None:
     name = (message.text or "").strip()
     if len(name) < 2 or len(name) > 200:
@@ -127,7 +127,7 @@ async def add_client_name(message: Message, state: FSMContext) -> None:
     await message.answer("Укажи телефон или отправь «—», если телефона пока нет.")
 
 
-@router.message(ClientForm.phone)
+@router.message(ClientForm.phone, F.text != "/cancel")
 async def add_client_phone(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
@@ -294,7 +294,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
     await callback.answer()
 
 
-@router.message(ClientEditForm.value)
+@router.message(ClientEditForm.value, F.text != "/cancel")
 async def client_edit_value_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
@@ -321,7 +321,7 @@ async def client_edit_value_handler(message: Message, state: FSMContext) -> None
         await message.answer("✅ Данные обновлены.\\n\\n" + _client_card_text(client), reply_markup=_client_card_keyboard(client.id))
 
 
-@router.message(ClientNoteForm.value)
+@router.message(ClientNoteForm.value, F.text != "/cancel")
 async def client_note_value_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
@@ -396,7 +396,7 @@ async def list_notes_handler(message: Message, state: FSMContext) -> None:
     await message.answer("\n".join(lines))
 
 
-@router.message(NotesLookup.client_id)
+@router.message(NotesLookup.client_id, F.text != "/cancel")
 async def notes_lookup_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
