@@ -44,12 +44,17 @@ async def test_multiple_workspaces_invitation_and_switching():
         assert await list_clients(session, owner_tg.id) == []
 
         invitation = await create_invitation(session, owner_tg.id, "manager")
+        with pytest.raises(ValueError, match="владелец"):
+            await accept_invitation(session, owner_tg, invitation.token)
         joined = await accept_invitation(session, staff_tg, invitation.token)
         assert joined.id == team.id
 
         staff_context = await get_active_membership(session, staff_tg.id)
         assert staff_context[1].role == "manager"
         assert staff_context[2].id == team.id
+        active_member_invitation = await create_invitation(session, owner_tg.id, "observer")
+        with pytest.raises(ValueError, match="уже состоишь"):
+            await accept_invitation(session, staff_tg, active_member_invitation.token)
         with pytest.raises(PermissionError):
             await list_audit_events(session, staff_tg.id)
         with pytest.raises(PermissionError):
