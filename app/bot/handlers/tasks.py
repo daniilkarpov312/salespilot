@@ -152,7 +152,9 @@ async def tasks_handler(message: Message) -> None:
             due = due_value.astimezone(zone).strftime("%d.%m %H:%M")
         else:
             due = "без срока"
-        lines.append(f"#{task.id} · {task.title} · {due}")
+        repeat_label = {"daily": "ежедневно", "weekly": "еженедельно", "monthly": "ежемесячно"}.get(task.recurrence_rule)
+        repeat_text = f" · {repeat_label} до {task.recurrence_until.strftime('%d.%m.%Y')}" if repeat_label and task.recurrence_until else ""
+        lines.append(f"#{task.id} · {task.title} · {due}{repeat_text}")
     lines.append("\nЗавершить: /done ID")
     await message.answer("\n".join(lines))
 
