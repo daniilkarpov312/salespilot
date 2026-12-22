@@ -96,8 +96,10 @@ def test_client_card_keyboard_exposes_compact_actions():
 
     archived = _client_card_keyboard(42, archived=True)
     archived_buttons = [button for row in archived.inline_keyboard for button in row]
-    assert archived_buttons[-1].text == "↩️ Восстановить из архива"
-    assert archived_buttons[-1].callback_data == "client:restore:42"
+    assert archived_buttons[-2].text == "↩️ Восстановить из архива"
+    assert archived_buttons[-2].callback_data == "client:restore:42"
+    assert archived_buttons[-1].text == "⬅️ К списку клиентов"
+    assert archived_buttons[-1].callback_data == "client:back:0"
 
 
 def test_client_edit_value_allows_clearing_optional_fields_only():
@@ -119,6 +121,8 @@ def test_client_card_callback_parser_accepts_field_callbacks_and_rejects_bad_dat
     assert _parse_client_callback("client:field:42:email") == ("field", 42, "email")
     assert _parse_client_callback("client:archive:42") == ("archive", 42, None)
     assert _parse_client_callback("client:restore:42") == ("restore", 42, None)
+    assert _parse_client_callback("client:back:0") == ("back", 0, None)
+    assert _parse_client_callback("client:home:0") == ("home", 0, None)
     assert _parse_client_callback("client:field:42:unknown") is None
     assert _parse_client_callback("client:field:not-a-number:email") is None
     assert _parse_client_callback("client:archive:42:1") is None
