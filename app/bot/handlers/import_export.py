@@ -2,6 +2,7 @@ import csv
 from io import BytesIO, StringIO
 
 from aiogram import F, Router
+from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import BufferedInputFile, Message
@@ -18,6 +19,11 @@ router = Router(name="import_export")
 
 class ImportState(StatesGroup):
     confirm = State()
+
+
+@router.message(Command("import"))
+async def import_help_handler(message: Message) -> None:
+    await message.answer("Для импорта отправь сюда файл .xlsx или .csv (до 5 МБ). Перед загрузкой будет предпросмотр.")
 
 
 @router.message(F.document)
@@ -73,6 +79,7 @@ async def cancel_import_handler(message: Message, state: FSMContext) -> None:
     await message.answer("Импорт отменён.")
 
 
+@router.message(Command("export"))
 @router.message(F.text == "⬇️ Экспорт клиентов")
 async def export_clients_handler(message: Message) -> None:
     if message.from_user is None:
