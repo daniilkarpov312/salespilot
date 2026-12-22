@@ -1,4 +1,4 @@
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -9,6 +9,7 @@ router = Router(name="templates")
 
 
 @router.message(Command("templates"))
+@router.message(F.text == "💬 Шаблоны сообщений")
 async def templates_handler(message: Message) -> None:
     if message.from_user is None:
         return
