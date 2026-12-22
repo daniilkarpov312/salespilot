@@ -8,6 +8,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import BufferedInputFile, Message
 from sqlalchemy import select
 
+from app.bot.keyboards.main import more_menu_keyboard
 from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
@@ -26,7 +27,7 @@ class ImportState(StatesGroup):
 @router.message(Command("import"))
 @router.message(F.text == "📥 Импорт")
 async def import_help_handler(message: Message) -> None:
-    await send_screen(message, "Для импорта отправь сюда файл .xlsx или .csv (до 5 МБ). Перед загрузкой будет предпросмотр.")
+    await send_screen(message, "Для импорта отправь сюда файл .xlsx или .csv (до 5 МБ). Перед загрузкой будет предпросмотр.", reply_markup=more_menu_keyboard())
 
 
 @router.message(F.document)
