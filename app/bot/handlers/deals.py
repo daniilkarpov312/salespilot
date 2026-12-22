@@ -26,14 +26,14 @@ async def add_deal_handler(message: Message, state: FSMContext) -> None:
         return
     if (message.text or "").strip() == "➕ Новая сделка":
         await state.set_state(NewDealForm.client_id)
-        await send_screen(message, "Укажи ID клиента, для которого создаём сделку. Отмена: /cancel")
+        await send_screen(message, "Укажи номер клиента, для которого создаём сделку.")
         return
     raw = (message.text or "").partition(" ")[2]
     parts = [part.strip() for part in raw.split("|")]
     if len(parts) != 3 or not parts[0].isdigit() or not parts[2].isdigit():
         await send_screen(message, 
-            "Формат: /adddeal ID_клиента | Название сделки | Сумма_в_рублях\n"
-            "Пример: /adddeal 1 | Поставка оборудования | 150000"
+            "Укажи номер клиента, название сделки и сумму через |.\n"
+            "Например: 1 | Поставка оборудования | 150000"
         )
         return
     client_id, title, amount = int(parts[0]), parts[1], int(parts[2])
@@ -53,7 +53,7 @@ async def add_deal_handler(message: Message, state: FSMContext) -> None:
 async def new_deal_client_handler(message: Message, state: FSMContext) -> None:
     raw = (message.text or "").strip()
     if not raw.isdigit():
-        await send_screen(message, "Нужен числовой ID клиента. Попробуй ещё раз или /cancel.")
+        await send_screen(message, "Нужен числовой номер клиента. Попробуй ещё раз.")
         return
     await state.update_data(client_id=int(raw))
     await state.set_state(NewDealForm.title)
@@ -103,7 +103,7 @@ async def deals_handler(message: Message) -> None:
         deals = await list_deals(session, message.from_user.id)
         context = await get_active_membership(session, message.from_user.id)
     if not deals:
-        await send_screen(message, "Сделок пока нет. Создать: /adddeal ID | Название | Сумма")
+        await send_screen(message, "Сделок пока нет. Нажми «Новая сделка», чтобы создать первую.")
         return
     stage_labels = {item["key"]: item["label"] for item in (context[2].pipeline_stages or [])} if context else {}
     lines = ["💼 Последние сделки:"]
@@ -111,7 +111,7 @@ async def deals_handler(message: Message) -> None:
         f"#{deal.id} · {deal.title} · {deal.amount_minor / 100:,.2f} {deal.currency} · {stage_labels.get(deal.stage, deal.stage)}"
         for deal in deals
     )
-    lines.append("\nЭтап: /stage ID | ключ этапа | причина (для lost). Список: /stages")
+    lines.append("")
     await send_screen(message, "\n".join(lines))
 
 
@@ -121,7 +121,7 @@ async def update_stage_handler(message: Message) -> None:
         return
     parts = [part.strip() for part in (message.text or "").partition(" ")[2].split("|")]
     if len(parts) < 2 or not parts[0].isdigit():
-        await send_screen(message, "Формат: /stage ID | этап | причина отказа (если lost)")
+        await send_screen(message, "Укажи номер сделки, этап и причину отказа, если сделка проиграна.")
         return
     reason = parts[2] if len(parts) > 2 else None
     try:
