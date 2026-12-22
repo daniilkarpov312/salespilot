@@ -1,4 +1,4 @@
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 from sqlalchemy import select
@@ -33,6 +33,7 @@ async def _manager_context(session, telegram_id: int):
 
 
 @router.message(Command("members"))
+@router.message(F.text == "👥 Команда")
 async def members_handler(message: Message) -> None:
     if message.from_user is None:
         return
