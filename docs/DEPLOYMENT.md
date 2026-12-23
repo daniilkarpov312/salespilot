@@ -2,6 +2,20 @@
 
 SalesPilot is a long-running Telegram polling worker. The hosting platform must support persistent worker processes; a short-lived serverless function is not suitable.
 
+## Release checklist
+
+Before each production release:
+
+1. Confirm the GitHub Actions `quality` workflow is successful for the exact commit being deployed.
+2. Stop the currently running worker before starting the new one; keep exactly one polling process per bot token.
+3. Create a database backup and verify its integrity. Download a copy outside the host before importing real customer data.
+4. Confirm the persistent database path and required environment variables in the hosting panel. Never copy secrets into the repository.
+5. Deploy the exact tested commit and inspect startup logs. Alembic migrations run before Telegram polling begins.
+6. In a private test account, verify `/start`, personal workspace creation, client create/edit, deal stage changes, task reminders, team invitation/permissions, CSV/XLSX import/export and audit visibility.
+7. Confirm the worker remains online after a controlled restart and that the database file and backup remain present.
+
+If startup or migration fails, stop the worker and inspect logs before retrying. Do not run old and new workers simultaneously. For rollback, stop the worker, preserve a copy of the current database, restore the verified pre-release backup, then deploy the previous tested commit. Do not try to reverse a partially applied production migration by manually editing the database.
+
 ## Required secrets and settings
 
 - `BOT_TOKEN`: token created with Telegram BotFather. Store it only in the hosting platform's secret/environment settings.
