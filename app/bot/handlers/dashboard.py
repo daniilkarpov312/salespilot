@@ -12,7 +12,7 @@ router = Router(name="dashboard")
 
 
 @router.message(Command("stats"))
-@router.message(F.text == "📊 Аналитика")
+@router.message(F.text.in_({"📊 Аналитика", "📊 Общая аналитика"}))
 async def stats_handler(message: Message) -> None:
     if message.from_user is None:
         return
