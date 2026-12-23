@@ -20,6 +20,11 @@ async def stats_handler(message: Message) -> None:
     if stats is None:
         await send_screen(message, "Сначала открой главное меню.")
         return
+    funnel_lines = ["", "🧭 Воронка продаж:"]
+    funnel_lines.extend(
+        f"• {item['label']}: {item['count']} · {item['amount']:,.2f} ₽"
+        for item in stats.get("funnel", [])
+    )
     await send_screen(message, 
         f"📊 Статистика · {stats['organization']}\n\n"
         f"👥 Клиенты: {stats['clients']}\n"
@@ -30,6 +35,6 @@ async def stats_handler(message: Message) -> None:
         f"✅ Открытые задачи: {stats['open_tasks']}\n"
         f"📅 На сегодня: {stats['due_today']}\n"
         f"⚠️ Просроченные: {stats['overdue']}\n"
-        f"Часовой пояс: {stats['timezone']}".replace(",", " "),
+        f"Часовой пояс: {stats['timezone']}".replace(",", " ") + "\n" + "\n".join(funnel_lines),
         reply_markup=analytics_menu_keyboard(),
     )
