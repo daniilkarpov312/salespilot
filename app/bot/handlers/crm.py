@@ -952,3 +952,9 @@ async def apply_client_filter(message: Message, state: FSMContext) -> None:
     lines = [f"🔎 Клиенты · {field}: {value}"]
     lines.extend(f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found)
     await send_screen(message, "\n".join(lines), reply_markup=clients_menu_keyboard())
+
+
+@router.message(F.text == "⬅️ К клиентам")
+async def back_to_clients_from_filter(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "👥 Клиенты", reply_markup=clients_menu_keyboard())
