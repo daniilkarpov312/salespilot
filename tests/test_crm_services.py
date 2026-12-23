@@ -55,7 +55,7 @@ async def test_personal_workspace_client_deal_and_task_flow():
         followup_at = datetime.now(timezone.utc) + timedelta(days=1)
         assert await set_client_followup(session, telegram_user.id, client.id, followup_at) is True
         scheduled_client = await get_client(session, telegram_user.id, client.id)
-        assert scheduled_client.next_contact_at == followup_at
+        assert scheduled_client.next_contact_at.replace(tzinfo=timezone.utc) == followup_at
         assert scheduled_client.contact_reminded_at is None
         assert await set_client_followup(session, telegram_user.id, client.id, None) is True
         cleared_client = await get_client(session, telegram_user.id, client.id)
