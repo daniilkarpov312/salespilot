@@ -229,3 +229,24 @@ def build_clients_xlsx(clients: Iterable[Client]) -> bytes:
     workbook.save(output)
     workbook.close()
     return output.getvalue()
+
+
+async def list_exportable_clients(session: AsyncSession, telegram_id: int) -> list[Client]:
+    """Return only active-organization clients the user is allowed to view and export."""
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
+        return []
+    user, membership, organization = context
+    if not has_permission(membership, "clients.export"):
+        raise PermissionError("У вашей роли нет права экспортировать клиентскую базу.")
+    can_view_all = has_permission(membership, "clients.view_all")
+    if not can_view_all and not has_permission(membership, "clients.view_own"):
+        raise PermissionError("Для экспорта нужно право просматривать клиентов.")
+    query = select(Client).where(
+        Client.organization_id == organization.id,
+        Client.is_archived.is_(False),
+    )
+    if not can_view_all:
+        query = query.where(Client.owner_user_id == user.id)
+    result = await session.execute(query.order_by(Client.id))
+    return list(result.scalars().all())
