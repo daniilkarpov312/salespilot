@@ -26,6 +26,7 @@ async def cancel_handler(message: Message, state: FSMContext) -> None:
 async def start_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
+    await state.clear()
     payload = (message.text or "").partition(" ")[2].strip()
     if payload.startswith("invite_"):
         token = payload.removeprefix("invite_")
