@@ -89,6 +89,7 @@ async def start_invitation(message: Message, state: FSMContext) -> None:
     try:
         async with SessionFactory() as session:
             _, membership, _ = await _manager_context(session, message.from_user.id)
+        await state.update_data(team_is_owner=membership.role == "owner")
         await state.set_state(TeamFlow.choosing_invite_role)
         prompt = "Выбери роль для приглашения:\nМенеджер — работа с клиентами и сделками.\nНаблюдатель — просмотр доступной информации."
         if membership.role == "owner":
