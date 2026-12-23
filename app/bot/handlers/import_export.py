@@ -12,7 +12,7 @@ from app.bot.keyboards.main import import_confirm_keyboard, more_menu_keyboard
 from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
-from app.services.import_export import build_clients_xlsx, import_clients, parse_client_file, safe_csv_cell
+from app.services.import_export import (\n    build_clients_xlsx, import_clients, list_exportable_clients, parse_client_file, safe_csv_cell,\n)
 from app.services.permissions import has_permission
 
 from app.bot.ui import send_screen
@@ -95,23 +95,12 @@ async def cancel_import_handler(message: Message, state: FSMContext) -> None:
 async def export_clients_handler(message: Message) -> None:
     if message.from_user is None:
         return
-    async with SessionFactory() as session:
-        context = await get_active_membership(session, message.from_user.id)
-        if context is None:
-            await send_screen(message, "Сначала открой главное меню.")
-            return
-        user, membership, organization = context
-        if not has_permission(membership, "clients.export"):
-            await send_screen(message, "У тебя нет права экспортировать клиентскую базу.")
-            return
-        query = select(Client).where(
-            Client.organization_id == organization.id,
-            Client.is_archived.is_(False),
-        )
-        if not has_permission(membership, "clients.view_all"):
-            query = query.where(Client.owner_user_id == user.id)
-        result = await session.execute(query.order_by(Client.id))
-        clients = list(result.scalars().all())
+    try:
+        async with SessionFactory() as session:
+            clients = await list_exportable_clients(session, message.from_user.id)
+    except PermissionError as exc:
+        await send_screen(message, str(exc))
+        return
     output = StringIO()
     writer = csv.writer(output)
     writer.writerow([
