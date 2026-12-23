@@ -80,3 +80,40 @@ async def remove_pipeline_stage(session: AsyncSession, telegram_id: int, key: st
     ))
     await session.commit()
     return True
+
+
+
+async def move_pipeline_stage(
+    session: AsyncSession, telegram_id: int, key: str, direction: str
+) -> list[dict]:
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
+        raise ValueError("Сначала открой главное меню.")
+    user, membership, organization = context
+    if not has_permission(membership, "pipelines.manage"):
+        raise PermissionError("Только владелец или администратор может менять этапы воронки.")
+    if direction not in {"up", "down"}:
+        raise ValueError("Неизвестное направление перемещения.")
+    stages = list(organization.pipeline_stages or [])
+    index = next((i for i, item in enumerate(stages) if item.get("key") == key), None)
+    if index is None:
+        raise ValueError("Этап не найден.")
+    if key in {"won", "lost"}:
+        raise ValueError("Системные этапы «Успешно» и «Проиграно» остаются в конце воронки.")
+    target = index - 1 if direction == "up" else index + 1
+    terminal_start = next(
+        (i for i, item in enumerate(stages) if item.get("key") in {"won", "lost"}),
+        len(stages),
+    )
+    if target < 0 or target >= terminal_start:
+        raise ValueError("Этап уже находится на этой границе списка.")
+    stages[index], stages[target] = stages[target], stages[index]
+    organization.pipeline_stages = stages
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=user.id,
+        action="pipeline.stage_reordered",
+        details=f"Изменён порядок этапа {key}: {direction}",
+    ))
+    await session.commit()
+    return stages
