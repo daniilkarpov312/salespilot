@@ -177,6 +177,7 @@ async def test_personal_workspace_client_deal_and_task_flow():
             local_day_end_task.id,
             due_at=datetime(2026, 12, 24, 7, 30, tzinfo=timezone.utc),
         ) is True
+        assert await complete_task(session, telegram_user.id, local_day_end_task.id) is True
         assert await complete_task(session, telegram_user.id, recurring.id) is True
         next_occurrence = next(
             item for item in await list_tasks(session, telegram_user.id)
