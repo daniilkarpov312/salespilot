@@ -33,7 +33,7 @@ async def templates_handler(message: Message) -> None:
     lines.extend(f"#{item.id} · {item.title}" for item in templates)
     lines.append("")
     lines.append("")
-    await send_screen(message, "\n".join(lines), reply_markup=sales_menu_keyboard())
+    await send_screen(message, "\n".join(lines), reply_markup=template_items_keyboard([(item.id, item.title) for item in templates]))
 
 
 @router.message(Command("template_add"))
@@ -158,3 +158,20 @@ async def delete_template_button(message: Message, state: FSMContext) -> None:
 async def back_to_templates(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(message, "💬 Шаблоны сообщений", reply_markup=template_menu_keyboard())
+
+
+@router.message(F.text.startswith("📄 "))
+async def open_template_button(message: Message) -> None:
+    import re
+    if message.from_user is None:
+        return
+    match = re.search(r"#(\d+)$", message.text or "")
+    if not match:
+        await send_screen(message, "Не удалось определить шаблон.", reply_markup=template_menu_keyboard())
+        return
+    async with SessionFactory() as session:
+        template = await get_template(session, message.from_user.id, int(match.group(1)))
+    if template is None:
+        await send_screen(message, "Шаблон не найден или нет доступа.", reply_markup=template_menu_keyboard())
+        return
+    await send_screen(message, f"💬 {template.title}\n\n{template.body}", reply_markup=template_menu_keyboard())
