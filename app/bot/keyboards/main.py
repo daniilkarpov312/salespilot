@@ -71,21 +71,23 @@ def more_menu_keyboard() -> ReplyKeyboardMarkup:
     ], "Дополнительные функции")
 
 
-def team_menu_keyboard() -> ReplyKeyboardMarkup:
-    return _keyboard([
-        ["👤 Список сотрудников"],
-        ["➕ Пригласить сотрудника", "➖ Удалить сотрудника"],
-        ["🔧 Изменить роль", "🔐 Права доступа"],
-        ["⬅️ Главное меню"],
-    ], "Управление командой")
+def team_menu_keyboard(is_owner: bool = True) -> ReplyKeyboardMarkup:
+    rows = [["👤 Список сотрудников"], ["➕ Пригласить сотрудника"]]
+    if is_owner:
+        rows.extend([
+            ["➖ Удалить сотрудника", "🔧 Изменить роль"],
+            ["🔐 Права доступа"],
+        ])
+    rows.append(["⬅️ Главное меню"])
+    return _keyboard(rows, "Управление командой")
 
 
-def team_roles_keyboard() -> ReplyKeyboardMarkup:
-    return _keyboard([
-        ["👔 Менеджер", "👀 Наблюдатель"],
-        ["🛡 Администратор"],
-        ["⬅️ В команду"],
-    ], "Выберите роль сотрудника")
+def team_roles_keyboard(allow_admin: bool = True) -> ReplyKeyboardMarkup:
+    rows = [["👔 Менеджер", "👀 Наблюдатель"]]
+    if allow_admin:
+        rows.append(["🛡 Администратор"])
+    rows.append(["⬅️ В команду"])
+    return _keyboard(rows, "Выберите роль сотрудника")
 
 
 def team_confirm_keyboard() -> ReplyKeyboardMarkup:
