@@ -1,4 +1,5 @@
 from aiogram import F, Router
+from aiogram.filters import Command
 
 from aiogram.types import Message
 
@@ -8,6 +9,7 @@ from app.bot.ui import send_screen
 router = Router(name="help")
 
 
+@router.message(Command("help"))
 @router.message(F.text == "❓ Помощь")
 async def help_handler(message: Message) -> None:
     await send_screen(
