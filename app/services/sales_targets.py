@@ -32,6 +32,12 @@ async def set_sales_target(
     if context is None:
         raise ValueError("Сначала выполни /start.")
     actor, membership, organization = context
+    if target_telegram_id is not None and (
+        isinstance(target_telegram_id, bool)
+        or not isinstance(target_telegram_id, int)
+        or target_telegram_id <= 0
+    ):
+        raise ValueError("Некорректный Telegram ID сотрудника.")
     if isinstance(amount_minor, bool) or not isinstance(amount_minor, int):
         raise ValueError("Сумма плана должна быть целым количеством копеек.")
     if amount_minor < 0 or amount_minor > 100_000_000_000:
@@ -88,6 +94,12 @@ async def get_sales_target_progress(
     if context is None:
         return None
     actor, membership, organization = context
+    if target_telegram_id is not None and (
+        isinstance(target_telegram_id, bool)
+        or not isinstance(target_telegram_id, int)
+        or target_telegram_id <= 0
+    ):
+        raise ValueError("Некорректный Telegram ID сотрудника.")
     target_id = target_telegram_id or telegram_id
     if target_id != telegram_id and not has_permission(membership, "targets.view_all"):
         raise PermissionError("У тебя нет права просматривать план другого сотрудника.")
