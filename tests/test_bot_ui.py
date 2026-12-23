@@ -30,6 +30,23 @@ async def test_send_screen_deletes_previous_screen_before_sending_next():
 
 
 @pytest.mark.asyncio
+async def test_group_messages_are_not_processed_for_privacy():
+    event = SimpleNamespace(
+        chat=SimpleNamespace(type="group"),
+        text="/start",
+        delete=AsyncMock(),
+    )
+    handler = AsyncMock(return_value="must not run")
+    middleware = DeleteIncomingMessageMiddleware()
+
+    result = await middleware(handler, event, {})
+
+    assert result is None
+    handler.assert_not_awaited()
+    event.delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_incoming_message_is_deleted_after_handler_finishes():
     event = SimpleNamespace(chat=SimpleNamespace(type="private"), delete=AsyncMock())
     handler = AsyncMock(return_value="handled")
