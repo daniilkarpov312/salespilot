@@ -62,7 +62,7 @@ async def digest_toggle_handler(message: Message) -> None:
         digest_time = user.daily_digest_time
     await send_screen(message, 
         f"Ежедневная сводка: {'включена' if enabled else 'выключена'}. "
-        f"Время: {digest_time}."
+        f"Время: {digest_time}.", reply_markup=digest_settings_keyboard(enabled)
     )
 
 
