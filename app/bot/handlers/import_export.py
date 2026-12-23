@@ -113,9 +113,9 @@ async def _show_import_preview(message: Message, state: FSMContext, rows: list[d
 async def start_import_mapping_handler(message: Message, state: FSMContext) -> None:
     data = await state.get_data()
     headers = data.get("import_headers", [])
-    visible_headers = [header[:80] for header in headers[:50] if header]
+    visible_headers = [header[:60] for header in headers[:30] if header]
     header_list = "\n".join(f"• {header}" for header in visible_headers)
-    if len(headers) > 50:
+    if len(headers) > 30:
         header_list += "\n• … и другие столбцы"
     await state.set_state(ImportState.mapping)
     await send_screen(
