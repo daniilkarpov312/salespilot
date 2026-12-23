@@ -3,15 +3,21 @@ from aiogram.filters import Command
 from aiogram.types import Message
 from sqlalchemy import select
 
-from app.bot.keyboards.main import main_menu_keyboard
+from app.bot.keyboards.main import team_menu_keyboard, team_roles_keyboard, team_confirm_keyboard
 from app.database.models import Activity, Membership, User
 from app.database.session import SessionFactory
-from app.services.accounts import change_member_role, get_active_membership, remove_member
+from app.services.accounts import change_member_role, create_invitation, get_active_membership, remove_member
 from app.services.permissions import has_permission
 
 from app.bot.ui import send_screen
 
 router = Router(name="team")
+
+
+class TeamFlow(StatesGroup):
+    choosing_invite_role = State()
+    choosing_member_to_remove = State()
+    confirming_member_removal = State()
 
 ALLOWED_PERMISSIONS = {
     "clients.view_own", "clients.view_all", "clients.create", "clients.note",
@@ -35,7 +41,6 @@ async def _manager_context(session, telegram_id: int):
     return user, membership, organization
 
 
-@router.message(Command("members"))
 @router.message(F.text == "👥 Команда")
 async def members_handler(message: Message) -> None:
     if message.from_user is None:
@@ -132,21 +137,113 @@ async def set_role_handler(message: Message) -> None:
     )
 
 
-@router.message(Command("remove"))
-async def remove_member_handler(message: Message) -> None:
+async def remove_member_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
-    parts = (message.text or "").split()
-    if len(parts) != 2 or not parts[1].isdigit():
-        await send_screen(message, "Укажи Telegram ID участника: /remove 123456789")
+    target_id = await state.get_data()
+    if not target_id.get("remove_target_id"):
+        await send_screen(message, "Сначала выбери сотрудника в списке.", reply_markup=team_menu_keyboard())
         return
     try:
         async with SessionFactory() as session:
-            await remove_member(session, message.from_user.id, int(parts[1]))
+            await remove_member(session, message.from_user.id, int(target_id["remove_target_id"]))
     except (ValueError, PermissionError) as exc:
-        await send_screen(message, str(exc))
+        await state.clear()
+        await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
         return
-    await send_screen(
-        message,
-        f"✅ Участник {parts[1]} отключён от этой организации. Его аккаунт и история CRM сохранены.",
-    )
+    await state.clear()
+    await send_screen(message, f"✅ Участник отключён от организации. Его аккаунт и история CRM сохранены.", reply_markup=team_menu_keyboard())
+
+
+@router.message(F.text == "➕ Пригласить сотрудника")
+async def start_invitation(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    try:
+        async with SessionFactory() as session:
+            _, membership, _ = await _manager_context(session, message.from_user.id)
+        await state.set_state(TeamFlow.choosing_invite_role)
+        roles = "Выбери роль для приглашения:\nМенеджер — работа с клиентами и сделками.\nНаблюдатель — просмотр доступной информации."
+        if membership.role == "owner":
+            roles += "\nАдминистратор — расширенное управление командой."
+        await send_screen(message, roles, reply_markup=team_roles_keyboard())
+    except (ValueError, PermissionError) as exc:
+        await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
+
+
+@router.message(TeamFlow.choosing_invite_role, F.text.in_({"👔 Менеджер", "👀 Наблюдатель", "🛡 Администратор"}))
+async def create_invite_from_button(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    role = {"👔 Менеджер": "manager", "👀 Наблюдатель": "observer", "🛡 Администратор": "admin"}[message.text]
+    try:
+        async with SessionFactory() as session:
+            invitation = await create_invitation(session, message.from_user.id, role)
+        bot_user = await message.bot.get_me()
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
+        return
+    await state.clear()
+    link = f"https://t.me/{bot_user.username}?start=invite_{invitation.token}"
+    await send_screen(message, f"✅ Приглашение создано на 7 дней. Роль: {role}.\\nОтправь ссылку сотруднику:\\n{link}", reply_markup=team_menu_keyboard())
+
+
+@router.message(F.text == "👤 Список сотрудников")
+async def team_list_button(message: Message) -> None:
+    await members_handler(message)
+
+
+@router.message(F.text == "➖ Удалить сотрудника")
+async def choose_member_to_remove(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    try:
+        async with SessionFactory() as session:
+            _, membership, organization = await _manager_context(session, message.from_user.id)
+            if membership.role != "owner":
+                raise PermissionError("Удалять сотрудников может только владелец организации.")
+            result = await session.execute(
+                select(User, Membership).join(Membership, Membership.user_id == User.id)
+                .where(Membership.organization_id == organization.id, Membership.is_active.is_(True), Membership.role != "owner")
+                .order_by(User.id)
+            )
+            rows = result.all()
+    except (ValueError, PermissionError) as exc:
+        await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
+        return
+    if not rows:
+        await send_screen(message, "В организации нет сотрудников, которых можно отключить.", reply_markup=team_menu_keyboard())
+        return
+    from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
+    buttons = [[KeyboardButton(text=f"🗑 {user.first_name or user.username or 'Сотрудник'} · ID {user.telegram_id}")] for user, _ in rows]
+    buttons.append([KeyboardButton(text="⬅️ В команду")])
+    await state.set_state(TeamFlow.choosing_member_to_remove)
+    await send_screen(message, "Выбери сотрудника, которого нужно отключить:", reply_markup=ReplyKeyboardMarkup(keyboard=buttons, resize_keyboard=True))
+
+
+@router.message(TeamFlow.choosing_member_to_remove, F.text.startswith("🗑 "))
+async def select_member_for_removal(message: Message, state: FSMContext) -> None:
+    import re
+    match = re.search(r"ID (\\d+)$", message.text or "")
+    if not match:
+        await send_screen(message, "Не удалось определить сотрудника. Выбери его из списка.")
+        return
+    target_id = int(match.group(1))
+    await state.update_data(remove_target_id=target_id)
+    await state.set_state(TeamFlow.confirming_member_removal)
+    await send_screen(message, f"Отключить участника с Telegram ID {target_id} от этой организации?\\nЕго аккаунт и CRM-история останутся сохранены.", reply_markup=team_confirm_keyboard())
+
+
+@router.message(TeamFlow.confirming_member_removal, F.text == "✅ Да, отключить")
+async def confirm_member_removal(message: Message, state: FSMContext) -> None:
+    await remove_member_handler(message, state)
+
+
+@router.message(TeamFlow.confirming_member_removal, F.text == "❌ Отмена")
+@router.message(TeamFlow.choosing_member_to_remove, F.text == "⬅️ В команду")
+@router.message(TeamFlow.confirming_member_removal, F.text == "⬅️ В команду")
+@router.message(TeamFlow.choosing_invite_role, F.text == "⬅️ В команду")
+async def cancel_team_action(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "Управление командой.", reply_markup=team_menu_keyboard())
