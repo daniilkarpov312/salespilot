@@ -55,8 +55,10 @@ async def members_handler(message: Message) -> None:
     lines = [f"👥 Команда · {organization.name}"]
     for user, member in rows:
         lines.append(f"• {user.first_name or user.username or user.telegram_id} · ID {user.telegram_id} · {member.role}")
-    lines.append("")
-    lines.append("")
+    lines.extend(["", "Добавить сотрудника: /invite manager", "Пригласить наблюдателя: /invite observer"])
+    if _owner_role := any(member.role == "owner" and user.telegram_id == message.from_user.id for user, member in rows):
+        lines.append("Удалить сотрудника: /remove TELEGRAM_ID")
+        lines.append("Назначить роль: /setrole TELEGRAM_ID manager|observer|admin")
     await send_screen(message, "\n".join(lines), reply_markup=main_menu_keyboard())
 
 
