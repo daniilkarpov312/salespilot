@@ -224,3 +224,30 @@ async def test_records_are_isolated_between_personal_workspaces():
         assert (await list_tasks(session, owner_b.id))[0].id == task_b.id
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_import_service_rejects_oversized_and_malformed_rows():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    telegram_user = SimpleNamespace(id=777099, username="import_guard", first_name="Import")
+
+    async with factory() as session:
+        await get_or_create_user(session, telegram_user)
+        with pytest.raises(ValueError, match="не более 500"):
+            await import_clients(session, telegram_user.id, [
+                {"name": f"Клиент {index}"} for index in range(501)
+            ])
+        with pytest.raises(ValueError, match="от 2 до 200"):
+            await import_clients(session, telegram_user.id, [{"name": " "}])
+        with pytest.raises(ValueError, match="comment"):
+            await import_clients(session, telegram_user.id, [
+                {"name": "Клиент", "comment": "x" * 4001}
+            ])
+        with pytest.raises(ValueError, match="некорректный формат"):
+            await import_clients(session, telegram_user.id, ["not a record"])
+        assert await list_clients(session, telegram_user.id) == []
+
+    await engine.dispose()
