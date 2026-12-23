@@ -267,11 +267,16 @@ async def set_team_target_amount(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
     data = await state.get_data()
+    target_member_id = data.get("target_member_id")
+    if not isinstance(target_member_id, int) or isinstance(target_member_id, bool) or target_member_id <= 0:
+        await state.clear()
+        await send_screen(message, "Не выбран сотрудник. Открой раздел «Планы сотруднику» ещё раз.", reply_markup=analytics_menu_keyboard())
+        return
     try:
         amount_minor = _parse_rubles((message.text or "").strip())
         async with SessionFactory() as session:
             target = await set_sales_target(
-                session, message.from_user.id, amount_minor, data.get("target_member_id")
+                session, message.from_user.id, amount_minor, target_member_id
             )
     except (ValueError, PermissionError) as exc:
         await send_screen(message, str(exc), reply_markup=analytics_menu_keyboard())
