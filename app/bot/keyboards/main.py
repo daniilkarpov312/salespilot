@@ -88,3 +88,39 @@ def team_confirm_keyboard() -> ReplyKeyboardMarkup:
         ["✅ Да, отключить", "❌ Отмена"],
         ["⬅️ В команду"],
     ], "Подтвердите действие")
+
+
+def analytics_menu_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["📊 Общая аналитика", "🎯 Мой план"],
+        ["⚙️ Настроить план", "🧾 Журнал действий"],
+        ["⬅️ Главное меню"],
+    ], "Аналитика и цели")
+
+
+def organization_menu_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["📋 Мои пространства", "➕ Создать пространство"],
+        ["🔄 Сменить пространство"],
+        ["⬅️ Главное меню"],
+    ], "Рабочие пространства")
+
+
+def organization_switch_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
+    rows = [[f"🏢 {name} · #{org_id}"] for org_id, name in items]
+    rows.append(["⬅️ В организацию"])
+    return _keyboard(rows, "Выберите пространство")
+
+
+def template_menu_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["📋 Список шаблонов", "➕ Создать шаблон"],
+        ["⬅️ К продажам"],
+    ], "Шаблоны сообщений")
+
+
+def pipeline_menu_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["📋 Этапы воронки", "➕ Добавить этап"],
+        ["➖ Удалить этап", "⬅️ К сделкам"],
+    ], "Настройка воронки")
