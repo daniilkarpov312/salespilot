@@ -60,7 +60,6 @@ async def switch_org_handler(message: Message, state: FSMContext) -> None:
     await send_screen(message, "Рабочее пространство переключено." if changed else "Организация не найдена или нет доступа.", reply_markup=more_menu_keyboard())
 
 
-@router.message(Command("invite"))
 async def invite_handler(message: Message) -> None:
     if message.from_user is None:
         return
