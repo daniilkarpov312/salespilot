@@ -40,7 +40,10 @@ def _normalize_header(value: object) -> str:
     return str(value or "").strip().lower().replace("_", " ")
 
 
-def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]:
+def _records_from_rows(
+    rows: Iterable[Iterable[object]],
+    field_mapping: dict[str, str] | None = None,
+) -> list[dict[str, str]]:
     iterator = iter(rows)
     try:
         headers = [_normalize_header(value) for value in next(iterator)]
@@ -53,6 +56,18 @@ def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]
             if header in aliases:
                 mapping[key] = index
                 break
+    for key, source_header in (field_mapping or {}).items():
+        if key not in HEADER_ALIASES:
+            raise ValueError(f"Неизвестное поле сопоставления: {key}.")
+        matches = [
+            index for index, header in enumerate(headers)
+            if header == _normalize_header(source_header)
+        ]
+        if len(matches) != 1:
+            raise ValueError(
+                f"Столбец «{source_header}» отсутствует или встречается несколько раз."
+            )
+        mapping[key] = matches[0]
     if "name" not in mapping and "company" in mapping:
         # Accept common B2B spreadsheets where the company column is named simply
         # "Компания" or "Company", without a separate name column.
@@ -91,7 +106,11 @@ def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]
     return result
 
 
-def parse_client_file(filename: str, content: bytes) -> list[dict[str, str]]:
+def parse_client_file(
+    filename: str,
+    content: bytes,
+    field_mapping: dict[str, str] | None = None,
+) -> list[dict[str, str]]:
     if len(content) > 5 * 1024 * 1024:
         raise ValueError("Размер файла не должен превышать 5 МБ.")
     lower = filename.lower()
@@ -104,12 +123,12 @@ def parse_client_file(filename: str, content: bytes) -> list[dict[str, str]]:
             dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
         except csv.Error:
             dialect = csv.excel
-        return _records_from_rows(csv.reader(io.StringIO(text), dialect))
+        return _records_from_rows(csv.reader(io.StringIO(text), dialect), field_mapping)
     if lower.endswith(".xlsx"):
         try:
             workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
             worksheet = workbook.active
-            records = _records_from_rows(worksheet.iter_rows(values_only=True))
+            records = _records_from_rows(worksheet.iter_rows(values_only=True), field_mapping)
             workbook.close()
             return records
         except ValueError:
@@ -117,6 +136,86 @@ def parse_client_file(filename: str, content: bytes) -> list[dict[str, str]]:
         except Exception as exc:
             raise ValueError("Не удалось прочитать XLSX. Проверь файл.") from exc
     raise ValueError("Поддерживаются только файлы .xlsx и .csv.")
+
+
+
+def get_client_file_headers(filename: str, content: bytes) -> list[str]:
+    if len(content) > 5 * 1024 * 1024:
+        raise ValueError("Размер файла не должен превышать 5 МБ.")
+    lower = filename.lower()
+    if lower.endswith(".csv"):
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValueError("CSV должен быть сохранён в кодировке UTF-8.") from exc
+        try:
+            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\\t")
+        except csv.Error:
+            dialect = csv.excel
+        try:
+            return [str(value or "").strip() for value in next(csv.reader(io.StringIO(text), dialect))]
+        except StopIteration as exc:
+            raise ValueError("Файл пустой.") from exc
+    if lower.endswith(".xlsx"):
+        try:
+            workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+            try:
+                return [
+                    str(value or "").strip()
+                    for value in next(workbook.active.iter_rows(values_only=True))
+                ]
+            finally:
+                workbook.close()
+        except StopIteration as exc:
+            raise ValueError("Файл пустой.") from exc
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError("Не удалось прочитать XLSX. Проверь файл.") from exc
+    raise ValueError("Поддерживаются только файлы .xlsx и .csv.")
+
+
+def parse_field_mapping(value: str, headers: list[str]) -> dict[str, str]:
+    field_aliases = {
+        "name": {"name", "имя", "фио", "название", "клиент"},
+        "phone": {"phone", "телефон"},
+        "email": {"email", "почта"},
+        "type": {"type", "тип", "тип клиента"},
+        "company": {"company", "компания", "организация"},
+        "contact": {"contact", "контакт", "контактное лицо"},
+        "tax_id": {"tax_id", "tax id", "inn", "инн"},
+        "address": {"address", "адрес"},
+        "industry": {"industry", "сфера", "отрасль"},
+        "source": {"source", "источник"},
+        "city": {"city", "город"},
+        "comment": {"comment", "комментарий", "примечание"},
+    }
+    available = {_normalize_header(header): header for header in headers}
+    mapping: dict[str, str] = {}
+    for pair in value.split(";"):
+        if not pair.strip():
+            continue
+        key, separator, source_header = pair.partition("=")
+        if not separator or not source_header.strip():
+            raise ValueError("Используй формат поле=название столбца; например: name=ФИО; phone=Мобильный.")
+        normalized_key = _normalize_header(key)
+        field = next(
+            (name for name, aliases in field_aliases.items() if normalized_key in aliases),
+            None,
+        )
+        if field is None:
+            raise ValueError(f"Неизвестное поле «{key.strip()}». Допустимые поля: name, phone, email, type, company, contact, tax_id, address, industry, source, city, comment.")
+        if field in mapping:
+            raise ValueError(f"Поле «{field}» указано несколько раз.")
+        normalized_header = _normalize_header(source_header)
+        if normalized_header not in available:
+            raise ValueError(f"В файле нет столбца «{source_header.strip()}».")
+        mapping[field] = available[normalized_header]
+    if "name" not in mapping and not any(
+        _normalize_header(header) in HEADER_ALIASES["name"] for header in headers
+    ) and "company" not in mapping:
+        raise ValueError("Обязательно сопоставь поле name=ФИО или company=Название организации.")
+    return mapping
 
 
 async def import_clients(session: AsyncSession, telegram_id: int,
