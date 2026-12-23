@@ -11,6 +11,13 @@ down_revision = "0004_bigint_money"
 branch_labels = None
 depends_on = None
 
+NAMING_CONVENTION = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
 
 def upgrade() -> None:
     bind = op.get_bind()
@@ -22,7 +29,9 @@ def upgrade() -> None:
     if bind.dialect.name == "sqlite" and (missing_deal or missing_task):
         # SQLite cannot ALTER TABLE to add a foreign-key constraint directly.
         # Alembic batch mode safely rebuilds the table and preserves its data.
-        with op.batch_alter_table("activities", recreate="always") as batch_op:
+        with op.batch_alter_table(
+            "activities", recreate="always", naming_convention=NAMING_CONVENTION
+        ) as batch_op:
             if missing_deal:
                 batch_op.add_column(
                     sa.Column(
