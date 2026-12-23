@@ -350,7 +350,7 @@ async def accept_invitation(session: AsyncSession, telegram_user, token: str):
     )).scalar_one_or_none()
     if invitation is None:
         raise ValueError("Приглашение недействительно или срок его действия истёк.")
-    if inviter_membership is None or not has_permission(inviter_membership, "team.manage"):
+    if inviter_membership is None or not inviter_membership.is_active or not has_permission(inviter_membership, "team.manage"):
         invitation.is_active = False
         await session.commit()
         raise ValueError("Приглашение недействительно: у пригласившего больше нет права приглашать сотрудников.")
