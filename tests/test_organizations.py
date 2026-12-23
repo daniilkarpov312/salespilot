@@ -559,6 +559,27 @@ async def test_owner_can_assign_and_view_team_sales_targets():
         )
         assert "200000" not in (target_event.details or "")
         assert str(staff_tg.id) not in (target_event.details or "")
+
+        # A manager with audit access but only own-target visibility must not
+        # learn that the owner changed a separate target.
+        await set_sales_target(session, owner_tg.id, 100_000)
+        staff_context = await get_active_membership(session, staff_tg.id)
+        staff_context[1].permissions = {
+            "audit.view": True,
+            "targets.view_own": True,
+            "targets.view_all": False,
+        }
+        await session.commit()
+        staff_history = await list_audit_events(session, staff_tg.id)
+        assert any(
+            event.action == "sales_target.set" and event.target_user_id == staff_context[0].id
+            for event, _actor in staff_history
+        )
+        assert not any(
+            event.action == "sales_target.set" and event.target_user_id != staff_context[0].id
+            for event, _actor in staff_history
+        )
+
         owner_progress = await get_sales_target_progress(session, owner_tg.id, staff_tg.id)
         assert owner_progress["target_minor"] == 200_000
         assert owner_progress["sold_minor"] == 100_000
