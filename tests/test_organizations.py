@@ -102,6 +102,17 @@ async def test_multiple_workspaces_invitation_and_switching():
         completed_task = Task(organization_id=team.id, client_id=client.id, owner_user_id=owner_user.id, title="Завершённая", status="done")
         session.add_all([deal, closed_deal, open_task, completed_task])
         await session.commit()
+        staff_context = await get_active_membership(session, staff_tg.id)
+        staff_context[1].permissions = {
+            "clients.edit_own": True,
+            "deals.view_own": True,
+            "deals.edit_own": False,
+        }
+        await session.commit()
+        with pytest.raises(PermissionError, match="активные сделки"):
+            await transfer_client(session, owner_tg.id, client.id, staff_tg.id)
+        staff_context[1].permissions = {}
+        await session.commit()
         assert await transfer_client(session, owner_tg.id, client.id, staff_tg.id) is True
         staff_user = (await session.execute(select(User).where(User.telegram_id == staff_tg.id))).scalar_one()
         await session.refresh(deal)
