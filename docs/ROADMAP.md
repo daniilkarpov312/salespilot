@@ -27,7 +27,7 @@
 - [x] Individual and team monthly sales targets, role-checked assignment and actual close progress
 - [x] Organization message templates with role checks
 - [x] Basic activity log entries for organization/invitation/client/deal/task/membership/template/pipeline events
-- [x] Permission-protected organization audit log with client/deal/task record-level visibility
+- [x] Permission-protected organization audit log with client/deal/task and team-target record-level visibility
 - [x] Offline sales objection playbook for common objections
 - [x] SQLite online backup utility with integrity check
 - [x] CSV/XLSX import parsing, preview, confirmation, manual field mapping and duplicate detection by normalized phone and tax ID
