@@ -24,6 +24,7 @@ def clients_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📋 Список клиентов", "➕ Добавить клиента"],
         ["🔎 Поиск клиента", "🏢 Добавить компанию"],
+        ["⚙️ Фильтр клиентов"],
         ["🗂 Архив клиентов", "📝 Заметки"],
         ["⬅️ Главное меню"],
     ], "Раздел клиентов")
@@ -169,3 +170,12 @@ def deal_stage_keyboard(items: list[tuple[str, str]]) -> ReplyKeyboardMarkup:
     rows = [[f"➡️ {label} · {key}"] for key, label in items]
     rows.append(["⬅️ К выбору сделки"])
     return _keyboard(rows, "Выберите новый этап")
+
+
+def client_filter_fields_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["Тип клиента", "Статус"],
+        ["Источник", "Город"],
+        ["Сфера деятельности"],
+        ["⬅️ К клиентам"],
+    ], "Выберите поле фильтра")
