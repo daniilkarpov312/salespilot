@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.database.models import Activity, Deal, Membership, Task, User
-from app.services.clients import add_client, list_clients, transfer_client
+from app.services.clients import add_client, add_client_note, list_clients, transfer_client
 from app.services.audit import list_audit_events
 from app.services.pipelines import add_pipeline_stage
 from app.services.accounts import (
@@ -162,5 +162,41 @@ async def test_owner_can_remove_member_without_deleting_account_or_crm_history()
             )
         )).scalar_one()
         assert "881002" in event.details
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_client_audit_history_respects_client_visibility():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    owner_tg = SimpleNamespace(id=881001, username="audit_owner", first_name="Owner")
+    staff_tg = SimpleNamespace(id=881002, username="audit_staff", first_name="Staff")
+
+    async with factory() as session:
+        await get_or_create_user(session, owner_tg)
+        organization = await create_organization(session, owner_tg.id, "Audit visibility")
+        invitation = await create_invitation(session, owner_tg.id, "manager")
+        await accept_invitation(session, staff_tg, invitation.token)
+
+        owner_client = await add_client(session, owner_tg.id, "Клиент владельца", "+79990001001")
+        staff_client = await add_client(session, staff_tg.id, "Клиент сотрудника", "+79990001002")
+        assert await add_client_note(session, owner_tg.id, owner_client.id, "Закрытая заметка владельца")
+        assert await add_client_note(session, staff_tg.id, staff_client.id, "Заметка сотрудника")
+
+        staff_context = await get_active_membership(session, staff_tg.id)
+        staff_context[1].permissions = {"audit.view": True}
+        await session.commit()
+
+        # audit.view grants the organization audit feed, but must not bypass
+        # client-level visibility when a specific client's history is requested.
+        assert await list_audit_events(session, staff_tg.id, client_id=owner_client.id) == []
+        own_history = await list_audit_events(session, staff_tg.id, client_id=staff_client.id)
+        assert any(event.action == "client.note" for event, _actor in own_history)
+
+        owner_history = await list_audit_events(session, owner_tg.id, client_id=owner_client.id)
+        assert any(event.action == "client.note" for event, _actor in owner_history)
 
     await engine.dispose()
