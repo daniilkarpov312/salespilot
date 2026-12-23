@@ -38,8 +38,12 @@ async def test_custom_pipeline_stages_and_used_stage_protection():
         assert keys.index("qualified") == keys.index("proposal") + 1
         with pytest.raises(ValueError, match="остаются в конце"):
             await move_pipeline_stage(session, telegram_user.id, "won", "up")
-        with pytest.raises(ValueError, match="границе"):
+        with pytest.raises(ValueError, match="всегда остаётся первым"):
             await move_pipeline_stage(session, telegram_user.id, "new", "up")
+        with pytest.raises(ValueError, match="всегда остаётся первым"):
+            await move_pipeline_stage(session, telegram_user.id, "new", "down")
+        with pytest.raises(ValueError, match="границе"):
+            await move_pipeline_stage(session, telegram_user.id, "contacted", "up")
 
         client = await add_client(session, telegram_user.id, "Тестовый клиент")
         deal = await create_deal(session, telegram_user.id, client.id, "Тестовая сделка", 10000)
