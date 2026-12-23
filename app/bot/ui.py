@@ -28,6 +28,12 @@ NAVIGATION_BUTTONS = {
     "⬅️ В команду", "⬅️ В организацию", "⬅️ К выбору сделки", "❌ Отмена",
 }
 
+# These back/cancel handlers are filtered by the active FSM state, so they must run before cleanup.
+STATEFUL_NAVIGATION_BUTTONS = {
+    "⬅️ К сделкам", "⬅️ К выбору сделки", "⬅️ В команду",
+    "⬅️ В организацию", "❌ Отмена",
+}
+
 # One replaceable screen and the last section keyboard per private chat/user.
 _screen_messages: dict[int, int] = {}
 _screen_reply_markups: dict[int, ReplyKeyboardMarkup] = {}
@@ -70,10 +76,13 @@ class DeleteIncomingMessageMiddleware:
         text = (getattr(event, "text", None) or "").strip()
         is_command = text.startswith("/")
         should_clear_state = state is not None and (is_command or text in NAVIGATION_BUTTONS)
+        defer_state_clear = text in STATEFUL_NAVIGATION_BUTTONS and not is_command
+        if should_clear_state and not defer_state_clear:
+            await state.clear()
         try:
-            # Let state-specific back handlers match before clearing the current FSM state.
             return await handler(event, data)
         finally:
-            if should_clear_state:
+            # State-filtered back/cancel handlers need the current state to match first.
+            if should_clear_state and defer_state_clear:
                 await state.clear()
             await delete_incoming_message(event)
