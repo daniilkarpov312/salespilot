@@ -54,7 +54,7 @@ async def _show_members(message: Message, keyboard=True) -> None:
         return
     try:
         async with SessionFactory() as session:
-            _, _, organization = await _manager_context(session, message.from_user.id)
+            _, membership, organization = await _manager_context(session, message.from_user.id)
             result = await session.execute(
                 select(User, Membership)
                 .join(Membership, Membership.user_id == User.id)
@@ -93,7 +93,7 @@ async def start_invitation(message: Message, state: FSMContext) -> None:
         prompt = "Выбери роль для приглашения:\nМенеджер — работа с клиентами и сделками.\nНаблюдатель — просмотр доступной информации."
         if membership.role == "owner":
             prompt += "\nАдминистратор — расширенное управление командой."
-        await send_screen(message, prompt, reply_markup=team_roles_keyboard())
+        await send_screen(message, prompt, reply_markup=team_roles_keyboard(allow_admin=membership.role == "owner"))
     except (ValueError, PermissionError) as exc:
         await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
 
