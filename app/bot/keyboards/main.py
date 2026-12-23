@@ -219,3 +219,10 @@ def recurrence_choice_keyboard() -> ReplyKeyboardMarkup:
         ["Ежемесячно"],
         ["⬅️ В задачи"],
     ], "Период повторения")
+
+
+def task_edit_due_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["⏭ Оставить срок", "🚫 Без срока"],
+        ["⬅️ В задачи"],
+    ], "Изменение срока задачи")
