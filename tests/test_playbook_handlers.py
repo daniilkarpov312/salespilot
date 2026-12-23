@@ -100,6 +100,7 @@ def test_client_card_keyboard_exposes_compact_actions():
     assert archived_buttons[-2].callback_data == "client:restore:42"
     assert archived_buttons[-1].text == "⬅️ К списку клиентов"
     assert archived_buttons[-1].callback_data == "client:back:0"
+    assert all(button.callback_data != "client:followup:42" for button in archived_buttons)
 
 
 def test_client_edit_value_allows_clearing_optional_fields_only():
