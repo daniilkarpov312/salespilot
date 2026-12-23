@@ -14,7 +14,9 @@ from app.services.clients import add_client, set_client_followup
 
 os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN_FOR_SCHEDULER_TESTS")
 
-from app.scheduler import (\n    send_client_followup_reminders, send_daily_digests, send_due_task_reminders,\n)  # noqa: E402
+from app.scheduler import (
+    send_client_followup_reminders, send_daily_digests, send_due_task_reminders,
+)  # noqa: E402
 
 
 @pytest.mark.asyncio
