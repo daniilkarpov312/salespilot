@@ -336,7 +336,8 @@ async def test_client_audit_history_respects_client_visibility():
         await set_sales_target(session, owner_tg.id, 200_000, staff_tg.id)
 
         owner_context = await get_active_membership(session, owner_tg.id)
-        staff_context = await get_active_membership(session, staff_tg.id)        staff_context[1].permissions = {
+        staff_context = await get_active_membership(session, staff_tg.id)
+        staff_context[1].permissions = {
             "audit.view": True,
             "clients.view_own": True,
             "deals.view_own": True,
