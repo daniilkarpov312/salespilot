@@ -65,3 +65,26 @@ def more_menu_keyboard() -> ReplyKeyboardMarkup:
         ["📥 Импорт", "📤 Экспорт"],
         ["❓ Помощь", "⬅️ Главное меню"],
     ], "Дополнительные функции")
+
+
+def team_menu_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["👤 Список сотрудников"],
+        ["➕ Пригласить сотрудника", "➖ Удалить сотрудника"],
+        ["⬅️ Главное меню"],
+    ], "Управление командой")
+
+
+def team_roles_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["👔 Менеджер", "👀 Наблюдатель"],
+        ["🛡 Администратор"],
+        ["⬅️ В команду"],
+    ], "Выберите роль сотрудника")
+
+
+def team_confirm_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["✅ Да, отключить", "❌ Отмена"],
+        ["⬅️ В команду"],
+    ], "Подтвердите действие")
