@@ -69,13 +69,13 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
                 import_headers=headers,
             )
             await state.set_state(ImportState.mapping)
-            header_list = "\\n".join(f"• {header}" for header in headers if header)
+            header_list = "\n".join(f"• {header}" for header in headers if header)
             await send_screen(
                 message,
                 "Не удалось автоматически определить столбец с именем. "
                 "Сопоставь поля с заголовками файла. Формат: name=ФИО; phone=Мобильный; email=Почта. "
                 "Обязательно укажи name=... (или company=...).\n\n"
-                f"Заголовки файла:\\n{header_list}",
+                f"Заголовки файла:\n{header_list}",
             )
             return
         await send_screen(message, str(exc))
@@ -91,8 +91,8 @@ async def _show_import_preview(message: Message, state: FSMContext, rows: list[d
     await state.set_state(ImportState.confirm)
     lines = [f"📥 Найдено записей: {len(rows)}", "Предварительный просмотр:"]
     lines.extend(f"• {item['name']} · {item.get('phone') or 'без телефона'}" for item in rows[:5])
-    lines.append("\\nПроверь данные и подтверди импорт кнопкой ниже.")
-    await send_screen(message, "\\n".join(lines), reply_markup=import_confirm_keyboard())
+    lines.append("\nПроверь данные и подтверди импорт кнопкой ниже.")
+    await send_screen(message, "\n".join(lines), reply_markup=import_confirm_keyboard())
 
 
 @router.message(ImportState.mapping, F.text == "❌ Отмена")
@@ -119,7 +119,7 @@ async def import_mapping_handler(message: Message, state: FSMContext) -> None:
             mapping,
         )
     except (ValueError, KeyError) as exc:
-        await send_screen(message, f"{exc}\\nПопробуй ещё раз или нажми «❌ Отмена».")
+        await send_screen(message, f"{exc}\nПопробуй ещё раз или нажми «❌ Отмена».")
         return
     except Exception:
         await state.clear()
