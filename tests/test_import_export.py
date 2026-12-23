@@ -4,7 +4,10 @@ from types import SimpleNamespace
 import pytest
 from openpyxl import load_workbook
 
-from app.services.import_export import build_clients_xlsx, parse_client_file, safe_csv_cell
+from app.services.import_export import (
+    build_clients_xlsx, get_client_file_headers, parse_client_file,
+    parse_field_mapping, safe_csv_cell,
+)
 
 
 def test_parse_csv_with_semicolon_and_b2b_type():
@@ -141,3 +144,34 @@ def test_csv_export_import_preserves_b2c_type_with_b2b_columns_present():
     assert rows[0]["name"] == "Иван Петров"
     assert rows[0]["type"] == "person"
     assert rows[0]["company"] == ""
+
+
+def test_custom_field_mapping_parses_unrecognized_csv_headers():
+    data = (
+        "ФИО клиента;Мобильный;Почта;Организация;Контакт
+"
+        "Иван Петров;+79990000000;ivan@example.com;ООО Ромашка;Иванов
+"
+    ).encode()
+    headers = get_client_file_headers("clients.csv", data)
+    mapping = parse_field_mapping(
+        "name=ФИО клиента; phone=Мобильный; email=Почта; company=Организация; contact=Контакт",
+        headers,
+    )
+    rows = parse_client_file("clients.csv", data, mapping)
+    assert rows[0]["name"] == "Иван Петров"
+    assert rows[0]["phone"] == "+79990000000"
+    assert rows[0]["email"] == "ivan@example.com"
+    assert rows[0]["company"] == "ООО Ромашка"
+    assert rows[0]["contact"] == "Иванов"
+    assert rows[0]["type"] == "company"
+
+
+def test_custom_field_mapping_requires_name_and_known_headers():
+    headers = ["ФИО клиента", "Мобильный"]
+    with pytest.raises(ValueError, match="Обязательно сопоставь"):
+        parse_field_mapping("phone=Мобильный", headers)
+    with pytest.raises(ValueError, match="нет столбца"):
+        parse_field_mapping("name=ФИО; phone=Несуществующий", headers)
+    with pytest.raises(ValueError, match="Неизвестное поле"):
+        parse_field_mapping("unknown=ФИО клиента", headers)
