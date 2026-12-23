@@ -49,7 +49,7 @@ def test_reject_csv_without_name_column():
 
 
 def test_reject_unknown_client_type_in_import_file():
-    data = "Имя;Тип\\nИван Петров;enterprise\\n".encode()
+    data = "Имя;Тип\nИван Петров;enterprise\n".encode()
     with pytest.raises(ValueError, match="неизвестный тип клиента"):
         parse_client_file("clients.csv", data)
 
