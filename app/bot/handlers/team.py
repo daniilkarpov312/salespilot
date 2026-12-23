@@ -199,7 +199,7 @@ async def confirm_member_removal(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(
         message,
-        f"✅ Участник {target_id} отключён. Его активные клиенты, сделки и открытые задачи переданы владельцу; аккаунт и история CRM сохранены.",
+        f"✅ Участник {target_id} отключён. Активные клиенты, сделки и открытые задачи переданы владельцу; аккаунт и история CRM сохранены. Неиспользованные приглашения отозваны.",
         reply_markup=team_menu_keyboard(),
     )
 
@@ -275,7 +275,7 @@ async def set_role_handler(message: Message) -> None:
         return
     await send_screen(
         message,
-        f"✅ Роль пользователя {parts[1]} изменена на {parts[2]}. Индивидуальные права сброшены к настройкам новой роли.",
+        f"✅ Роль пользователя {parts[1]} изменена на {parts[2]}. Индивидуальные права сброшены, неиспользованные приглашения отозваны.",
         reply_markup=team_menu_keyboard(),
     )
 
@@ -340,7 +340,7 @@ async def apply_member_role(message: Message, state: FSMContext) -> None:
         await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
         return
     await state.clear()
-    await send_screen(message, "Роль сотрудника обновлена. Индивидуальные права сброшены к настройкам новой роли.", reply_markup=team_menu_keyboard())
+    await send_screen(message, "Роль сотрудника обновлена. Индивидуальные права сброшены, неиспользованные приглашения отозваны.", reply_markup=team_menu_keyboard())
 
 
 @router.message(TeamFlow.choosing_role_member, F.text == "⬅️ В команду")
