@@ -19,6 +19,12 @@ async def send_due_task_reminders(bot: Bot) -> None:
         result = await session.execute(
             select(Task, User)
             .join(User, User.id == Task.owner_user_id)
+            .join(
+                Membership,
+                (Membership.user_id == User.id)
+                & (Membership.organization_id == Task.organization_id)
+                & Membership.is_active.is_(True),
+            )
             .where(
                 Task.status == "open",
                 Task.due_at.is_not(None),
@@ -36,6 +42,7 @@ async def send_due_task_reminders(bot: Bot) -> None:
                     f"⏰ Напоминание о задаче #{task.id}\n{task.title}",
                 )
             except TelegramForbiddenError:
+                task.reminded_at = datetime.now(timezone.utc)
                 logger.info("User %s has blocked the bot; reminder skipped", user.telegram_id)
             except Exception:
                 logger.exception("Could not send reminder for task %s", task.id)
