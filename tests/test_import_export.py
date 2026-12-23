@@ -213,3 +213,16 @@ def test_custom_name_column_with_company_column_requires_mapping():
     assert rows[0]["name"] == "Иван Петров"
     assert rows[0]["company"] == "ООО Ромашка"
     assert rows[0]["type"] == "company"
+
+
+def test_manual_company_mapping_accepts_company_name_alias():
+    data = "Название компании;Номер телефона\nООО Ромашка;+79990000000\n".encode()
+    headers = get_client_file_headers("clients.csv", data)
+    mapping = parse_field_mapping(
+        "company=Название компании; phone=Номер телефона",
+        headers,
+    )
+    rows = parse_client_file("clients.csv", data, mapping)
+    assert rows[0]["name"] == "ООО Ромашка"
+    assert rows[0]["company"] == "ООО Ромашка"
+    assert rows[0]["type"] == "company"
