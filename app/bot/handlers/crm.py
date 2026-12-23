@@ -229,11 +229,16 @@ def _client_card_text(client: Client, timezone_name: str = "UTC") -> str:
             next_contact = client.next_contact_at.astimezone(ZoneInfo(timezone_name)).strftime("%d.%m.%Y %H:%M")
         except ZoneInfoNotFoundError:
             next_contact = client.next_contact_at.strftime("%d.%m.%Y %H:%M UTC")
+    is_company = client.client_type == "company"
+    heading = "🏢 Карточка компании" if is_company else "👤 Карточка клиента"
+    name_label = "Название" if is_company else "Имя"
+    type_label = "Компания (B2B)" if is_company else "Физическое лицо (B2C)"
     return (
-        f"👤 Карточка #{client.id}\n"
-        f"Имя: {client.name}\nТелефон: {client.phone or 'не указан'}\n"
+        f"{heading} #{client.id}\n"
+        f"Тип: {type_label}\n{name_label}: {client.name}\n"
+        f"Телефон: {client.phone or 'не указан'}\n"
         f"Email: {client.email or 'не указан'}\nКомпания: {client.company_name or '—'}\n"
-        f"Контакт: {client.contact_name or '—'}\nИНН: {client.tax_id or '—'}\n"
+        f"Контактное лицо: {client.contact_name or '—'}\nИНН: {client.tax_id or '—'}\n"
         f"Адрес: {client.address or '—'}\nСфера: {client.industry or '—'}\n"
         f"Источник: {client.source or '—'}\nГород: {client.city or '—'}\n"
         f"Комментарий: {client.comment or '—'}\nСтатус: {client.status}\n"
