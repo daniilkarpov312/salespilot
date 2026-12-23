@@ -23,7 +23,8 @@ async def create_org_handler(message: Message, state: FSMContext) -> None:
     except ValueError as exc:
         await send_screen(message, str(exc))
         return
-    await state.clear()\n    await send_screen(message, f"🏢 Организация «{organization.name}» создана и выбрана активной.", reply_markup=more_menu_keyboard())
+    await state.clear()
+    await send_screen(message, f"🏢 Организация «{organization.name}» создана и выбрана активной.", reply_markup=more_menu_keyboard())
 
 
 @router.message(Command("orgs"))
