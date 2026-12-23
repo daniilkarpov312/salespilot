@@ -202,7 +202,7 @@ async def client_detail_handler(message: Message) -> None:
         await send_screen(message, "Клиент не найден или нет доступа.")
         return
     zone_name = await _user_timezone_name(message.from_user.id)
-    await send_screen(message, _client_card_text(client, zone_name), reply_markup=_client_card_keyboard(client.id, client.is_archived))
+    await send_screen(message, _client_card_text(client, zone_name), reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived))
 
 
 
@@ -284,6 +284,37 @@ def _client_card_keyboard(
         rows.append([InlineKeyboardButton(text="📅 Запланировать контакт", callback_data=f"client:followup:{client_id}")])
     rows.append([InlineKeyboardButton(text="⬅️ К списку клиентов", callback_data="client:back:0")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def _client_card_keyboard_for_user(
+    telegram_id: int, client: Client, archived: bool = False
+) -> InlineKeyboardMarkup:
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, telegram_id)
+    if context is None:
+        return _client_card_keyboard(client.id, archived, False, False, False, False)
+    user, membership, _organization = context
+    owns_client = client.owner_user_id == user.id
+    can_edit = (
+        has_permission(membership, "clients.edit_all")
+        or (owns_client and has_permission(membership, "clients.edit_own"))
+    )
+    can_note = (
+        has_permission(membership, "clients.note")
+        and (owns_client or has_permission(membership, "clients.view_all"))
+    )
+    can_archive = (
+        has_permission(membership, "clients.archive")
+        and (owns_client or has_permission(membership, "clients.view_all"))
+    )
+    return _client_card_keyboard(
+        client.id,
+        archived,
+        can_edit=can_edit,
+        can_note=can_note,
+        can_archive=can_archive,
+        can_followup=can_edit,
+    )
 
 
 def _parse_client_callback(data: str) -> tuple[str, int, str | None] | None:
@@ -373,7 +404,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         zone_name = await _user_timezone_name(callback.from_user.id)
         await send_screen(callback.message, 
             _client_card_text(client, zone_name),
-            reply_markup=_client_card_keyboard(client.id, client.is_archived),
+            reply_markup=await _client_card_keyboard_for_user(callback.from_user.id, client, client.is_archived),
         )
     elif action == "edit":
         fields = [
