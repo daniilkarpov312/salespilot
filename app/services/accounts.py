@@ -170,7 +170,7 @@ async def change_member_role(
     )).first()
     if target_row is None:
         raise ValueError("Сотрудник не найден.")
-    _, target_membership = target_row
+    target_user, target_membership = target_row
     if target_membership.role == "owner":
         raise PermissionError("Нельзя изменить роль владельца.")
     if actor_membership.role != "owner" and (
@@ -179,13 +179,23 @@ async def change_member_role(
         raise PermissionError("Только владелец может менять роль администратора или назначать администраторов.")
     if target_membership.role != new_role:
         target_membership.role = new_role
-        # Never carry privileged overrides into a different role.
+        # Never carry privileged overrides or outstanding invitations into a different role.
         target_membership.permissions = {}
+        pending_invitations = (await session.execute(
+            select(Invitation).where(
+                Invitation.organization_id == organization.id,
+                Invitation.created_by_user_id == target_user.id,
+                Invitation.is_active.is_(True),
+                Invitation.accepted_at.is_(None),
+            )
+        )).scalars().all()
+        for invitation in pending_invitations:
+            invitation.is_active = False
         session.add(Activity(
             organization_id=organization.id,
             actor_user_id=actor.id,
             action="membership.role_changed",
-            details=f"Пользователь {target_telegram_id}: роль {new_role}; индивидуальные права сброшены",
+            details=f"Пользователь {target_telegram_id}: роль {new_role}; права и {len(pending_invitations)} неиспользованных приглашений сброшены",
         ))
         await session.commit()
     return True
@@ -221,6 +231,53 @@ async def remove_member(
         raise PermissionError("Нельзя удалить владельца организации.")
 
     target_membership.is_active = False
+    pending_invitations = (await session.execute(
+        select(Invitation).where(
+            Invitation.organization_id == organization.id,
+            Invitation.created_by_user_id == target_user.id,
+            Invitation.is_active.is_(True),
+            Invitation.accepted_at.is_(None),
+        )
+    )).scalars().all()
+    for invitation in pending_invitations:
+        invitation.is_active = False
+
+    # Reassign active CRM work to the owner so records do not become stranded
+    # under an inactive member. Completed tasks remain attributed historically.
+    owned_clients = (await session.execute(
+        select(Client).where(
+            Client.organization_id == organization.id,
+            Client.owner_user_id == target_user.id,
+        )
+    )).scalars().all()
+    for client in owned_clients:
+        client.owner_user_id = actor.id
+        client.contact_reminded_at = None
+        session.add(Activity(
+            organization_id=organization.id,
+            actor_user_id=actor.id,
+            client_id=client.id,
+            action="client.reassigned_after_member_removal",
+            details=f"Клиент #{client.id} переназначен владельцу после отключения сотрудника {target_telegram_id}",
+        ))
+    owned_deals = (await session.execute(
+        select(Deal).where(
+            Deal.organization_id == organization.id,
+            Deal.owner_user_id == target_user.id,
+        )
+    )).scalars().all()
+    for deal in owned_deals:
+        deal.owner_user_id = actor.id
+    owned_open_tasks = (await session.execute(
+        select(Task).where(
+            Task.organization_id == organization.id,
+            Task.owner_user_id == target_user.id,
+            Task.status == "open",
+        )
+    )).scalars().all()
+    for task in owned_open_tasks:
+        task.owner_user_id = actor.id
+
     if target_user.active_organization_id == organization.id:
         another_membership = (await session.execute(
             select(Membership)
@@ -238,7 +295,7 @@ async def remove_member(
         organization_id=organization.id,
         actor_user_id=actor.id,
         action="membership.removed",
-        details=f"Участник {target_telegram_id} отключён от организации; CRM-данные сохранены",
+        details=f"Участник {target_telegram_id} отключён; {len(owned_clients)} клиентов, {len(owned_deals)} сделок и {len(owned_open_tasks)} открытых задач переданы владельцу; {len(pending_invitations)} приглашений отозваны",
     ))
     await session.commit()
     return True
