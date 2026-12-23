@@ -32,6 +32,7 @@ def clients_menu_keyboard() -> ReplyKeyboardMarkup:
 def deals_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📋 Список сделок", "➕ Новая сделка"],
+        ["🔄 Изменить этап сделки"],
         ["🧭 Воронка продаж", "⬅️ Главное меню"],
     ], "Раздел сделок")
 
@@ -156,3 +157,15 @@ def digest_settings_keyboard(enabled: bool) -> ReplyKeyboardMarkup:
         ["🕘 Время сводки", "🌍 Часовой пояс"],
         ["⬅️ В задачи"],
     ], "Настройки напоминаний")
+
+
+def deal_select_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
+    rows = [[f"💼 {title[:28]} · #{deal_id}"] for deal_id, title in items]
+    rows.append(["⬅️ К сделкам"])
+    return _keyboard(rows, "Выберите сделку")
+
+
+def deal_stage_keyboard(items: list[tuple[str, str]]) -> ReplyKeyboardMarkup:
+    rows = [[f"➡️ {label} · {key}"] for key, label in items]
+    rows.append(["⬅️ К выбору сделки"])
+    return _keyboard(rows, "Выберите новый этап")
