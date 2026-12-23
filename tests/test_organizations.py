@@ -177,7 +177,7 @@ async def test_client_audit_history_respects_client_visibility():
 
     async with factory() as session:
         await get_or_create_user(session, owner_tg)
-        organization = await create_organization(session, owner_tg.id, "Audit visibility")
+        await create_organization(session, owner_tg.id, "Audit visibility")
         invitation = await create_invitation(session, owner_tg.id, "manager")
         await accept_invitation(session, staff_tg, invitation.token)
 
