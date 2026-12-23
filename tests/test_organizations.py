@@ -14,7 +14,6 @@ from app.services.import_export import import_clients, list_exportable_clients
 from app.services.pipelines import add_pipeline_stage
 from app.services.deals import create_deal, update_deal_stage
 from app.services.tasks import create_task, update_task
-from app.services.sales_targets import set_sales_target
 from app.services.sales_targets import get_sales_target_progress, set_sales_target
 from app.services.accounts import (
     accept_invitation,
