@@ -338,7 +338,7 @@ async def accept_invitation(session: AsyncSession, telegram_user, token: str):
         select(Membership).where(
             Membership.user_id == invitation.created_by_user_id,
             Membership.organization_id == invitation.organization_id,
-        ).with_for_update()
+        ).execution_options(populate_existing=True).with_for_update()
     )).scalar_one_or_none()
     invitation = (await session.execute(
         select(Invitation).where(
