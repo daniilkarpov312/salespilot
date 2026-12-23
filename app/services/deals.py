@@ -70,7 +70,7 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
     user, membership, organization = row
     allowed_stages = {item["key"] for item in (organization.pipeline_stages or [])}
     if stage not in allowed_stages:
-        raise ValueError("Неизвестный этап сделки. Посмотри доступные этапы командой /stages.")
+        raise ValueError("Неизвестный этап сделки. Посмотри доступные этапы в разделе «Воронка продаж».")
     query = select(Deal).where(
         Deal.id == deal_id,
         Deal.organization_id == membership.organization_id,
@@ -83,7 +83,7 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
     if deal is None:
         return False
     if stage == "lost" and not (lost_reason or "").strip():
-        raise ValueError("Для проигранной сделки укажи причину: /stage ID | lost | Причина")
+        raise ValueError("Для проигранной сделки укажи причину отказа.")
     deal.stage = stage
     deal.lost_reason = lost_reason.strip() if stage == "lost" and lost_reason else None
     deal.closed_at = datetime.now(timezone.utc) if stage == "won" else None
