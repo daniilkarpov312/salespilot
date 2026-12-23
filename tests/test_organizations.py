@@ -97,16 +97,19 @@ async def test_multiple_workspaces_invitation_and_switching():
         assert await change_member_role(session, owner_tg.id, staff_tg.id, "manager") is True
         owner_user = (await session.execute(select(User).where(User.telegram_id == owner_tg.id))).scalar_one()
         deal = Deal(organization_id=team.id, client_id=client.id, owner_user_id=owner_user.id, title="Сделка")
+        closed_deal = Deal(organization_id=team.id, client_id=client.id, owner_user_id=owner_user.id, title="Закрытая сделка", stage="won")
         open_task = Task(organization_id=team.id, client_id=client.id, owner_user_id=owner_user.id, title="Открытая", status="open")
         completed_task = Task(organization_id=team.id, client_id=client.id, owner_user_id=owner_user.id, title="Завершённая", status="done")
-        session.add_all([deal, open_task, completed_task])
+        session.add_all([deal, closed_deal, open_task, completed_task])
         await session.commit()
         assert await transfer_client(session, owner_tg.id, client.id, staff_tg.id) is True
         staff_user = (await session.execute(select(User).where(User.telegram_id == staff_tg.id))).scalar_one()
         await session.refresh(deal)
+        await session.refresh(closed_deal)
         await session.refresh(open_task)
         await session.refresh(completed_task)
         assert deal.owner_user_id == staff_user.id
+        assert closed_deal.owner_user_id == owner_user.id
         assert open_task.owner_user_id == staff_user.id
         assert completed_task.owner_user_id == owner_user.id
         assert (await session.execute(select(Activity).where(Activity.client_id == client.id, Activity.action == "client.transferred"))).scalar_one_or_none() is not None
@@ -126,10 +129,12 @@ async def test_multiple_workspaces_invitation_and_switching():
         assert (await session.execute(select(User).where(User.id == staff_user.id))).scalar_one_or_none() is not None
         await session.refresh(client)
         await session.refresh(deal)
+        await session.refresh(closed_deal)
         await session.refresh(open_task)
         await session.refresh(completed_task)
         assert client.owner_user_id == owner_user.id
         assert deal.owner_user_id == owner_user.id
+        assert closed_deal.owner_user_id == owner_user.id
         assert open_task.owner_user_id == owner_user.id
         assert completed_task.owner_user_id == owner_user.id
         assert (await session.execute(
