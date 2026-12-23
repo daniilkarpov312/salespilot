@@ -98,6 +98,11 @@ def test_build_clients_xlsx_preserves_company_fields_as_text():
     assert worksheet.freeze_panes == "A2"
     workbook.close()
 
+    imported_rows = parse_client_file("salespilot_clients.xlsx", content)
+    assert imported_rows[0]["name"] == "Клиентский профиль"
+    assert imported_rows[0]["company"] == "ООО Ромашка"
+    assert imported_rows[0]["type"] == "company"
+
 
 
 def test_company_name_column_round_trips_through_csv_parser():
@@ -110,3 +115,17 @@ def test_company_name_column_round_trips_through_csv_parser():
     assert rows[0]["name"] == "Профиль клиента"
     assert rows[0]["company"] == "ООО Ромашка"
     assert rows[0]["type"] == "company"
+
+
+
+def test_csv_export_headers_can_be_imported_again():
+    data = (
+        "ID;Тип;Имя / Компания;Компания;Телефон;Email;Контактное лицо;ИНН;Адрес;Сфера;Источник;Город;Комментарий\n"
+        "7;company;Клиентский профиль;ООО Ромашка;+79990000000;sales@example.com;Иванов Иван;7700000000;Москва;IT;Рекомендация;Москва;Примечание\n"
+    ).encode()
+    rows = parse_client_file("salespilot_clients.csv", data)
+
+    assert rows[0]["name"] == "Клиентский профиль"
+    assert rows[0]["company"] == "ООО Ромашка"
+    assert rows[0]["type"] == "company"
+    assert rows[0]["contact"] == "Иванов Иван"
