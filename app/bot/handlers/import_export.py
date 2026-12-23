@@ -180,7 +180,7 @@ async def confirm_import_handler(message: Message, state: FSMContext) -> None:
 @router.message(ImportState.confirm, F.text == "❌ Отмена")
 async def cancel_import_handler(message: Message, state: FSMContext) -> None:
     await state.clear()
-    await send_screen(message, "Импорт отменён.")
+    await send_screen(message, "Импорт отменён.", reply_markup=more_menu_keyboard())
 
 
 @router.message(F.text.in_({"⬇️ Экспорт клиентов", "📤 Экспорт", "📤 Экспорт CSV"}))
