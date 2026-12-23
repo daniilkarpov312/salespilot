@@ -56,6 +56,8 @@ async def test_multiple_workspaces_invitation_and_switching():
         staff_context = await get_active_membership(session, staff_tg.id)
         assert staff_context[1].role == "manager"
         assert staff_context[2].id == team.id
+        with pytest.raises(PermissionError, match="только владелец"):
+            await change_member_role(session, staff_tg.id, staff_tg.id, "observer")
         active_member_invitation = await create_invitation(session, owner_tg.id, "observer")
         with pytest.raises(ValueError, match="уже состоишь"):
             await accept_invitation(session, staff_tg, active_member_invitation.token)
