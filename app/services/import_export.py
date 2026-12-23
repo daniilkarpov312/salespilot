@@ -99,9 +99,14 @@ def _records_from_rows(
             raise ValueError(f"Строка {line_number}: неизвестный тип клиента «{item['type']}».")
         if declared_type in person_types:
             item["type"] = "person"
+        elif declared_type in company_types:
+            item["type"] = "company"
+        elif declared_type:
+            raise ValueError(
+                f"Строка {line_number}: неизвестный тип клиента «{item['type']}»."
+            )
         elif (
             company_name_column
-            or declared_type in company_types
             or bool(item["company"])
             or bool(item["tax_id"] and (item["contact"] or item["industry"]))
         ):
