@@ -182,7 +182,7 @@ def test_custom_field_mapping_requires_name_and_known_headers():
 
 
 def test_explicit_company_only_mapping_uses_company_as_record_name():
-    data = "Full Name;Organization;Mobile\\nИван Петров;ООО Ромашка;+79990000000\\n".encode()
+    data = "Full Name;Organization;Mobile\nИван Петров;ООО Ромашка;+79990000000\n".encode()
     headers = get_client_file_headers("clients.csv", data)
     mapping = parse_field_mapping("company=Organization; phone=Mobile", headers)
     rows = parse_client_file("clients.csv", data, mapping)
