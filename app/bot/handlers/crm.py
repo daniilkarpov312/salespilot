@@ -509,7 +509,7 @@ async def client_edit_value_handler(message: Message, state: FSMContext) -> None
         client = await get_client(session, message.from_user.id, client_id)
     if client:
         zone_name = await _user_timezone_name(message.from_user.id)
-        await send_screen(message, "✅ Данные обновлены.\n\n" + _client_card_text(client, zone_name), reply_markup=_client_card_keyboard(client.id, client.is_archived))
+        await send_screen(message, "✅ Данные обновлены.\n\n" + _client_card_text(client, zone_name), reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived))
 
 
 @router.message(ClientNoteForm.value, F.text != "/cancel")
@@ -534,7 +534,7 @@ async def client_note_value_handler(message: Message, state: FSMContext) -> None
     if client is not None:
         await send_screen(message, 
             f"📝 Заметка сохранена для клиента #{client_id}.",
-            reply_markup=_client_card_keyboard(client.id, client.is_archived),
+            reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived),
         )
 
 
@@ -872,4 +872,4 @@ async def client_followup_value_handler(message: Message, state: FSMContext) -> 
     if client:
         zone_name = await _user_timezone_name(message.from_user.id)
         status = "Напоминание о контакте отменено." if due_at is None else f"Контакт запланирован на {raw_value} ({zone_name})."
-        await send_screen(message, status + "\n\n" + _client_card_text(client, zone_name), reply_markup=_client_card_keyboard(client.id, client.is_archived))
+        await send_screen(message, status + "\n\n" + _client_card_text(client, zone_name), reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived))
