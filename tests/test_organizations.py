@@ -14,6 +14,7 @@ from app.services.import_export import import_clients, list_exportable_clients
 from app.services.pipelines import add_pipeline_stage
 from app.services.deals import create_deal, update_deal_stage
 from app.services.tasks import create_task, update_task
+from app.services.sales_targets import get_sales_target_progress, set_sales_target
 from app.services.accounts import (
     accept_invitation,
     change_member_role,
@@ -525,6 +526,43 @@ async def test_dashboard_analytics_respects_client_deal_and_task_visibility():
         assert visible_stats["clients"] == 1
         assert visible_stats["deals"] == 1
         assert visible_stats["open_tasks"] == 1
+
+    await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_owner_can_assign_and_view_team_sales_targets():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    owner_tg = SimpleNamespace(id=880061, username="owner_targets", first_name="Owner")
+    staff_tg = SimpleNamespace(id=880062, username="staff_targets", first_name="Staff")
+
+    async with factory() as session:
+        await get_or_create_user(session, owner_tg)
+        await create_organization(session, owner_tg.id, "Планы команды")
+        invitation = await create_invitation(session, owner_tg.id, "manager")
+        await accept_invitation(session, staff_tg, invitation.token)
+
+        staff_client = await add_client(session, staff_tg.id, "Клиент менеджера")
+        deal = await create_deal(session, staff_tg.id, staff_client.id, "Сделка менеджера", 100_000)
+        assert await update_deal_stage(session, staff_tg.id, deal.id, "won") is True
+
+        target = await set_sales_target(session, owner_tg.id, 200_000, staff_tg.id)
+        assert target.amount_target_minor == 200_000
+        owner_progress = await get_sales_target_progress(session, owner_tg.id, staff_tg.id)
+        assert owner_progress["target_minor"] == 200_000
+        assert owner_progress["sold_minor"] == 100_000
+        assert owner_progress["progress"] == 50
+
+        staff_progress = await get_sales_target_progress(session, staff_tg.id)
+        assert staff_progress["target_minor"] == 200_000
+        with pytest.raises(PermissionError, match="просматривать план другого"):
+            await get_sales_target_progress(session, staff_tg.id, owner_tg.id)
+        with pytest.raises(PermissionError, match="задавать план другому"):
+            await set_sales_target(session, staff_tg.id, 100_000, owner_tg.id)
 
     await engine.dispose()
 
