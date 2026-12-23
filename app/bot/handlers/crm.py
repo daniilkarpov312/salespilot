@@ -258,22 +258,32 @@ def _client_return_keyboard(client_id: int) -> InlineKeyboardMarkup:
     ]])
 
 
-def _client_card_keyboard(client_id: int, archived: bool = False) -> InlineKeyboardMarkup:
-    archive_button = InlineKeyboardButton(
-        text="↩️ Восстановить из архива" if archived else "🗂 В архив",
-        callback_data=f"client:{'restore' if archived else 'archive'}:{client_id}",
-    )
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="✏️ Редактировать", callback_data=f"client:edit:{client_id}")],
-        [
-            InlineKeyboardButton(text="📝 Добавить заметку", callback_data=f"client:note:{client_id}"),
-            InlineKeyboardButton(text="📚 История", callback_data=f"client:history:{client_id}"),
-        ],
+def _client_card_keyboard(
+    client_id: int,
+    archived: bool = False,
+    can_edit: bool = True,
+    can_note: bool = True,
+    can_archive: bool = True,
+    can_followup: bool = True,
+) -> InlineKeyboardMarkup:
+    rows = []
+    if can_edit and not archived:
+        rows.append([InlineKeyboardButton(text="✏️ Редактировать", callback_data=f"client:edit:{client_id}")])
+    if can_note and not archived:
+        rows.append([InlineKeyboardButton(text="📝 Добавить заметку", callback_data=f"client:note:{client_id}")])
+    rows.extend([
+        [InlineKeyboardButton(text="📚 История", callback_data=f"client:history:{client_id}")],
         [InlineKeyboardButton(text="📒 Заметки", callback_data=f"client:notes:{client_id}")],
-        [archive_button],
-        *([] if archived else [[InlineKeyboardButton(text="📅 Запланировать контакт", callback_data=f"client:followup:{client_id}")]]),
-        [InlineKeyboardButton(text="⬅️ К списку клиентов", callback_data="client:back:0")],
     ])
+    if can_archive:
+        rows.append([InlineKeyboardButton(
+            text="↩️ Восстановить из архива" if archived else "🗂 В архив",
+            callback_data=f"client:{'restore' if archived else 'archive'}:{client_id}",
+        )])
+    if can_followup and can_edit and not archived:
+        rows.append([InlineKeyboardButton(text="📅 Запланировать контакт", callback_data=f"client:followup:{client_id}")])
+    rows.append([InlineKeyboardButton(text="⬅️ К списку клиентов", callback_data="client:back:0")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def _parse_client_callback(data: str) -> tuple[str, int, str | None] | None:
