@@ -70,6 +70,20 @@ async def test_navigation_clears_an_unfinished_form_before_handling_button():
 
 
 @pytest.mark.asyncio
+async def test_any_command_clears_an_unfinished_form_before_handling_command():
+    event = SimpleNamespace(chat=SimpleNamespace(type="private"), text="/deals", delete=AsyncMock())
+    state = SimpleNamespace(clear=AsyncMock())
+    handler = AsyncMock(return_value="opened")
+    middleware = DeleteIncomingMessageMiddleware()
+
+    result = await middleware(handler, event, {"state": state})
+
+    assert result == "opened"
+    state.clear.assert_awaited_once()
+    handler.assert_awaited_once_with(event, {"state": state})
+
+
+@pytest.mark.asyncio
 async def test_send_screen_keeps_last_section_keyboard_on_followup_screens():
     _screen_messages.clear()
     _screen_reply_markups.clear()
