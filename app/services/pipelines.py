@@ -98,6 +98,8 @@ async def move_pipeline_stage(
     index = next((i for i, item in enumerate(stages) if item.get("key") == key), None)
     if index is None:
         raise ValueError("Этап не найден.")
+    if key == "new":
+        raise ValueError("Системный этап «Новый» всегда остаётся первым воронки.")
     if key in {"won", "lost"}:
         raise ValueError("Системные этапы «Успешно» и «Проиграно» остаются в конце воронки.")
     target = index - 1 if direction == "up" else index + 1
@@ -105,7 +107,8 @@ async def move_pipeline_stage(
         (i for i, item in enumerate(stages) if item.get("key") in {"won", "lost"}),
         len(stages),
     )
-    if target < 0 or target >= terminal_start:
+    first_custom_index = 1 if stages and stages[0].get("key") == "new" else 0
+    if target < first_custom_index or target >= terminal_start:
         raise ValueError("Этап уже находится на этой границе списка.")
     stages[index], stages[target] = stages[target], stages[index]
     organization.pipeline_stages = stages
