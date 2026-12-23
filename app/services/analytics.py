@@ -1,7 +1,7 @@
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models import Client, Deal, Task
@@ -21,15 +21,23 @@ async def get_dashboard_stats(session: AsyncSession, telegram_id: int) -> dict |
         Client.organization_id == organization.id,
         Client.is_archived.is_(False),
     ]
-    if not has_permission(membership, "clients.view_all"):
+    if has_permission(membership, "clients.view_all"):
+        pass
+    elif has_permission(membership, "clients.view_own"):
         client_filter.append(Client.owner_user_id == user.id)
+    else:
+        client_filter.append(false())
     clients_count = await session.scalar(
         select(func.count()).select_from(Client).where(*client_filter)
     )
 
     deal_filter = [Deal.organization_id == organization.id]
-    if not has_permission(membership, "deals.view_all"):
+    if has_permission(membership, "deals.view_all"):
+        pass
+    elif has_permission(membership, "deals.view_own"):
         deal_filter.append(Deal.owner_user_id == user.id)
+    else:
+        deal_filter.append(false())
     deals_count = await session.scalar(
         select(func.count()).select_from(Deal).where(*deal_filter)
     )
@@ -63,8 +71,12 @@ async def get_dashboard_stats(session: AsyncSession, telegram_id: int) -> dict |
     )
 
     task_filter = [Task.organization_id == organization.id, Task.status == "open"]
-    if not has_permission(membership, "tasks.view_all"):
+    if has_permission(membership, "tasks.view_all"):
+        pass
+    elif has_permission(membership, "tasks.view_own"):
         task_filter.append(Task.owner_user_id == user.id)
+    else:
+        task_filter.append(false())
     open_tasks = await session.scalar(
         select(func.count()).select_from(Task).where(*task_filter)
     )
