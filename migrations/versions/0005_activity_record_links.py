@@ -36,7 +36,7 @@ def upgrade() -> None:
                 batch_op.add_column(
                     sa.Column(
                         "deal_id", sa.Integer(),
-                        sa.ForeignKey("deals.id", ondelete="SET NULL"),
+                        sa.ForeignKey("deals.id", name="fk_activities_deal_id_deals", ondelete="SET NULL"),
                         nullable=True,
                     )
                 )
@@ -44,7 +44,7 @@ def upgrade() -> None:
                 batch_op.add_column(
                     sa.Column(
                         "task_id", sa.Integer(),
-                        sa.ForeignKey("tasks.id", ondelete="SET NULL"),
+                        sa.ForeignKey("tasks.id", name="fk_activities_task_id_tasks", ondelete="SET NULL"),
                         nullable=True,
                     )
                 )
