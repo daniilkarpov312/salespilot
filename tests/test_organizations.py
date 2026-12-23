@@ -9,6 +9,7 @@ from app.database import models  # noqa: F401
 from app.database.models import Activity, Deal, Membership, Task, User
 from app.services.clients import add_client, add_client_note, list_clients, transfer_client
 from app.services.audit import list_audit_events
+from app.services.import_export import import_clients
 from app.services.pipelines import add_pipeline_stage
 from app.services.accounts import (
     accept_invitation,
@@ -231,5 +232,50 @@ async def test_client_audit_history_respects_client_visibility():
 
         owner_history = await list_audit_events(session, owner_tg.id, client_id=owner_client.id)
         assert any(event.action == "client.note" for event, _actor in owner_history)
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_import_is_scoped_to_active_organization_and_assigns_importer():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    owner_tg = SimpleNamespace(id=880031, username="owner_import", first_name="Owner")
+    staff_tg = SimpleNamespace(id=880032, username="staff_import", first_name="Staff")
+
+    async with factory() as session:
+        owner_user, personal = await get_or_create_user(session, owner_tg)
+        personal_client = await add_client(
+            session, owner_tg.id, "Личный клиент", "+79990003333"
+        )
+        team = await create_organization(session, owner_tg.id, "Импорт тест")
+        invitation = await create_invitation(session, owner_tg.id, "manager")
+        await accept_invitation(session, staff_tg, invitation.token)
+        staff_context = await get_active_membership(session, staff_tg.id)
+        staff_user, staff_membership, active_team = staff_context
+        assert active_team.id == team.id
+        staff_membership.permissions = {"clients.import": True}
+        await session.commit()
+
+        imported, skipped = await import_clients(session, staff_tg.id, [
+            {
+                "name": "Клиент из командного импорта",
+                "phone": "+7 (999) 000-33-33",
+                "type": "person",
+            }
+        ])
+        assert (imported, skipped) == (1, 0)
+        team_clients = await list_clients(session, staff_tg.id)
+        assert len(team_clients) == 1
+        assert team_clients[0].name == "Клиент из командного импорта"
+        assert team_clients[0].organization_id == team.id
+        assert team_clients[0].owner_user_id == staff_user.id
+
+        # The same phone in a different workspace is not a duplicate.
+        assert personal_client.organization_id == personal.id
+        assert personal_client.owner_user_id == owner_user.id
+        assert personal_client.phone == "+79990003333"
 
     await engine.dispose()
