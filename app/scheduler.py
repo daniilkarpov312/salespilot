@@ -119,6 +119,40 @@ async def send_daily_digests(bot: Bot) -> None:
         await session.commit()
 
 
+
+async def send_client_followup_reminders(bot: Bot) -> None:
+    async with SessionFactory() as session:
+        result = await session.execute(
+            select(Client, User)
+            .join(User, User.id == Client.owner_user_id)
+            .where(
+                Client.is_archived.is_(False),
+                Client.next_contact_at.is_not(None),
+                Client.next_contact_at <= datetime.now(timezone.utc),
+                Client.contact_reminded_at.is_(None),
+            )
+            .order_by(Client.next_contact_at)
+            .limit(100)
+        )
+        for client, user in result.all():
+            try:
+                await bot.send_message(
+                    user.telegram_id,
+                    f"📞 Пора связаться с клиентом #{client.id}: {client.name}"
+                    + (f"\nТелефон: {client.phone}" if client.phone else "")
+                    + f"\nОткрой карточку: /client {client.id}",
+                )
+            except TelegramForbiddenError:
+                client.contact_reminded_at = datetime.now(timezone.utc)
+                logger.info("User %s has blocked the bot; client reminder skipped", user.telegram_id)
+            except Exception:
+                logger.exception("Could not send client follow-up reminder for %s", client.id)
+                continue
+            else:
+                client.contact_reminded_at = datetime.now(timezone.utc)
+        await session.commit()
+
+
 def create_scheduler(bot: Bot) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(timezone="UTC")
     scheduler.add_job(
