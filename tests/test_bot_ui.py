@@ -195,3 +195,38 @@ def test_import_confirmation_uses_buttons_not_typed_yes_no():
     assert "❌ Отмена" in labels
     assert "Да" not in labels
     assert "Нет" not in labels
+
+
+
+@pytest.mark.asyncio
+async def test_deal_stage_back_returns_to_deal_selection(monkeypatch):
+    from app.bot.handlers import deals
+    from app.bot.handlers.deals import DealStageForm
+
+    class FakeSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+    deal = SimpleNamespace(id=17, title="Продление договора")
+    monkeypatch.setattr(deals, "SessionFactory", lambda: FakeSession())
+    monkeypatch.setattr(deals, "list_deals", AsyncMock(return_value=[deal]))
+    send = AsyncMock()
+    monkeypatch.setattr(deals, "send_screen", send)
+
+    message = SimpleNamespace(from_user=SimpleNamespace(id=12345))
+    state = SimpleNamespace(
+        update_data=AsyncMock(),
+        set_state=AsyncMock(),
+        clear=AsyncMock(),
+    )
+
+    await deals.back_to_deal_selection(message, state)
+
+    state.update_data.assert_awaited_once_with(stage_key=None)
+    state.set_state.assert_awaited_once_with(DealStageForm.deal)
+    state.clear.assert_not_awaited()
+    send.assert_awaited_once()
+    assert send.await_args.args[1] == "Выбери сделку:"
