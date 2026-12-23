@@ -103,6 +103,16 @@ def test_client_card_keyboard_exposes_compact_actions():
     assert all(button.callback_data != "client:followup:42" for button in archived_buttons)
 
 
+def test_client_card_keyboard_hides_actions_without_permissions():
+    from app.bot.handlers.crm import _client_card_keyboard
+
+    keyboard = _client_card_keyboard(
+        42, can_edit=False, can_note=False, can_archive=False, can_followup=False
+    )
+    callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
+    assert callbacks == ["client:history:42", "client:notes:42", "client:back:0"]
+
+
 def test_client_edit_value_allows_clearing_optional_fields_only():
     from app.bot.handlers.crm import _normalize_client_edit_value
 
