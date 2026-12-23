@@ -84,6 +84,7 @@ async def set_sales_target(
     session.add(Activity(
         organization_id=organization.id,
         actor_user_id=actor.id,
+        target_user_id=target_user.id,
         action="sales_target.set",
         # The audit feed is broader than target visibility. Do not expose
         # target amounts or the target member's identity through audit details.
