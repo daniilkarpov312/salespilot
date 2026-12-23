@@ -26,7 +26,7 @@ Thumbs.db
 *.log
 data/
 backups/
-salespilot.db
+*.db
 
 # SQLite sidecar files and exports
 *.db-wal
