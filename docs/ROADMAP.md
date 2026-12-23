@@ -15,7 +15,7 @@
 - [x] Edit client profile fields
 - [x] Client notes and note history
 - [x] Archive and restore clients
-- [x] Transfer clients with related deals and open tasks
+- [x] Transfer clients with active deals and open tasks while preserving closed-deal ownership
 - [x] Create and list deals linked to clients
 - [x] Organization-specific configurable pipeline stages
 - [x] Update deal stage and require lost reason
