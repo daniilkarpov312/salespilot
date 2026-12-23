@@ -163,6 +163,9 @@ async def import_clients(session: AsyncSession, telegram_id: int,
         for field, limit in field_limits.items():
             if len(clean[field]) > limit:
                 raise ValueError(f"Строка {row_number}: поле «{field}» превышает лимит {limit} символов.")
+        client_type = str(item.get("type") or "person").strip().lower()
+        if client_type not in {"person", "company"}:
+            raise ValueError(f"Строка {row_number}: тип клиента должен быть person или company.")
         phone = clean["phone"]
         tax_id = clean["tax_id"]
         normalized_phone = _normalize_phone(phone)
@@ -173,11 +176,10 @@ async def import_clients(session: AsyncSession, telegram_id: int,
         ):
             skipped += 1
             continue
-        client_type = str(item.get("type") or "person").strip().lower()
         client = Client(
             organization_id=organization.id,
             owner_user_id=user.id,
-            client_type=client_type if client_type in {"person", "company"} else "person",
+            client_type=client_type,
             name=clean["name"],
             phone=phone or None,
             email=clean["email"] or None,
