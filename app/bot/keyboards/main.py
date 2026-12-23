@@ -75,7 +75,7 @@ def team_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["👤 Список сотрудников"],
         ["➕ Пригласить сотрудника", "➖ Удалить сотрудника"],
-        ["🔧 Изменить роль"],
+        ["🔧 Изменить роль", "🔐 Права доступа"],
         ["⬅️ Главное меню"],
     ], "Управление командой")
 
@@ -195,3 +195,16 @@ def team_role_select_keyboard() -> ReplyKeyboardMarkup:
         ["🛡 Администратор"],
         ["⬅️ В команду"],
     ], "Выберите новую роль")
+
+
+def team_permissions_keyboard(items: list[tuple[str, str]]) -> ReplyKeyboardMarkup:
+    rows = [[f"🔐 {label} · {key}"] for key, label in items]
+    rows.append(["⬅️ В команду"])
+    return _keyboard(rows, "Выберите право доступа")
+
+
+def permission_value_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["✅ Включить право", "⛔ Выключить право"],
+        ["⬅️ В команду"],
+    ], "Изменить доступ")
