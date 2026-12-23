@@ -77,11 +77,15 @@ class DeleteIncomingMessageMiddleware:
         is_command = text.startswith("/")
         should_clear_state = state is not None and (is_command or text in NAVIGATION_BUTTONS)
         defer_state_clear = text in STATEFUL_NAVIGATION_BUTTONS and not is_command
+        initial_state = await state.get_state() if should_clear_state and defer_state_clear else None
         if should_clear_state and not defer_state_clear:
             await state.clear()
         try:
-            # State-filtered back/cancel handlers own their transition: they may
-            # clear the form or move the user to the previous FSM step.
+            # State-filtered back/cancel handlers need the current state to match.
+            # Preserve an intentional transition to another FSM step, but clear
+            # the form if no handler changed the state (including an unmatched button).
             return await handler(event, data)
         finally:
+            if should_clear_state and defer_state_clear and await state.get_state() == initial_state:
+                await state.clear()
             await delete_incoming_message(event)
