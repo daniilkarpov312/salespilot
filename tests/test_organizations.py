@@ -9,7 +9,7 @@ from app.database import models  # noqa: F401
 from app.database.models import Activity, Deal, Membership, Task, User
 from app.services.clients import add_client, add_client_note, list_clients, transfer_client
 from app.services.audit import list_audit_events
-from app.services.import_export import import_clients
+from app.services.import_export import import_clients, list_exportable_clients
 from app.services.pipelines import add_pipeline_stage
 from app.services.accounts import (
     accept_invitation,
@@ -277,5 +277,57 @@ async def test_import_is_scoped_to_active_organization_and_assigns_importer():
         assert personal_client.organization_id == personal.id
         assert personal_client.owner_user_id == owner_user.id
         assert personal_client.phone == "+79990003333"
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_export_requires_view_permission_and_respects_client_ownership():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    owner_tg = SimpleNamespace(id=880041, username="owner_export", first_name="Owner")
+    staff_tg = SimpleNamespace(id=880042, username="staff_export", first_name="Staff")
+
+    async with factory() as session:
+        await get_or_create_user(session, owner_tg)
+        team = await create_organization(session, owner_tg.id, "Экспорт тест")
+        owner_client = await add_client(session, owner_tg.id, "Клиент владельца", "+79990004441")
+        invitation = await create_invitation(session, owner_tg.id, "manager")
+        await accept_invitation(session, staff_tg, invitation.token)
+        staff_context = await get_active_membership(session, staff_tg.id)
+        staff_user, staff_membership, active_team = staff_context
+        assert active_team.id == team.id
+        staff_client = await add_client(session, staff_tg.id, "Клиент менеджера", "+79990004442")
+
+        staff_membership.permissions = {
+            "clients.export": True,
+            "clients.view_own": False,
+            "clients.view_all": False,
+        }
+        await session.commit()
+        with pytest.raises(PermissionError, match="просматривать клиентов"):
+            await list_exportable_clients(session, staff_tg.id)
+
+        staff_membership.permissions = {
+            "clients.export": True,
+            "clients.view_own": True,
+            "clients.view_all": False,
+        }
+        await session.commit()
+        own_export = await list_exportable_clients(session, staff_tg.id)
+        assert [client.id for client in own_export] == [staff_client.id]
+
+        staff_membership.permissions = {
+            "clients.export": True,
+            "clients.view_own": False,
+            "clients.view_all": True,
+        }
+        await session.commit()
+        all_export = await list_exportable_clients(session, staff_tg.id)
+        assert {client.id for client in all_export} == {owner_client.id, staff_client.id}
+        assert all(client.organization_id == team.id for client in all_export)
+        assert staff_user.id == staff_client.owner_user_id
 
     await engine.dispose()
