@@ -114,15 +114,15 @@ async def start_import_mapping_handler(message: Message, state: FSMContext) -> N
     data = await state.get_data()
     headers = data.get("import_headers", [])
     visible_headers = [header[:80] for header in headers[:50] if header]
-    header_list = "\\n".join(f"• {header}" for header in visible_headers)
+    header_list = "\n".join(f"• {header}" for header in visible_headers)
     if len(headers) > 50:
-        header_list += "\\n• … и другие столбцы"
+        header_list += "\n• … и другие столбцы"
     await state.set_state(ImportState.mapping)
     await send_screen(
         message,
         "Сопоставь поля с заголовками файла. Формат: name=ФИО; phone=Мобильный; email=Почта. "
-        "Обязательно укажи name=... (или company=...).\\n\\n"
-        f"Заголовки файла:\\n{header_list}",
+        "Обязательно укажи name=... (или company=...).\n\n"
+        f"Заголовки файла:\n{header_list}",
         reply_markup=import_mapping_keyboard(),
     )
 
