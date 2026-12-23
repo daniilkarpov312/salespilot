@@ -41,6 +41,7 @@ def deals_menu_keyboard() -> ReplyKeyboardMarkup:
 def tasks_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📋 Мои задачи", "➕ Новая задача"],
+        ["🔁 Повторяющаяся задача"],
         ["🔔 Настройки сводки"],
         ["⏰ Напоминания", "⬅️ Главное меню"],
     ], "Раздел задач")
@@ -149,7 +150,7 @@ def pipeline_items_keyboard(items: list[tuple[str, str]], action: str = "remove"
 
 
 def task_list_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
-    rows = [[f"✅ Выполнить #{task_id} · {title[:24]}"] for task_id, title in items]
+    rows = [[f"✅ Выполнить #{task_id} · {title[:18]}", f"✏️ Изменить #{task_id}"] for task_id, title in items]
     rows.append(["⬅️ В задачи"])
     return _keyboard(rows, "Выберите задачу")
 
@@ -210,3 +211,11 @@ def permission_value_keyboard() -> ReplyKeyboardMarkup:
         ["✅ Включить право", "⛔ Выключить право"],
         ["⬅️ В команду"],
     ], "Изменить доступ")
+
+
+def recurrence_choice_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["Ежедневно", "Еженедельно"],
+        ["Ежемесячно"],
+        ["⬅️ В задачи"],
+    ], "Период повторения")
