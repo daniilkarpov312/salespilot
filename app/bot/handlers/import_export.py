@@ -115,14 +115,14 @@ async def export_clients_handler(message: Message) -> None:
     output = StringIO()
     writer = csv.writer(output)
     writer.writerow([
-        "ID", "Тип", "Имя / Компания", "Телефон", "Email", "Контактное лицо",
+        "ID", "Тип", "Имя / Компания", "Компания", "Телефон", "Email", "Контактное лицо",
         "ИНН", "Адрес", "Сфера", "Источник", "Город", "Комментарий",
     ])
     for client in clients:
         writer.writerow([
             client.id, client.client_type,
             *(safe_csv_cell(value) for value in (
-                client.name, client.phone or "", client.email or "",
+                client.name, client.company_name or "", client.phone or "", client.email or "",
                 client.contact_name or "", client.tax_id or "", client.address or "",
                 client.industry or "", client.source or "", client.city or "", client.comment or "",
             )),
