@@ -101,8 +101,9 @@ def team_confirm_keyboard() -> ReplyKeyboardMarkup:
 def import_confirm_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["✅ Подтвердить импорт"],
+        ["🗂 Сопоставить поля"],
         ["❌ Отмена"],
-    ], "Подтвердите импорт клиентов")
+    ], "Проверьте и подтвердите импорт")
 
 
 def import_mapping_keyboard() -> ReplyKeyboardMarkup:
