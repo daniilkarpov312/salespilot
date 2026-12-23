@@ -8,7 +8,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 from sqlalchemy import select
 
-from app.bot.keyboards.main import tasks_menu_keyboard, task_list_keyboard, digest_settings_keyboard, recurrence_choice_keyboard
+from app.bot.keyboards.main import tasks_menu_keyboard, task_list_keyboard, digest_settings_keyboard, recurrence_choice_keyboard, task_edit_due_keyboard
 from app.database.models import User
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
