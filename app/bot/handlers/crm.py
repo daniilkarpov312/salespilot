@@ -385,12 +385,6 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
             reply_markup=_client_list_keyboard(clients),
         )
         return
-    if action == "followup":
-        await state.update_data(client_id=client_id)
-        await state.set_state(ClientFollowupForm.value)
-        await send_screen(callback.message, "Укажи дату и время следующего контакта в формате YYYY-MM-DD HH:MM (по твоему часовому поясу). Чтобы убрать напоминание, отправь «—».", reply_markup=_client_return_keyboard(client_id))
-        await callback.answer()
-        return
     if action == "restore":
         try:
             async with SessionFactory() as session:
@@ -405,6 +399,34 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         client = await get_client(session, callback.from_user.id, client_id)
     if client is None:
         await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
+        return
+    if action in {"edit", "followup", "note"}:
+        async with SessionFactory() as session:
+            context = await get_active_membership(session, callback.from_user.id)
+        if context is None:
+            await callback.answer("Нет активного рабочего пространства.", show_alert=True)
+            return
+        user, membership, _organization = context
+        owns_client = client.owner_user_id == user.id
+        can_edit = (
+            has_permission(membership, "clients.edit_all")
+            or (owns_client and has_permission(membership, "clients.edit_own"))
+        )
+        can_note = (
+            has_permission(membership, "clients.note")
+            and (owns_client or has_permission(membership, "clients.view_all"))
+        )
+        if action in {"edit", "followup"} and not can_edit:
+            await callback.answer("У тебя нет права редактировать эту карточку.", show_alert=True)
+            return
+        if action == "note" and not can_note:
+            await callback.answer("У тебя нет права добавлять заметки к этому клиенту.", show_alert=True)
+            return
+    if action == "followup":
+        await state.update_data(client_id=client_id)
+        await state.set_state(ClientFollowupForm.value)
+        await send_screen(callback.message, "Укажи дату и время следующего контакта в формате YYYY-MM-DD HH:MM (по твоему часовому поясу). Чтобы убрать напоминание, отправь «—».", reply_markup=_client_return_keyboard(client_id))
+        await callback.answer()
         return
     if action == "open":
         zone_name = await _user_timezone_name(callback.from_user.id)
