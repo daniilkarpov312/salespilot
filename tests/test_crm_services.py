@@ -91,6 +91,8 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert await update_deal_stage(session, telegram_user.id, deal.id, "negotiation") is True
         with pytest.raises(ValueError, match="причину"):
             await update_deal_stage(session, telegram_user.id, deal.id, "lost")
+        with pytest.raises(ValueError, match="2000 символов"):
+            await update_deal_stage(session, telegram_user.id, deal.id, "lost", "Причина " * 300)
         assert await update_deal_stage(session, telegram_user.id, deal.id, "lost", "Не подошла цена") is True
         assert await update_deal_stage(session, telegram_user.id, deal.id, "won") is True
         await session.refresh(deal)
@@ -151,6 +153,11 @@ async def test_personal_workspace_client_deal_and_task_flow():
             recurrence_until=recurring_until,
         )
         assert recurring.recurrence_rule == "daily"
+        with pytest.raises(ValueError, match="позже даты окончания"):
+            await update_task(
+                session, telegram_user.id, recurring.id,
+                due_at=datetime.now(timezone.utc) + timedelta(days=5),
+            )
         assert await complete_task(session, telegram_user.id, recurring.id) is True
         next_occurrence = (await list_tasks(session, telegram_user.id))[0]
         assert next_occurrence.title == recurring.title
