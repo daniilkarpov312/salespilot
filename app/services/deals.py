@@ -18,6 +18,8 @@ async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, t
     clean_currency = currency.strip().upper()
     if not 2 <= len(clean_title) <= 200:
         raise ValueError("Название сделки должно содержать от 2 до 200 символов.")
+    if isinstance(amount_minor, bool) or not isinstance(amount_minor, int):
+        raise ValueError("Сумма сделки должна быть целым количеством копеек.")
     if amount_minor < 0 or amount_minor > 200_000_000_000:
         raise ValueError("Сумма сделки должна быть от 0 до 2 000 000 000 рублей.")
     if clean_currency != "RUB":
