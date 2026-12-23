@@ -157,8 +157,8 @@ async def change_member_role(
     if context is None:
         raise ValueError("Сначала выполни /start.")
     actor, actor_membership, organization = context
-    if not has_permission(actor_membership, "team.manage"):
-        raise PermissionError("У тебя нет права управлять командой.")
+    if actor_membership.role != "owner":
+        raise PermissionError("Изменять роли сотрудников может только владелец организации.")
     target_row = (await session.execute(
         select(User, Membership)
         .join(Membership, Membership.user_id == User.id)
