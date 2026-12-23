@@ -327,16 +327,28 @@ async def test_client_audit_history_respects_client_visibility():
         staff_client = await add_client(session, staff_tg.id, "Клиент сотрудника", "+79990001002")
         assert await add_client_note(session, owner_tg.id, owner_client.id, "Закрытая заметка владельца")
         assert await add_client_note(session, staff_tg.id, staff_client.id, "Заметка сотрудника")
+        await create_task(session, staff_tg.id, "Задача сотрудника")
 
         staff_context = await get_active_membership(session, staff_tg.id)
-        staff_context[1].permissions = {"audit.view": True}
+        staff_context[1].permissions = {"audit.view": True, "clients.view_own": True}
         await session.commit()
 
-        # audit.view grants the organization audit feed, but must not bypass
-        # client-level visibility when a specific client's history is requested.
+        # Audit access must not bypass record visibility in either a client
+        # history request or the organization-wide feed.
         assert await list_audit_events(session, staff_tg.id, client_id=owner_client.id) == []
         own_history = await list_audit_events(session, staff_tg.id, client_id=staff_client.id)
         assert any(event.action == "client.note" for event, _actor in own_history)
+        organization_history = await list_audit_events(session, staff_tg.id)
+        assert any(event.details == "Заметка сотрудника" for event, _actor in organization_history)
+        assert not any(event.details == "Закрытая заметка владельца" for event, _actor in organization_history)
+        assert not any(event.action == "task.created" for event, _actor in organization_history)
+
+        staff_context[1].permissions = {
+            "audit.view": True, "clients.view_own": True, "tasks.view_own": True,
+        }
+        await session.commit()
+        task_visible_history = await list_audit_events(session, staff_tg.id)
+        assert any(event.action == "task.created" for event, _actor in task_visible_history)
 
         owner_history = await list_audit_events(session, owner_tg.id, client_id=owner_client.id)
         assert any(event.action == "client.note" for event, _actor in owner_history)
