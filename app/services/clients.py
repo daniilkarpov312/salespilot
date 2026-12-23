@@ -259,8 +259,11 @@ async def transfer_client(
     if target_row is None:
         raise ValueError("Получатель не состоит в этой организации.")
     target_user, target_membership = target_row
-    if not (has_permission(target_membership, "clients.edit_own") or has_permission(target_membership, "clients.edit_all")):
-        raise PermissionError("Получателю нельзя назначить клиента: у него нет права работать с карточками клиентов.")
+    if not (
+        (has_permission(target_membership, "clients.view_own") or has_permission(target_membership, "clients.view_all"))
+        and (has_permission(target_membership, "clients.edit_own") or has_permission(target_membership, "clients.edit_all"))
+    ):
+        raise PermissionError("Получателю нельзя назначить клиента: нужны права просмотра и изменения карточек клиентов.")
     client_query = select(Client).where(
         Client.id == client_id,
         Client.organization_id == organization.id,
