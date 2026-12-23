@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.filters import Command
+
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import Message
@@ -19,7 +19,6 @@ class TemplateForm(StatesGroup):
     delete_choice = State()
 
 
-@router.message(Command("templates"))
 @router.message(F.text.in_({"💬 Шаблоны сообщений", "📋 Список шаблонов"}))
 async def templates_handler(message: Message) -> None:
     if message.from_user is None:
@@ -36,7 +35,6 @@ async def templates_handler(message: Message) -> None:
     await send_screen(message, "\n".join(lines), reply_markup=template_items_keyboard([(item.id, item.title) for item in templates]))
 
 
-@router.message(Command("template_add"))
 async def template_add_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -54,7 +52,6 @@ async def template_add_handler(message: Message) -> None:
     await send_screen(message, f"✅ Шаблон #{template.id} «{template.title}» сохранён.")
 
 
-@router.message(Command("template_delete"))
 async def template_delete_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -71,7 +68,6 @@ async def template_delete_handler(message: Message) -> None:
     await send_screen(message, "Шаблон удалён." if deleted else "Шаблон не найден или нет доступа.")
 
 
-@router.message(Command("template"))
 async def template_detail_handler(message: Message) -> None:
     if message.from_user is None:
         return
