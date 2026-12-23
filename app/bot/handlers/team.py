@@ -64,7 +64,7 @@ async def _show_members(message: Message, keyboard=True) -> None:
     for user, member in rows:
         lines.append(f"• {user.first_name or user.username or user.telegram_id} · ID {user.telegram_id} · {member.role}")
     lines.extend(["", f"Всего участников: {len(rows)}"])
-    await send_screen(message, "\\n".join(lines), reply_markup=team_menu_keyboard() if keyboard else None)
+    await send_screen(message, "\n".join(lines), reply_markup=team_menu_keyboard() if keyboard else None)
 
 
 @router.message(F.text == "👥 Команда")
@@ -85,9 +85,9 @@ async def start_invitation(message: Message, state: FSMContext) -> None:
         async with SessionFactory() as session:
             _, membership, _ = await _manager_context(session, message.from_user.id)
         await state.set_state(TeamFlow.choosing_invite_role)
-        prompt = "Выбери роль для приглашения:\\nМенеджер — работа с клиентами и сделками.\\nНаблюдатель — просмотр доступной информации."
+        prompt = "Выбери роль для приглашения:\nМенеджер — работа с клиентами и сделками.\nНаблюдатель — просмотр доступной информации."
         if membership.role == "owner":
-            prompt += "\\nАдминистратор — расширенное управление командой."
+            prompt += "\nАдминистратор — расширенное управление командой."
         await send_screen(message, prompt, reply_markup=team_roles_keyboard())
     except (ValueError, PermissionError) as exc:
         await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
@@ -110,7 +110,7 @@ async def create_invite_from_button(message: Message, state: FSMContext) -> None
     link = f"https://t.me/{bot_user.username}?start=invite_{invitation.token}"
     await send_screen(
         message,
-        f"✅ Приглашение создано на 7 дней. Роль: {role}.\\nОтправь ссылку сотруднику:\\n{link}",
+        f"✅ Приглашение создано на 7 дней. Роль: {role}.\nОтправь ссылку сотруднику:\n{link}",
         reply_markup=team_menu_keyboard(),
     )
 
@@ -157,7 +157,7 @@ async def choose_member_to_remove(message: Message, state: FSMContext) -> None:
 @router.message(TeamFlow.choosing_member_to_remove, F.text.startswith("🗑 "))
 async def select_member_for_removal(message: Message, state: FSMContext) -> None:
     import re
-    match = re.search(r"ID (\\d+)$", message.text or "")
+    match = re.search(r"ID (\d+)$", message.text or "")
     if not match:
         await send_screen(message, "Не удалось определить сотрудника. Выбери его из списка.")
         return
@@ -166,7 +166,7 @@ async def select_member_for_removal(message: Message, state: FSMContext) -> None
     await state.set_state(TeamFlow.confirming_member_removal)
     await send_screen(
         message,
-        f"Отключить участника с Telegram ID {target_id} от этой организации?\\nЕго аккаунт и CRM-история останутся сохранены.",
+        f"Отключить участника с Telegram ID {target_id} от этой организации?\nЕго аккаунт и CRM-история останутся сохранены.",
         reply_markup=team_confirm_keyboard(),
     )
 
