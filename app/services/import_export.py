@@ -235,7 +235,7 @@ async def list_exportable_clients(session: AsyncSession, telegram_id: int) -> li
     """Return only active-organization clients the user is allowed to view and export."""
     context = await get_active_membership(session, telegram_id)
     if context is None:
-        return []
+        raise ValueError("Сначала открой главное меню.")
     user, membership, organization = context
     if not has_permission(membership, "clients.export"):
         raise PermissionError("У вашей роли нет права экспортировать клиентскую базу.")
