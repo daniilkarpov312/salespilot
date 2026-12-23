@@ -5,7 +5,7 @@ import pytest
 
 from aiogram.types import ReplyKeyboardMarkup
 
-from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard
+from app.bot.keyboards.main import clients_menu_keyboard, import_confirm_keyboard, main_menu_keyboard
 from app.bot.ui import NAVIGATION_BUTTONS, DeleteIncomingMessageMiddleware, _screen_messages, _screen_reply_markups, send_screen
 
 
@@ -186,3 +186,13 @@ async def test_cancel_command_clears_unfinished_form(monkeypatch):
 )
 def test_back_and_cancel_buttons_clear_unfinished_forms(button):
     assert button in NAVIGATION_BUTTONS
+
+
+
+def test_import_confirmation_uses_buttons_not_typed_yes_no():
+    labels = [button.text for row in import_confirm_keyboard().keyboard for button in row]
+
+    assert "✅ Подтвердить импорт" in labels
+    assert "❌ Отмена" in labels
+    assert "Да" not in labels
+    assert "Нет" not in labels
