@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.filters import Command
+
 from aiogram.types import Message
 
 from app.bot.keyboards.main import analytics_menu_keyboard
@@ -11,7 +11,6 @@ from app.bot.ui import send_screen
 router = Router(name="dashboard")
 
 
-@router.message(Command("stats"))
 @router.message(F.text.in_({"📊 Аналитика", "📊 Общая аналитика"}))
 async def stats_handler(message: Message) -> None:
     if message.from_user is None:
