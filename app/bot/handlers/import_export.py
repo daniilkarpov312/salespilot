@@ -98,7 +98,7 @@ async def export_clients_handler(message: Message) -> None:
     try:
         async with SessionFactory() as session:
             clients = await list_exportable_clients(session, message.from_user.id)
-    except PermissionError as exc:
+    except (PermissionError, ValueError) as exc:
         await send_screen(message, str(exc))
         return
     output = StringIO()
