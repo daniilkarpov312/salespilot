@@ -132,6 +132,16 @@ def create_scheduler(bot: Bot) -> AsyncIOScheduler:
         coalesce=True,
     )
     scheduler.add_job(
+        send_client_followup_reminders,
+        "interval",
+        seconds=30,
+        args=[bot],
+        id="salespilot_client_followup_reminders",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
         send_daily_digests,
         "interval",
         seconds=30,
