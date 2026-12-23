@@ -2,6 +2,7 @@ from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import BigInteger
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.database.base import Base
@@ -19,6 +20,12 @@ from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, rem
 from app.services.sales_targets import get_sales_target_progress, set_sales_target
 from app.services.tasks import complete_task, create_task, list_tasks, update_task
 from app.services.templates import create_template, delete_template, get_template, list_templates
+
+
+def test_monetary_columns_support_large_values():
+    assert isinstance(models.Deal.__table__.c.amount_minor.type, BigInteger)
+    assert isinstance(models.SalesTarget.__table__.c.amount_target_minor.type, BigInteger)
+
 
 
 @pytest.mark.asyncio
