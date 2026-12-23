@@ -14,17 +14,51 @@ depends_on = None
 
 def upgrade() -> None:
     bind = op.get_bind()
-    columns = {item["name"] for item in sa.inspect(bind).get_columns("activities")}
-    if "deal_id" not in columns:
-        op.add_column(
-            "activities",
-            sa.Column("deal_id", sa.Integer(), sa.ForeignKey("deals.id", ondelete="SET NULL"), nullable=True),
-        )
-    if "task_id" not in columns:
-        op.add_column(
-            "activities",
-            sa.Column("task_id", sa.Integer(), sa.ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True),
-        )
+    inspector = sa.inspect(bind)
+    columns = {item["name"] for item in inspector.get_columns("activities")}
+    missing_deal = "deal_id" not in columns
+    missing_task = "task_id" not in columns
+
+    if bind.dialect.name == "sqlite" and (missing_deal or missing_task):
+        # SQLite cannot ALTER TABLE to add a foreign-key constraint directly.
+        # Alembic batch mode safely rebuilds the table and preserves its data.
+        with op.batch_alter_table("activities", recreate="always") as batch_op:
+            if missing_deal:
+                batch_op.add_column(
+                    sa.Column(
+                        "deal_id", sa.Integer(),
+                        sa.ForeignKey("deals.id", ondelete="SET NULL"),
+                        nullable=True,
+                    )
+                )
+            if missing_task:
+                batch_op.add_column(
+                    sa.Column(
+                        "task_id", sa.Integer(),
+                        sa.ForeignKey("tasks.id", ondelete="SET NULL"),
+                        nullable=True,
+                    )
+                )
+    else:
+        if missing_deal:
+            op.add_column(
+                "activities",
+                sa.Column(
+                    "deal_id", sa.Integer(),
+                    sa.ForeignKey("deals.id", ondelete="SET NULL"),
+                    nullable=True,
+                ),
+            )
+        if missing_task:
+            op.add_column(
+                "activities",
+                sa.Column(
+                    "task_id", sa.Integer(),
+                    sa.ForeignKey("tasks.id", ondelete="SET NULL"),
+                    nullable=True,
+                ),
+            )
+
     indexes = {item["name"] for item in sa.inspect(bind).get_indexes("activities")}
     if "ix_activities_deal_id" not in indexes:
         op.create_index("ix_activities_deal_id", "activities", ["deal_id"])
