@@ -46,9 +46,9 @@ async def start_handler(message: Message) -> None:
     first_name = message.from_user.first_name or "друг"
     await send_screen(
         message,
-        f"Привет, {first_name}! 👋\\n\\n"
-        "Добро пожаловать в SalesPilot. Твоё рабочее пространство готово.\\n"
-        f"🏢 {organization.name}\\n\\n"
+        f"Привет, {first_name}! 👋\n\n"
+        "Добро пожаловать в SalesPilot. Твоё рабочее пространство готово.\n"
+        f"🏢 {organization.name}\n\n"
         "Добавляй клиентов, веди сделки и не забывай о задачах.",
         reply_markup=main_menu_keyboard(),
     )
