@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.filters import Command
+
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -53,7 +53,6 @@ def _objection_text(item: dict[str, object]) -> str:
     )
 
 
-@router.message(Command("playbook"))
 @router.message(F.text.in_({"🛡 Возражения", "🎯 Библиотека возражений"}))
 async def playbook_handler(message: Message, state: FSMContext | None = None) -> None:
     lines = ["📚 Библиотека работы с возражениями:", ""]
@@ -133,7 +132,6 @@ async def objection_text_handler(message: Message, state: FSMContext) -> None:
     )
 
 
-@router.message(Command("objection"))
 async def objection_handler(message: Message) -> None:
     query = (message.text or "").partition(" ")[2].strip()
     item = find_objection(query) if query else None
