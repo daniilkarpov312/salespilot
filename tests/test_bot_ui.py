@@ -76,7 +76,7 @@ async def test_general_navigation_clears_form_before_opening_another_section():
 @pytest.mark.asyncio
 async def test_stateful_back_handler_owns_fsm_transition():
     event = SimpleNamespace(chat=SimpleNamespace(type="private"), text="⬅️ К выбору сделки", delete=AsyncMock())
-    state = SimpleNamespace(clear=AsyncMock(), set_state=AsyncMock())
+    state = SimpleNamespace(clear=AsyncMock(), set_state=AsyncMock(), get_state=AsyncMock(side_effect=["current_step", "previous_step"]))
 
     async def handler(_event, _data):
         await state.set_state("previous_step")
@@ -186,6 +186,21 @@ async def test_cancel_command_clears_unfinished_form(monkeypatch):
 def test_back_and_cancel_buttons_clear_unfinished_forms(button):
     assert button in NAVIGATION_BUTTONS
 
+
+@pytest.mark.asyncio
+async def test_unmatched_stateful_navigation_clears_form():
+    event = SimpleNamespace(chat=SimpleNamespace(type="private"), text="⬅️ К выбору сделки", delete=AsyncMock())
+    state = SimpleNamespace(
+        clear=AsyncMock(),
+        get_state=AsyncMock(side_effect=["new_client_form", "new_client_form"]),
+    )
+    handler = AsyncMock(return_value="unmatched")
+    middleware = DeleteIncomingMessageMiddleware()
+
+    result = await middleware(handler, event, {"state": state})
+
+    assert result == "unmatched"
+    state.clear.assert_awaited_once()
 
 
 def test_import_confirmation_uses_buttons_not_typed_yes_no():
