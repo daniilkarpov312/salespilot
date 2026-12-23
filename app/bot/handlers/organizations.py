@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.filters import Command
+
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from aiogram.fsm.state import State, StatesGroup
@@ -29,7 +29,6 @@ async def create_org_handler(message: Message, state: FSMContext) -> None:
 
 
 
-@router.message(Command("orgs"))
 @router.message(F.text.in_({"🏢 Организация", "📋 Мои пространства"}))
 async def list_orgs_handler(message: Message) -> None:
     if message.from_user is None:
