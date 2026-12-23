@@ -107,6 +107,39 @@ async def test_multiple_workspaces_invitation_and_switching():
         staff_clients = await list_clients(session, staff_tg.id)
         assert [item.id for item in staff_clients] == [client.id]
 
+        # Removing a team member revokes membership only; it must not delete
+        # the user's account or rewrite the CRM ownership/history.
+        assert await remove_member(session, owner_tg.id, staff_tg.id) is True
+        removed_membership = (await session.execute(
+            select(Membership).where(
+                Membership.user_id == staff_user.id,
+                Membership.organization_id == team.id,
+            )
+        )).scalar_one()
+        assert removed_membership.is_active is False
+        assert (await session.execute(select(User).where(User.id == staff_user.id))).scalar_one_or_none() is not None
+        await session.refresh(client)
+        await session.refresh(deal)
+        await session.refresh(open_task)
+        await session.refresh(completed_task)
+        assert client.owner_user_id == staff_user.id
+        assert deal.owner_user_id == staff_user.id
+        assert open_task.owner_user_id == staff_user.id
+        assert completed_task.owner_user_id == owner_user.id
+        assert (await session.execute(
+            select(Activity).where(
+                Activity.organization_id == team.id,
+                Activity.client_id == client.id,
+                Activity.action == "client.transferred",
+            )
+        )).scalar_one_or_none() is not None
+        assert (await session.execute(
+            select(Activity).where(
+                Activity.organization_id == team.id,
+                Activity.action == "membership.removed",
+            )
+        )).scalar_one_or_none() is not None
+
         assert await switch_organization(session, owner_tg.id, personal.id) is True
         assert [item.id for item in await list_clients(session, owner_tg.id)] == [personal_client.id]
         assert await switch_organization(session, owner_tg.id, team.id) is True
