@@ -264,6 +264,7 @@ async def remove_member(
         select(Deal).where(
             Deal.organization_id == organization.id,
             Deal.owner_user_id == target_user.id,
+            Deal.stage.not_in({"won", "lost"}),
         )
     )).scalars().all()
     for deal in owned_deals:
