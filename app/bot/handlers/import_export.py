@@ -11,7 +11,8 @@ from app.bot.keyboards.main import import_confirm_keyboard, more_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.import_export import (
-    build_clients_xlsx, import_clients, list_exportable_clients, parse_client_file, safe_csv_cell,
+    build_clients_xlsx, get_client_file_headers, import_clients, list_exportable_clients,
+    parse_client_file, parse_field_mapping, safe_csv_cell,
 )
 from app.services.permissions import has_permission
 
@@ -21,6 +22,7 @@ router = Router(name="import_export")
 
 
 class ImportState(StatesGroup):
+    mapping = State()
     confirm = State()
 
 
@@ -55,17 +57,75 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
         await message.bot.download(document.file_id, destination=buffer)
         rows = parse_client_file(filename, buffer.getvalue())
     except ValueError as exc:
+        if "Не найден обязательный столбец" in str(exc):
+            try:
+                headers = get_client_file_headers(filename, buffer.getvalue())
+            except ValueError as header_error:
+                await send_screen(message, str(header_error))
+                return
+            await state.update_data(
+                import_file_id=document.file_id,
+                import_filename=filename,
+                import_headers=headers,
+            )
+            await state.set_state(ImportState.mapping)
+            header_list = "\\n".join(f"• {header}" for header in headers if header)
+            await send_screen(
+                message,
+                "Не удалось автоматически определить столбец с именем. "
+                "Сопоставь поля с заголовками файла. Формат: name=ФИО; phone=Мобильный; email=Почта. "
+                "Обязательно укажи name=... (или company=...).\n\n"
+                f"Заголовки файла:\\n{header_list}",
+            )
+            return
         await send_screen(message, str(exc))
         return
     except Exception:
         await send_screen(message, "Не удалось загрузить файл. Попробуй ещё раз.")
         return
+    await _show_import_preview(message, state, rows)
+
+
+async def _show_import_preview(message: Message, state: FSMContext, rows: list[dict[str, str]]) -> None:
     await state.update_data(import_rows=rows)
     await state.set_state(ImportState.confirm)
     lines = [f"📥 Найдено записей: {len(rows)}", "Предварительный просмотр:"]
     lines.extend(f"• {item['name']} · {item.get('phone') or 'без телефона'}" for item in rows[:5])
-    lines.append("\nПроверь данные и подтверди импорт кнопкой ниже.")
-    await send_screen(message, "\n".join(lines), reply_markup=import_confirm_keyboard())
+    lines.append("\\nПроверь данные и подтверди импорт кнопкой ниже.")
+    await send_screen(message, "\\n".join(lines), reply_markup=import_confirm_keyboard())
+
+
+@router.message(ImportState.mapping, F.text == "❌ Отмена")
+async def cancel_import_mapping_handler(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "Импорт отменён.")
+
+
+@router.message(ImportState.mapping)
+async def import_mapping_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    try:
+        mapping = parse_field_mapping(
+            message.text or "",
+            data.get("import_headers", []),
+        )
+        buffer = BytesIO()
+        await message.bot.download(data["import_file_id"], destination=buffer)
+        rows = parse_client_file(
+            data["import_filename"],
+            buffer.getvalue(),
+            mapping,
+        )
+    except (ValueError, KeyError) as exc:
+        await send_screen(message, f"{exc}\\nПопробуй ещё раз или нажми «❌ Отмена».")
+        return
+    except Exception:
+        await state.clear()
+        await send_screen(message, "Не удалось повторно загрузить файл. Пришли его ещё раз.")
+        return
+    await _show_import_preview(message, state, rows)
 
 
 @router.message(ImportState.confirm, F.text == "✅ Подтвердить импорт")
