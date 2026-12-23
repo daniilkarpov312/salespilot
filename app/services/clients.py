@@ -277,7 +277,11 @@ async def transfer_client(
         # A pending reminder follows the client to the new responsible manager.
         client.contact_reminded_at = None
     related_deals = await session.execute(
-        select(Deal).where(Deal.organization_id == organization.id, Deal.client_id == client.id)
+        select(Deal).where(
+            Deal.organization_id == organization.id,
+            Deal.client_id == client.id,
+            Deal.stage.not_in({"won", "lost"}),
+        )
     )
     for deal in related_deals.scalars():
         deal.owner_user_id = target_user.id
