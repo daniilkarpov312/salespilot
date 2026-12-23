@@ -221,7 +221,7 @@ async def _save_deal_stage(message: Message, state: FSMContext, reason: str | No
     )
 
 
-@router.message(DealStageForm.reason)
+@router.message(DealStageForm.reason, F.text != "⬅️ К выбору сделки")
 async def deal_lost_reason_input(message: Message, state: FSMContext) -> None:
     reason = (message.text or "").strip()
     if not reason:
