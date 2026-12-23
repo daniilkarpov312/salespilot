@@ -93,6 +93,12 @@ async def test_personal_workspace_client_deal_and_task_flow():
             await update_deal_stage(session, telegram_user.id, deal.id, "lost")
         assert await update_deal_stage(session, telegram_user.id, deal.id, "lost", "Не подошла цена") is True
         assert await update_deal_stage(session, telegram_user.id, deal.id, "won") is True
+        await session.refresh(deal)
+        first_won_at = deal.closed_at
+        assert first_won_at is not None
+        assert await update_deal_stage(session, telegram_user.id, deal.id, "won") is True
+        await session.refresh(deal)
+        assert deal.closed_at == first_won_at
         stats = await get_dashboard_stats(session, telegram_user.id)
         assert stats["clients"] == 2
         assert stats["deals"] == 1
