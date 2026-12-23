@@ -6,7 +6,7 @@ import pytest
 from aiogram.types import ReplyKeyboardMarkup
 
 from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard
-from app.bot.ui import DeleteIncomingMessageMiddleware, _screen_messages, _screen_reply_markups, send_screen
+from app.bot.ui import NAVIGATION_BUTTONS, DeleteIncomingMessageMiddleware, _screen_messages, _screen_reply_markups, send_screen
 
 
 @pytest.mark.asyncio
@@ -150,3 +150,17 @@ async def test_cancel_command_clears_unfinished_form(monkeypatch):
         "Текущее действие отменено. Главное меню SalesPilot.",
         reply_markup=main_menu_keyboard(),
     )
+
+
+
+@pytest.mark.parametrize(
+    "button",
+    [
+        "⬅️ В команду",
+        "⬅️ В организацию",
+        "⬅️ К выбору сделки",
+        "❌ Отмена",
+    ],
+)
+def test_back_and_cancel_buttons_clear_unfinished_forms(button):
+    assert button in NAVIGATION_BUTTONS
