@@ -80,9 +80,8 @@ class DeleteIncomingMessageMiddleware:
         if should_clear_state and not defer_state_clear:
             await state.clear()
         try:
+            # State-filtered back/cancel handlers own their transition: they may
+            # clear the form or move the user to the previous FSM step.
             return await handler(event, data)
         finally:
-            # State-filtered back/cancel handlers need the current state to match first.
-            if should_clear_state and defer_state_clear:
-                await state.clear()
             await delete_incoming_message(event)
