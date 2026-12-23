@@ -127,10 +127,10 @@ def parse_client_file(
     if lower.endswith(".xlsx"):
         try:
             workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-            worksheet = workbook.active
-            records = _records_from_rows(worksheet.iter_rows(values_only=True), field_mapping)
-            workbook.close()
-            return records
+            try:
+                return _records_from_rows(workbook.active.iter_rows(values_only=True), field_mapping)
+            finally:
+                workbook.close()
         except ValueError:
             raise
         except Exception as exc:
@@ -149,7 +149,7 @@ def get_client_file_headers(filename: str, content: bytes) -> list[str]:
         except UnicodeDecodeError as exc:
             raise ValueError("CSV должен быть сохранён в кодировке UTF-8.") from exc
         try:
-            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\\t")
+            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
         except csv.Error:
             dialect = csv.excel
         try:
