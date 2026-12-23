@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -9,7 +10,10 @@ from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.database.models import Membership, Task, User
 from app.services.accounts import get_or_create_user
-from app.scheduler import send_due_task_reminders
+
+os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN_FOR_SCHEDULER_TESTS")
+
+from app.scheduler import send_due_task_reminders  # noqa: E402
 
 
 @pytest.mark.asyncio
