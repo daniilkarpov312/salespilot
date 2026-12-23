@@ -77,7 +77,12 @@ async def test_multiple_workspaces_invitation_and_switching():
         assert renewed_context[1].role == "manager"
         renewed_context[1].permissions = {"clients.view_all": True, "team.manage": True}
         await session.commit()
+        pending_admin_invitation = await create_invitation(session, staff_tg.id, "observer")
+        outsider_tg = SimpleNamespace(id=880003, username="outsider", first_name="Outsider")
         assert await change_member_role(session, owner_tg.id, staff_tg.id, "observer") is True
+        assert pending_admin_invitation.is_active is False
+        with pytest.raises(ValueError, match="недействительно"):
+            await accept_invitation(session, outsider_tg, pending_admin_invitation.token)
         demoted_context = await get_active_membership(session, staff_tg.id)
         assert demoted_context[1].role == "observer"
         assert demoted_context[1].permissions == {}
