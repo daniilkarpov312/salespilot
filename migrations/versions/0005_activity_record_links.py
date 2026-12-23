@@ -63,7 +63,7 @@ def upgrade() -> None:
                 "activities",
                 sa.Column(
                     "deal_id", sa.Integer(),
-                    sa.ForeignKey("deals.id", ondelete="SET NULL"),
+                    sa.ForeignKey("deals.id", ondelete="SET NULL", name="fk_activities_deal_id_deals"),
                     nullable=True,
                 ),
             )
@@ -72,7 +72,7 @@ def upgrade() -> None:
                 "activities",
                 sa.Column(
                     "task_id", sa.Integer(),
-                    sa.ForeignKey("tasks.id", ondelete="SET NULL"),
+                    sa.ForeignKey("tasks.id", ondelete="SET NULL", name="fk_activities_task_id_tasks"),
                     nullable=True,
                 ),
             )
