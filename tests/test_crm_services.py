@@ -43,6 +43,10 @@ async def test_personal_workspace_client_deal_and_task_flow():
 
         with pytest.raises(ValueError, match="Имя или название"):
             await add_client(session, telegram_user.id, " ")
+        with pytest.raises(ValueError, match="email"):
+            await add_client(
+                session, telegram_user.id, "Проверка длины", email="x" * 255
+            )
 
         template = await create_template(session, telegram_user.id, "Первичный контакт", "Здравствуйте! Чем могу помочь?")
         assert (await get_template(session, telegram_user.id, template.id)).body == "Здравствуйте! Чем могу помочь?"
