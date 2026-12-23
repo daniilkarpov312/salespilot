@@ -553,7 +553,12 @@ async def test_owner_can_assign_and_view_team_sales_targets():
         target = await set_sales_target(session, owner_tg.id, 200_000, staff_tg.id)
         assert target.amount_target_minor == 200_000
         target_audit = await list_audit_events(session, owner_tg.id)
-        assert any(event.action == "sales_target.set" for event, _actor in target_audit)
+        target_event = next(
+            event for event, _actor in target_audit
+            if event.action == "sales_target.set"
+        )
+        assert "200000" not in (target_event.details or "")
+        assert str(staff_tg.id) not in (target_event.details or "")
         owner_progress = await get_sales_target_progress(session, owner_tg.id, staff_tg.id)
         assert owner_progress["target_minor"] == 200_000
         assert owner_progress["sold_minor"] == 100_000
