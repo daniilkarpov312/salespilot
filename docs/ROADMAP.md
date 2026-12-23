@@ -24,7 +24,7 @@
 - [x] Task deadlines, user timezone and scheduled Telegram reminders
 - [x] Configurable daily digest per user
 - [x] Personal/team-scoped dashboard analytics with permission-scoped stage funnel
-- [x] Monthly sales targets and actual close progress
+- [x] Individual and team monthly sales targets, role-checked assignment and actual close progress
 - [x] Organization message templates with role checks
 - [x] Basic activity log entries for organization/invitation/client/deal/task/membership/template/pipeline events
 - [x] Permission-protected organization audit log with client/deal/task record-level visibility
