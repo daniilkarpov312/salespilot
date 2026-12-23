@@ -90,11 +90,19 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
     deal = (await session.execute(query)).scalar_one_or_none()
     if deal is None:
         return False
-    if stage == "lost" and not (lost_reason or "").strip():
+    clean_lost_reason = (lost_reason or "").strip()
+    if stage == "lost" and not clean_lost_reason:
         raise ValueError("Для проигранной сделки укажи причину отказа.")
+    if stage == "lost" and len(clean_lost_reason) > 2000:
+        raise ValueError("Причина отказа не должна превышать 2000 символов.")
+    previous_stage = deal.stage
     deal.stage = stage
-    deal.lost_reason = lost_reason.strip() if stage == "lost" and lost_reason else None
-    deal.closed_at = datetime.now(timezone.utc) if stage == "won" else None
+    deal.lost_reason = clean_lost_reason if stage == "lost" else None
+    if stage == "won":
+        if previous_stage != "won" or deal.closed_at is None:
+            deal.closed_at = datetime.now(timezone.utc)
+    elif previous_stage == "won":
+        deal.closed_at = None
     session.add(Activity(
         organization_id=membership.organization_id,
         actor_user_id=user.id,
