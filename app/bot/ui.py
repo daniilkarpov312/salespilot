@@ -69,9 +69,12 @@ class DeleteIncomingMessageMiddleware:
         state = data.get("state")
         text = (getattr(event, "text", None) or "").strip()
         is_command = text.startswith("/")
-        if state is not None and (is_command or text in NAVIGATION_BUTTONS):
-            await state.clear()
+        should_clear_state = state is not None and (is_command or text in NAVIGATION_BUTTONS)
         try:
-            return await handler(event, data)
+            # Let state-specific back handlers match before clearing the current FSM state.
+            result = await handler(event, data)
+            if should_clear_state:
+                await state.clear()
+            return result
         finally:
             await delete_incoming_message(event)
