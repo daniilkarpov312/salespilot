@@ -132,7 +132,7 @@ jobs:
               "tasks": {"reminded_at", "recurrence_rule", "recurrence_until"},
               "sales_targets": {"amount_target_minor", "period_start", "period_end"},
               "message_templates": {"title", "body"},
-              "activities": {"deal_id", "task_id"},
+              "activities": {"deal_id", "task_id", "target_user_id"},
           }
           for table, columns in expected.items():
               actual = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
