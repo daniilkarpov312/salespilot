@@ -175,6 +175,17 @@ def test_custom_field_mapping_requires_name_and_known_headers():
         parse_field_mapping("unknown=ФИО клиента", headers)
 
 
+def test_explicit_company_only_mapping_uses_company_as_record_name():
+    data = "Full Name;Organization;Mobile\\nИван Петров;ООО Ромашка;+79990000000\\n".encode()
+    headers = get_client_file_headers("clients.csv", data)
+    mapping = parse_field_mapping("company=Organization; phone=Mobile", headers)
+    rows = parse_client_file("clients.csv", data, mapping)
+
+    assert rows[0]["name"] == "ООО Ромашка"
+    assert rows[0]["company"] == "ООО Ромашка"
+    assert rows[0]["type"] == "company"
+
+
 def test_custom_field_mapping_supports_tab_delimited_headers():
     data = "Full Name\tMobile\tMail\nИван Петров\t+79990000000\tivan@example.com\n".encode()
     headers = get_client_file_headers("clients.csv", data)
