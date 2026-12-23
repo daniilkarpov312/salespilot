@@ -36,14 +36,22 @@
 - [x] GitHub Actions compile, Ruff, app import smoke test, pytest, startup migration, fresh database and legacy upgrade validation
 - [x] Automated service, import/export, permission, organization, pipeline, audit and backup tests
 
-## Remaining for full SalesPilot 1.0
+## Initial pilot release gate
+- [x] Full GitHub Actions quality workflow: Python compile, Ruff, application smoke test, automated tests and production Docker build
+- [x] Fresh SQLite and PostgreSQL migrations, startup migrations, legacy SQLite upgrade, and audit migration rollback/reapply
+- [x] SQLite backup integrity and restore verification in automated tests
+- [ ] Configure production BOT_TOKEN and durable database storage in the hosting panel
+- [ ] Configure provider backups or a daily SQLite backup command and retain an off-host copy
+- [ ] Run live acceptance checks in a private test organization: onboarding, invitations, roles, B2C/B2B clients, import/export, deals, tasks, reminders, targets and audit visibility
+
+## Post-pilot enhancements (not blockers for an initial pilot)
 - [ ] Import mapping presets and saved column profiles (manual field mapping is implemented)
 - [ ] Multiple pipelines and required fields per stage (single pipeline per organization with stage reordering is implemented)
-- [ ] Further audit coverage and organization security settings (client/deal/task row-level audit visibility is implemented)
+- [ ] Further audit coverage and organization security settings (client/deal/task/team-target row-level audit visibility is implemented)
 - [ ] More advanced time-based conversion analytics and team-level reports (stage funnel and individual/team monthly targets are implemented)
 - [ ] Expanded industry-specific objection handling and sales helper library
-- [ ] Automated scheduled backups and tested restore procedure for production databases
-- [ ] Production deployment, monitoring and end-to-end acceptance tests
+- [ ] Provider-specific scheduled backup automation and a restore drill on the actual production host
+- [ ] Expanded production monitoring and automated end-to-end acceptance tests
 
 ## Later
 - Telegram Mini App with light/dark theme switch
