@@ -56,7 +56,7 @@ Use the repository root as the working directory.
 - For SQLite, run `BACKUP_DIR=/data/backups BACKUP_KEEP=7 python scripts/backup_sqlite.py`. The script uses SQLite's online backup API, verifies integrity and rotates old files.
 - For a first single-worker launch on a host with a durable `/data` volume, SQLite is supported if daily backups are configured and restore-tested. For a larger production workload, multiple app instances, or stronger recovery guarantees, use PostgreSQL with provider-managed backups. In every case run exactly one polling worker per bot token and use a persistent worker service; do not use an ephemeral/serverless runtime.
 - Keep backups outside the application container or on a durable storage volume.
-- Stop the bot before restoring a database file. Keep a copy of the pre-restore database.
+- Restore procedure for SQLite: stop the worker first; copy the verified backup to the configured database path; while the worker is stopped, remove stale `-wal` and `-shm` sidecar files next to that database if they exist; run `python -c "import sqlite3; c=sqlite3.connect('/data/salespilot.db'); print(c.execute('PRAGMA integrity_check').fetchone()[0]); c.close()"` and require `ok`; then restart and inspect migration/startup logs. Keep a separate copy of the pre-restore database.
 
 ## Operational notes
 
