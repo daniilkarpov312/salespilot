@@ -249,8 +249,12 @@ async def test_owner_can_remove_member_without_deleting_account_or_crm_history()
         assert await remove_member(session, owner_tg.id, staff_tg.id) is True
         revoked_invitation = await session.get(Invitation, staff_invitation.id)
         assert revoked_invitation is not None and revoked_invitation.is_active is False
-        with pytest.raises(ValueError, match="недействительно"):
+        # Simulate a race where an invite is committed just after member removal.
+        revoked_invitation.is_active = True
+        await session.commit()
+        with pytest.raises(ValueError, match="больше нет права"):
             await accept_invitation(session, outsider_tg, staff_invitation.token)
+        assert revoked_invitation.is_active is False
         staff_user = (await session.execute(
             select(User).where(User.telegram_id == staff_tg.id)
         )).scalar_one()
