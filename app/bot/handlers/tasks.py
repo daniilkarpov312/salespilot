@@ -8,7 +8,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 from sqlalchemy import select
 
-from app.bot.keyboards.main import tasks_menu_keyboard, task_list_keyboard, digest_settings_keyboard
+from app.bot.keyboards.main import tasks_menu_keyboard, task_list_keyboard, digest_settings_keyboard, recurrence_choice_keyboard
 from app.database.models import User
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
@@ -26,6 +26,14 @@ class NewTaskForm(StatesGroup):
 class TaskSettingsForm(StatesGroup):
     digest_time = State()
     timezone = State()
+    edit_title = State()
+
+
+class RecurringTaskForm(StatesGroup):
+    title = State()
+    due = State()
+    rule = State()
+    until = State()
 
 
 @router.message(Command("digest"))
@@ -410,3 +418,101 @@ async def complete_task_button(message: Message) -> None:
 async def back_to_tasks(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(message, "📅 Задачи и напоминания.", reply_markup=tasks_menu_keyboard())
+
+
+@router.message(F.text.startswith("✏️ Изменить #"))
+async def start_edit_task_button(message: Message, state: FSMContext) -> None:
+    import re
+    match = re.search(r"#(\d+)", message.text or "")
+    if not match:
+        await send_screen(message, "Не удалось определить задачу.")
+        return
+    await state.update_data(edit_task_id=int(match.group(1)))
+    await state.set_state(TaskSettingsForm.edit_title)
+    await send_screen(message, "Введи новое название задачи.")
+
+
+@router.message(TaskSettingsForm.edit_title)
+async def save_task_title_button(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    title = (message.text or "").strip()
+    data = await state.get_data()
+    try:
+        async with SessionFactory() as session:
+            changed = await update_task(session, message.from_user.id, int(data["edit_task_id"]), title=title)
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await send_screen(message, str(exc), reply_markup=tasks_menu_keyboard())
+        return
+    await state.clear()
+    await send_screen(message, "Задача обновлена." if changed else "Задача не найдена или нет доступа.", reply_markup=tasks_menu_keyboard())
+
+
+@router.message(F.text == "🔁 Повторяющаяся задача")
+async def start_recurring_task_button(message: Message, state: FSMContext) -> None:
+    await state.set_state(RecurringTaskForm.title)
+    await send_screen(message, "Введи название повторяющейся задачи.")
+
+
+@router.message(RecurringTaskForm.title)
+async def recurring_task_title(message: Message, state: FSMContext) -> None:
+    title = (message.text or "").strip()
+    if not 2 <= len(title) <= 200:
+        await send_screen(message, "Название должно содержать от 2 до 200 символов.")
+        return
+    await state.update_data(recurring_title=title)
+    await state.set_state(RecurringTaskForm.due)
+    await send_screen(message, "Введи дату и время первого выполнения: YYYY-MM-DD HH:MM.")
+
+
+@router.message(RecurringTaskForm.due)
+async def recurring_task_due(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    raw = (message.text or "").strip()
+    try:
+        async with SessionFactory() as session:
+            user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
+            zone_name = user.timezone if user else "UTC"
+        local_due = datetime.strptime(raw, "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo(zone_name))
+        due_at = local_due.astimezone(timezone.utc)
+    except (ValueError, ZoneInfoNotFoundError):
+        await send_screen(message, "Проверь формат даты и времени: YYYY-MM-DD HH:MM.")
+        return
+    await state.update_data(recurring_due=due_at.isoformat(), recurring_zone=zone_name)
+    await state.set_state(RecurringTaskForm.rule)
+    await send_screen(message, "Выбери период повторения:", reply_markup=recurrence_choice_keyboard())
+
+
+@router.message(RecurringTaskForm.rule, F.text.in_({"Ежедневно", "Еженедельно", "Ежемесячно"}))
+async def recurring_task_rule(message: Message, state: FSMContext) -> None:
+    rule = {"Ежедневно": "daily", "Еженедельно": "weekly", "Ежемесячно": "monthly"}[message.text]
+    await state.update_data(recurring_rule=rule)
+    await state.set_state(RecurringTaskForm.until)
+    await send_screen(message, "Введи дату окончания повторения в формате YYYY-MM-DD.")
+
+
+@router.message(RecurringTaskForm.until)
+async def recurring_task_until(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    try:
+        until = date.fromisoformat((message.text or "").strip())
+        data = await state.get_data()
+        due_at = datetime.fromisoformat(data["recurring_due"])
+        async with SessionFactory() as session:
+            task = await create_task(
+                session,
+                message.from_user.id,
+                data["recurring_title"],
+                due_at,
+                recurrence_rule=data["recurring_rule"],
+                recurrence_until=until,
+            )
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await send_screen(message, str(exc), reply_markup=tasks_menu_keyboard())
+        return
+    await state.clear()
+    await send_screen(message, f"🔁 Повторяющаяся задача #{task.id} создана: {task.title}.", reply_markup=tasks_menu_keyboard())
