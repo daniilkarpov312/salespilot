@@ -1,7 +1,7 @@
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.filters import Command
+
 from aiogram.types import Message
 from app.bot.keyboards.main import deal_select_keyboard, deal_stage_keyboard
 
@@ -27,7 +27,6 @@ class DealStageForm(StatesGroup):
     reason = State()
 
 
-@router.message(Command("adddeal"))
 @router.message(F.text == "➕ Новая сделка")
 async def add_deal_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
@@ -102,7 +101,6 @@ async def new_deal_amount_handler(message: Message, state: FSMContext) -> None:
     await send_screen(message, f"✅ Сделка #{deal.id} создана: {deal.title} · {int(raw):,} ₽".replace(",", " "))
 
 
-@router.message(Command("deals"))
 @router.message(F.text == "📋 Список сделок")
 async def deals_handler(message: Message) -> None:
     if message.from_user is None:
@@ -123,7 +121,6 @@ async def deals_handler(message: Message) -> None:
     await send_screen(message, "\n".join(lines), reply_markup=deals_menu_keyboard())
 
 
-@router.message(Command("stage"))
 async def update_stage_handler(message: Message) -> None:
     if message.from_user is None:
         return
