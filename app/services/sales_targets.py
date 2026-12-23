@@ -32,6 +32,8 @@ async def set_sales_target(
     if context is None:
         raise ValueError("Сначала выполни /start.")
     actor, membership, organization = context
+    if isinstance(amount_minor, bool) or not isinstance(amount_minor, int):
+        raise ValueError("Сумма плана должна быть целым количеством копеек.")
     if amount_minor < 0 or amount_minor > 100_000_000_000:
         raise ValueError("Проверь сумму плана.")
     target_id = target_telegram_id or telegram_id
