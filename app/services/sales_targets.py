@@ -102,7 +102,7 @@ async def get_sales_target_progress(
     context = await get_active_membership(session, telegram_id)
     if context is None:
         return None
-    actor, membership, organization = context
+    _actor, membership, organization = context
     if target_telegram_id is not None and (
         isinstance(target_telegram_id, bool)
         or not isinstance(target_telegram_id, int)
