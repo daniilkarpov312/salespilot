@@ -25,8 +25,9 @@ def upgrade() -> None:
     columns = {item["name"] for item in inspector.get_columns("activities")}
     missing_deal = "deal_id" not in columns
     missing_task = "task_id" not in columns
+    missing_target = "target_user_id" not in columns
 
-    if bind.dialect.name == "sqlite" and (missing_deal or missing_task):
+    if bind.dialect.name == "sqlite" and (missing_deal or missing_task or missing_target):
         # SQLite cannot ALTER TABLE to add a foreign-key constraint directly.
         # Alembic batch mode safely rebuilds the table and preserves its data.
         with op.batch_alter_table(
@@ -45,6 +46,14 @@ def upgrade() -> None:
                     sa.Column(
                         "task_id", sa.Integer(),
                         sa.ForeignKey("tasks.id", name="fk_activities_task_id_tasks", ondelete="SET NULL"),
+                        nullable=True,
+                    )
+                )
+            if missing_target:
+                batch_op.add_column(
+                    sa.Column(
+                        "target_user_id", sa.Integer(),
+                        sa.ForeignKey("users.id", name="fk_activities_target_user_id_users", ondelete="SET NULL"),
                         nullable=True,
                     )
                 )
@@ -67,12 +76,23 @@ def upgrade() -> None:
                     nullable=True,
                 ),
             )
+        if missing_target:
+            op.add_column(
+                "activities",
+                sa.Column(
+                    "target_user_id", sa.Integer(),
+                    sa.ForeignKey("users.id", ondelete="SET NULL"),
+                    nullable=True,
+                ),
+            )
 
     indexes = {item["name"] for item in sa.inspect(bind).get_indexes("activities")}
     if "ix_activities_deal_id" not in indexes:
         op.create_index("ix_activities_deal_id", "activities", ["deal_id"])
     if "ix_activities_task_id" not in indexes:
         op.create_index("ix_activities_task_id", "activities", ["task_id"])
+    if "ix_activities_target_user_id" not in indexes:
+        op.create_index("ix_activities_target_user_id", "activities", ["target_user_id"])
 
 
 def downgrade() -> None:
@@ -82,10 +102,13 @@ def downgrade() -> None:
         op.drop_index("ix_activities_task_id", table_name="activities")
     if "ix_activities_deal_id" in indexes:
         op.drop_index("ix_activities_deal_id", table_name="activities")
+    if "ix_activities_target_user_id" in indexes:
+        op.drop_index("ix_activities_target_user_id", table_name="activities")
     columns = {item["name"] for item in sa.inspect(bind).get_columns("activities")}
     drop_task = "task_id" in columns
     drop_deal = "deal_id" in columns
-    if bind.dialect.name == "sqlite" and (drop_task or drop_deal):
+    drop_target = "target_user_id" in columns
+    if bind.dialect.name == "sqlite" and (drop_task or drop_deal or drop_target):
         with op.batch_alter_table(
             "activities", recreate="always", naming_convention=NAMING_CONVENTION
         ) as batch_op:
@@ -93,8 +116,12 @@ def downgrade() -> None:
                 batch_op.drop_column("task_id")
             if drop_deal:
                 batch_op.drop_column("deal_id")
+            if drop_target:
+                batch_op.drop_column("target_user_id")
     else:
         if drop_task:
             op.drop_column("activities", "task_id")
         if drop_deal:
             op.drop_column("activities", "deal_id")
+        if drop_target:
+            op.drop_column("activities", "target_user_id")
