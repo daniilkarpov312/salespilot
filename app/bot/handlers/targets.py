@@ -1,7 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
 from aiogram import F, Router
-from aiogram.filters import Command
+
 from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -30,7 +30,6 @@ def _parse_rubles(value: str) -> int:
     return int(amount * 100)
 
 
-@router.message(Command("settarget"))
 async def set_target_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -59,7 +58,6 @@ async def set_target_handler(message: Message) -> None:
     )
 
 
-@router.message(Command("target"))
 async def show_target_handler(message: Message) -> None:
     if message.from_user is None:
         return
