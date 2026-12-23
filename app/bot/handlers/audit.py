@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.filters import Command
+
 from aiogram.types import Message
 
 from app.database.session import SessionFactory
@@ -10,7 +10,6 @@ from app.bot.ui import send_screen
 router = Router(name="audit")
 
 
-@router.message(Command("audit"))
 async def audit_handler(message: Message) -> None:
     if message.from_user is None:
         return
