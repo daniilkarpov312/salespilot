@@ -38,6 +38,9 @@ async def create_task(
     if row is None:
         raise ValueError("Сначала выполните /start.")
     user, membership, _ = row
+    clean_title = title.strip()
+    if not 2 <= len(clean_title) <= 200:
+        raise ValueError("Название задачи должно содержать от 2 до 200 символов.")
     if recurrence_rule not in RECURRENCE_RULES:
         raise ValueError("Повторение может быть daily, weekly или monthly.")
     if recurrence_rule == "none" and recurrence_until is not None:
@@ -59,7 +62,7 @@ async def create_task(
     task = Task(
         organization_id=membership.organization_id,
         owner_user_id=user.id,
-        title=title.strip(),
+        title=clean_title,
         due_at=due_at,
         recurrence_rule=recurrence_rule,
         recurrence_until=recurrence_until,
