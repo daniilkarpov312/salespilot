@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.database.base import Base
 from app.database import models  # noqa: F401
-from app.database.models import Membership, User
+from app.database.models import Activity, Deal, Membership, Task, User
 from app.services.clients import add_client, list_clients, transfer_client
 from app.services.audit import list_audit_events
 from app.services.pipelines import add_pipeline_stage
@@ -86,7 +86,40 @@ async def test_multiple_workspaces_invitation_and_switching():
         with pytest.raises(PermissionError, match="Получателю"):
             await transfer_client(session, owner_tg.id, client.id, staff_tg.id)
         assert await change_member_role(session, owner_tg.id, staff_tg.id, "manager") is True
+        owner_user = (await session.execute(select(User).where(User.telegram_id == owner_tg.id))).scalar_one()
+        deal = Deal(organization_id=team.id, client_id=client.id, owner_user_id=owner_user.id, title="Сделка")
+        open_task = Task(organization_id=team.id, client_id=client.id, owner_user_id=owner_user.id, title="Открытая", status="open")
+        completed_task = Task(organization_id=team.id, client_id=client.id, owner_user_id=owner_user.id, title="Завершённая", status="done")
+        session.add_all([deal, open_task, completed_task])
+        await session.commit()
         assert await transfer_client(session, owner_tg.id, client.id, staff_tg.id) is True
+        staff_user = (await session.execute(select(User).where(User.telegram_id == staff_tg.id))).scalar_one()
+        await session.refresh(deal)
+        await session.refresh(open_task)
+        await session.refresh(completed_task)
+        assert deal.owner_user_id == staff_user.id
+        assert open_task.owner_user_id == staff_user.id
+        assert completed_task.owner_user_id == owner_user.id
+        assert (await session.execute(select(Activity).where(Activity.client_id == client.id, Activity.action == "client.transferred"))).scalar_one_or_none() is not None
+        owner_user = (await session.execute(select(User).where(User.telegram_id == owner_tg.id))).scalar_one()
+        staff_user = (await session.execute(select(User).where(User.telegram_id == staff_tg.id))).scalar_one()
+        open_task = Task(
+            organization_id=team.id, owner_user_id=owner_user.id, client_id=client.id,
+            title="Открытая задача", status="open",
+        )
+        completed_task = Task(
+            organization_id=team.id, owner_user_id=owner_user.id, client_id=client.id,
+            title="Завершённая задача", status="done",
+        )
+        deal = Deal(
+            organization_id=team.id, owner_user_id=owner_user.id, client_id=client.id,
+            title="Сделка по клиенту",
+        )
+        session.add_all([open_task, completed_task, deal])
+        await session.commit()
+        # A second transfer must move linked work as well as the client.
+        assert await transfer_client(session, owner_tg.id, client.id, staff_tg.id) is False
+        assert open_task.owner_user_id == owner_user.id
         staff_clients = await list_clients(session, staff_tg.id)
         assert [item.id for item in staff_clients] == [client.id]
 
