@@ -60,6 +60,12 @@ jobs:
         env:
           DATABASE_URL: sqlite+aiosqlite:///./ci_migrations.db
         run: alembic upgrade head
+      - name: Verify SQLite audit migration rollback and reapply
+        env:
+          DATABASE_URL: sqlite+aiosqlite:///./ci_migrations.db
+        run: |
+          alembic downgrade 0004_bigint_money
+          alembic upgrade head
       - name: Verify application startup migrations
         env:
           BOT_TOKEN: "123456:CI_TEST_TOKEN"
