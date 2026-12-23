@@ -72,6 +72,10 @@ async def delete_incoming_message(message: Message) -> None:
 
 class DeleteIncomingMessageMiddleware:
     async def __call__(self, handler, event: Message, data: dict):
+        # CRM records can contain personal and commercial data. Never process
+        # messages from groups or channels where other members could see replies.
+        if not hasattr(event, "chat") or event.chat.type != "private":
+            return None
         state = data.get("state")
         text = (getattr(event, "text", None) or "").strip()
         is_command = text.startswith("/")
