@@ -104,6 +104,13 @@ async def test_multiple_workspaces_invitation_and_switching():
         await session.commit()
         staff_context = await get_active_membership(session, staff_tg.id)
         staff_context[1].permissions = {
+            "clients.view_own": False,
+            "clients.edit_own": True,
+        }
+        await session.commit()
+        with pytest.raises(PermissionError, match="просмотра и изменения"):
+            await transfer_client(session, owner_tg.id, client.id, staff_tg.id)
+        staff_context[1].permissions = {
             "clients.edit_own": True,
             "deals.view_own": True,
             "deals.edit_own": False,
