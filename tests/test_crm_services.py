@@ -178,12 +178,18 @@ async def test_personal_workspace_client_deal_and_task_flow():
             due_at=datetime(2026, 12, 24, 7, 30, tzinfo=timezone.utc),
         ) is True
         assert await complete_task(session, telegram_user.id, recurring.id) is True
-        next_occurrence = (await list_tasks(session, telegram_user.id))[0]
+        next_occurrence = next(
+            item for item in await list_tasks(session, telegram_user.id)
+            if item.title == recurring.title
+        )
         assert next_occurrence.title == recurring.title
         assert next_occurrence.recurrence_rule == "daily"
         assert next_occurrence.due_at is not None
         assert await complete_task(session, telegram_user.id, next_occurrence.id) is True
-        third_occurrence = (await list_tasks(session, telegram_user.id))[0]
+        third_occurrence = next(
+            item for item in await list_tasks(session, telegram_user.id)
+            if item.title == recurring.title
+        )
         assert await complete_task(session, telegram_user.id, third_occurrence.id) is True
         assert await list_tasks(session, telegram_user.id) == []
         with pytest.raises(ValueError, match="нужны срок"):
