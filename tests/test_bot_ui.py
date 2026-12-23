@@ -5,7 +5,7 @@ import pytest
 
 from aiogram.types import ReplyKeyboardMarkup
 
-from app.bot.keyboards.main import clients_menu_keyboard, import_confirm_keyboard, main_menu_keyboard
+from app.bot.keyboards.main import clients_menu_keyboard, import_confirm_keyboard, import_mapping_keyboard, main_menu_keyboard
 from app.bot.ui import NAVIGATION_BUTTONS, DeleteIncomingMessageMiddleware, PrivateCallbackMiddleware, _screen_messages, _screen_reply_markups, send_screen
 
 
@@ -294,3 +294,8 @@ async def test_deal_stage_back_returns_to_deal_selection(monkeypatch):
     state.clear.assert_not_awaited()
     send.assert_awaited_once()
     assert send.await_args.args[1] == "Выбери сделку:"
+
+
+def test_import_mapping_keyboard_has_cancel_but_no_confirm_action():
+    labels = [button.text for row in import_mapping_keyboard().keyboard for button in row]
+    assert labels == ["❌ Отмена"]
