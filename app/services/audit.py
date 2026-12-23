@@ -18,9 +18,9 @@ async def list_audit_events(
     query = (
         select(Activity, User)
         .join(User, User.id == Activity.actor_user_id)
-        .outerjoin(Client, Client.id == Activity.client_id)
-        .outerjoin(Deal, Deal.id == Activity.deal_id)
-        .outerjoin(Task, Task.id == Activity.task_id)
+        .outerjoin(Client, and_(Client.id == Activity.client_id, Client.organization_id == organization.id))
+        .outerjoin(Deal, and_(Deal.id == Activity.deal_id, Deal.organization_id == organization.id))
+        .outerjoin(Task, and_(Task.id == Activity.task_id, Task.organization_id == organization.id))
         .where(Activity.organization_id == organization.id)
     )
     if client_id is not None:
