@@ -53,7 +53,6 @@ def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]
             if header in aliases:
                 mapping[key] = index
                 break
-    company_profile_columns = "tax_id" in mapping and ("contact" in mapping or "industry" in mapping)
     if "name" not in mapping and "company" in mapping:
         # Accept common B2B spreadsheets where the company column is named simply
         # "Компания" or "Company", without a separate name column.
@@ -70,7 +69,20 @@ def _records_from_rows(rows: Iterable[Iterable[object]]) -> list[dict[str, str]]
         for key in HEADER_ALIASES:
             index = mapping.get(key)
             item[key] = str(values[index] or "").strip() if index is not None and index < len(values) else ""
-        item["type"] = "company" if company_name_column or company_profile_columns or item["type"].lower() in {"company", "компания", "b2b"} or item["company"] else "person"
+        declared_type = item["type"].strip().lower()
+        person_types = {"person", "физлицо", "физическое лицо", "b2c"}
+        company_types = {"company", "компания", "юрлицо", "юридическое лицо", "организация", "b2b"}
+        if declared_type in person_types:
+            item["type"] = "person"
+        elif (
+            company_name_column
+            or declared_type in company_types
+            or bool(item["company"])
+            or bool(item["tax_id"] and (item["contact"] or item["industry"]))
+        ):
+            item["type"] = "company"
+        else:
+            item["type"] = "person"
         item["name"] = name
         item["_line"] = str(line_number)
         result.append(item)
