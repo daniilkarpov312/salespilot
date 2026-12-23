@@ -93,3 +93,15 @@ class DeleteIncomingMessageMiddleware:
             if should_clear_state and defer_state_clear and await state.get_state() == initial_state:
                 await state.clear()
             await delete_incoming_message(event)
+
+
+class PrivateCallbackMiddleware:
+    async def __call__(self, handler, event, data: dict):
+        message = getattr(event, "message", None)
+        chat = getattr(message, "chat", None)
+        if chat is None or chat.type != "private":
+            answer = getattr(event, "answer", None)
+            if answer is not None:
+                await answer()
+            return None
+        return await handler(event, data)
