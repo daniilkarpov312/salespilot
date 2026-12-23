@@ -123,23 +123,12 @@ async def export_clients_handler(message: Message) -> None:
 async def export_clients_xlsx_handler(message: Message) -> None:
     if message.from_user is None:
         return
-    async with SessionFactory() as session:
-        context = await get_active_membership(session, message.from_user.id)
-        if context is None:
-            await send_screen(message, "Сначала открой главное меню.")
-            return
-        user, membership, organization = context
-        if not has_permission(membership, "clients.export"):
-            await send_screen(message, "У тебя нет права экспортировать клиентскую базу.")
-            return
-        query = select(Client).where(
-            Client.organization_id == organization.id,
-            Client.is_archived.is_(False),
-        )
-        if not has_permission(membership, "clients.view_all"):
-            query = query.where(Client.owner_user_id == user.id)
-        result = await session.execute(query.order_by(Client.id))
-        clients = list(result.scalars().all())
+    try:
+        async with SessionFactory() as session:
+            clients = await list_exportable_clients(session, message.from_user.id)
+    except (PermissionError, ValueError) as exc:
+        await send_screen(message, str(exc))
+        return
     file = BufferedInputFile(
         build_clients_xlsx(clients),
         filename="salespilot_clients.xlsx",
