@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.filters import Command
+
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import Message
@@ -19,7 +19,6 @@ class PipelineForm(StatesGroup):
     remove_choice = State()
 
 
-@router.message(Command("stages"))
 @router.message(F.text.in_({"🧭 Воронка продаж", "📋 Этапы воронки"}))
 async def stages_handler(message: Message) -> None:
     if message.from_user is None:
@@ -36,7 +35,6 @@ async def stages_handler(message: Message) -> None:
     await send_screen(message, "\n".join(lines), reply_markup=pipeline_menu_keyboard())
 
 
-@router.message(Command("addstage"))
 async def add_stage_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -53,7 +51,6 @@ async def add_stage_handler(message: Message) -> None:
     await send_screen(message, f"✅ Этап добавлен. Всего этапов: {len(stages)}.")
 
 
-@router.message(Command("removestage"))
 async def remove_stage_handler(message: Message) -> None:
     if message.from_user is None:
         return
