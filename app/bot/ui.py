@@ -59,7 +59,7 @@ async def delete_incoming_message(message: Message) -> None:
 class DeleteIncomingMessageMiddleware:
     async def __call__(self, handler, event: Message, data: dict):
         state = data.get("state")
-        text = (event.text or "").strip()
+        text = (getattr(event, "text", None) or "").strip()
         is_command = text.startswith("/")
         if state is not None and (is_command or text in NAVIGATION_BUTTONS):
             await state.clear()
