@@ -90,8 +90,13 @@ def _records_from_rows(
             index = mapping.get(key)
             item[key] = str(values[index] or "").strip() if index is not None and index < len(values) else ""
         declared_type = item["type"].strip().lower()
-        person_types = {"person", "физлицо", "физическое лицо", "b2c"}
-        company_types = {"company", "компания", "юрлицо", "юридическое лицо", "организация", "b2b"}
+        person_types = {"person", "физлицо", "физическое лицо", "b2c", "individual", "individual person"}
+        company_types = {
+            "company", "компания", "юрлицо", "юридическое лицо", "организация",
+            "b2b", "business", "legal entity",
+        }
+        if declared_type and declared_type not in person_types | company_types:
+            raise ValueError(f"Строка {line_number}: неизвестный тип клиента «{item['type']}».")
         if declared_type in person_types:
             item["type"] = "person"
         elif (
