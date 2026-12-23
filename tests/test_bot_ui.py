@@ -74,21 +74,20 @@ async def test_general_navigation_clears_form_before_opening_another_section():
 
 
 @pytest.mark.asyncio
-async def test_stateful_back_button_runs_handler_before_form_cleanup():
+async def test_stateful_back_handler_owns_fsm_transition():
     event = SimpleNamespace(chat=SimpleNamespace(type="private"), text="⬅️ К выбору сделки", delete=AsyncMock())
-    calls = []
-    state = SimpleNamespace(clear=AsyncMock(side_effect=lambda: calls.append("clear")))
+    state = SimpleNamespace(clear=AsyncMock(), set_state=AsyncMock())
 
     async def handler(_event, _data):
-        calls.append("handler")
+        await state.set_state("previous_step")
         return "back"
 
     middleware = DeleteIncomingMessageMiddleware()
     result = await middleware(handler, event, {"state": state})
 
     assert result == "back"
-    assert calls == ["handler", "clear"]
-    state.clear.assert_awaited_once()
+    state.set_state.assert_awaited_once_with("previous_step")
+    state.clear.assert_not_awaited()
 
 
 @pytest.mark.asyncio
