@@ -14,6 +14,7 @@ salespilot.db
 *.log
 
 # Local databases, SQLite sidecars and backups
+*.db
 *.db-*
 *.sqlite
 *.sqlite3
