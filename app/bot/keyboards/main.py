@@ -138,8 +138,17 @@ def template_menu_keyboard() -> ReplyKeyboardMarkup:
 def pipeline_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📋 Этапы воронки", "➕ Добавить этап"],
-        ["➖ Удалить этап", "⬅️ К сделкам"],
+        ["↕️ Порядок этапов", "➖ Удалить этап"],
+        ["⬅️ К сделкам"],
     ], "Настройка воронки")
+
+
+def pipeline_reorder_keyboard(items: list[tuple[str, str]]) -> ReplyKeyboardMarkup:
+    rows = []
+    for key, label in items:
+        rows.append([f"⬆️ {label} · {key}", f"⬇️ {label} · {key}"])
+    rows.append(["⬅️ К воронке"])
+    return _keyboard(rows, "Переместите этап выше или ниже")
 
 
 def template_items_keyboard(items: list[tuple[int, str]], action: str = "open") -> ReplyKeyboardMarkup:
