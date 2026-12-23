@@ -83,6 +83,9 @@ async def test_multiple_workspaces_invitation_and_switching():
 
         await switch_organization(session, owner_tg.id, team.id)
         client = await add_client(session, owner_tg.id, "Передаваемый клиент", "+79995550000")
+        with pytest.raises(PermissionError, match="Получателю"):
+            await transfer_client(session, owner_tg.id, client.id, staff_tg.id)
+        assert await change_member_role(session, owner_tg.id, staff_tg.id, "manager") is True
         assert await transfer_client(session, owner_tg.id, client.id, staff_tg.id) is True
         staff_clients = await list_clients(session, staff_tg.id)
         assert [item.id for item in staff_clients] == [client.id]
