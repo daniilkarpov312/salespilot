@@ -194,12 +194,16 @@ async def update_task(
         task.recurrence_rule = "none"
         task.recurrence_until = None
     elif due_at is not None:
-        if (
-            task.recurrence_rule != "none"
-            and task.recurrence_until is not None
-            and due_at.date() > task.recurrence_until
-        ):
-            raise ValueError("Новый срок повторяющейся задачи не может быть позже даты окончания повторения.")
+        if task.recurrence_rule != "none" and task.recurrence_until is not None:
+            local_due = due_at
+            if local_due.tzinfo is None:
+                local_due = local_due.replace(tzinfo=timezone.utc)
+            try:
+                local_due_date = local_due.astimezone(ZoneInfo(user.timezone or "UTC")).date()
+            except ZoneInfoNotFoundError:
+                local_due_date = local_due.astimezone(timezone.utc).date()
+            if local_due_date > task.recurrence_until:
+                raise ValueError("Новый срок повторяющейся задачи не может быть позже даты окончания повторения.")
         task.due_at = due_at
         # A previously sent reminder belongs to the old deadline. Rescheduling
         # must make the task eligible for a reminder at its new deadline.
