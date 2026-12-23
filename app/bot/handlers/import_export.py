@@ -34,6 +34,15 @@ async def import_help_handler(message: Message) -> None:
 async def import_document_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None or message.document is None:
         return
+    await state.clear()
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, message.from_user.id)
+        if context is None:
+            await send_screen(message, "Сначала открой SalesPilot кнопкой «Начать».")
+            return
+        if not has_permission(context[1], "clients.import"):
+            await send_screen(message, "У твоей роли нет права импортировать клиентскую базу.")
+            return
     document = message.document
     filename = document.file_name or ""
     if not filename.lower().endswith((".xlsx", ".csv")):
