@@ -17,30 +17,30 @@
 - [x] Archive and restore clients
 - [x] Transfer clients with active deals and open tasks while preserving closed-deal ownership
 - [x] Create and list deals linked to clients
-- [x] Organization-specific configurable pipeline stages
+- [x] Organization-specific configurable pipeline stages and safe stage reordering
 - [x] Update deal stage and require lost reason
 - [x] Track successful deal close timestamps
 - [x] Create, list, edit and complete tasks with editable deadlines and bounded daily/weekly/monthly recurrence
 - [x] Task deadlines, user timezone and scheduled Telegram reminders
 - [x] Configurable daily digest per user
-- [x] Personal/team-scoped dashboard analytics
+- [x] Personal/team-scoped dashboard analytics with permission-scoped stage funnel
 - [x] Monthly sales targets and actual close progress
 - [x] Organization message templates with role checks
 - [x] Basic activity log entries for organization/invitation/client/deal/task/membership/template/pipeline events
-- [x] Permission-protected organization audit log command
+- [x] Permission-protected organization audit log with client/deal/task record-level visibility
 - [x] Offline sales objection playbook for common objections
 - [x] SQLite online backup utility with integrity check
-- [x] CSV/XLSX import parsing, preview, confirmation and duplicate detection by normalized phone and tax ID
+- [x] CSV/XLSX import parsing, preview, confirmation, manual field mapping and duplicate detection by normalized phone and tax ID
 - [x] CSV and XLSX client export with permission and row-level visibility checks
 - [x] Alembic baseline and backward-compatible upgrade migrations (including legacy database verification)
 - [x] GitHub Actions compile, Ruff, app import smoke test, pytest, startup migration, fresh database and legacy upgrade validation
 - [x] Automated service, import/export, permission, organization, pipeline, audit and backup tests
 
 ## Remaining for full SalesPilot 1.0
-- [ ] Configurable import field mapping
-- [ ] Multiple pipelines, stage reordering and required fields per stage
-- [ ] Broader audit coverage and organization security settings
-- [ ] More complete sales analytics, conversion funnels and team-level targets
+- [ ] Import mapping presets and saved column profiles (manual field mapping is implemented)
+- [ ] Multiple pipelines and required fields per stage (single pipeline per organization with stage reordering is implemented)
+- [ ] Further audit coverage and organization security settings (client/deal/task row-level audit visibility is implemented)
+- [ ] More advanced time-based conversion analytics and team-level reports (stage funnel and individual/team monthly targets are implemented)
 - [ ] Expanded industry-specific objection handling and sales helper library
 - [ ] Automated scheduled backups and tested restore procedure for production databases
 - [ ] Production deployment, monitoring and end-to-end acceptance tests
