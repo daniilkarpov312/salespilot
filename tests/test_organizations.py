@@ -116,8 +116,8 @@ async def test_multiple_workspaces_invitation_and_switching():
         staff_clients = await list_clients(session, staff_tg.id)
         assert [item.id for item in staff_clients] == [client.id]
 
-        # Removing a team member revokes membership only; it must not delete
-        # the user's account or rewrite the CRM ownership/history.
+        # Removing a team member revokes membership without deleting the account;
+        # active work is reassigned while completed history is preserved.
         assert await remove_member(session, owner_tg.id, staff_tg.id) is True
         removed_membership = (await session.execute(
             select(Membership).where(
