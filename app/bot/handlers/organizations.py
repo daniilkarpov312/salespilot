@@ -24,11 +24,9 @@ class OrganizationForm(StatesGroup):
 async def create_org_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
-    name = (message.text or "").partition(" ")[2].strip()
-    if not name:
-        await state.set_state(OrganizationForm.create_name)
-        await send_screen(message, "Напиши название нового рабочего пространства.", reply_markup=organization_menu_keyboard())
-        return
+    await state.set_state(OrganizationForm.create_name)
+    await send_screen(message, "Напиши название нового рабочего пространства.", reply_markup=organization_menu_keyboard())
+    return
     try:
         async with SessionFactory() as session:
             organization = await create_organization(session, message.from_user.id, name)
@@ -47,7 +45,7 @@ async def list_orgs_handler(message: Message) -> None:
     async with SessionFactory() as session:
         organizations = await list_user_organizations(session, message.from_user.id)
     if not organizations:
-        await send_screen(message, "Рабочие пространства не найдены. Сначала открой главное меню.", reply_markup=more_menu_keyboard())
+        await send_screen(message, "Рабочие пространства не найдены. Сначала открой главное меню.", reply_markup=organization_menu_keyboard())
         return
     lines = ["🏢 Твои рабочие пространства:"]
     for organization, membership, active_id in organizations:
