@@ -6,13 +6,13 @@ from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import BufferedInputFile, Message
-from sqlalchemy import select
 
 from app.bot.keyboards.main import import_confirm_keyboard, more_menu_keyboard
-from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
-from app.services.import_export import (\n    build_clients_xlsx, import_clients, list_exportable_clients, parse_client_file, safe_csv_cell,\n)
+from app.services.import_export import (
+    build_clients_xlsx, import_clients, list_exportable_clients, parse_client_file, safe_csv_cell,
+)
 from app.services.permissions import has_permission
 
 from app.bot.ui import send_screen
