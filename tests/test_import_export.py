@@ -48,6 +48,12 @@ def test_reject_csv_without_name_column():
         parse_client_file("clients.csv", b"Phone,Email\n123,a@b.com\n")
 
 
+def test_reject_unknown_client_type_in_import_file():
+    data = "Имя;Тип\\nИван Петров;enterprise\\n".encode()
+    with pytest.raises(ValueError, match="неизвестный тип клиента"):
+        parse_client_file("clients.csv", data)
+
+
 def test_reject_unsupported_file():
     with pytest.raises(ValueError, match="только файлы"):
         parse_client_file("clients.txt", b"hello")
