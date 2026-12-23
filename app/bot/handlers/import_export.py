@@ -130,7 +130,7 @@ async def start_import_mapping_handler(message: Message, state: FSMContext) -> N
 @router.message(ImportState.mapping, F.text == "❌ Отмена")
 async def cancel_import_mapping_handler(message: Message, state: FSMContext) -> None:
     await state.clear()
-    await send_screen(message, "Импорт отменён.")
+    await send_screen(message, "Импорт отменён.", reply_markup=more_menu_keyboard())
 
 
 @router.message(ImportState.mapping)
@@ -155,7 +155,7 @@ async def import_mapping_handler(message: Message, state: FSMContext) -> None:
         return
     except Exception:
         await state.clear()
-        await send_screen(message, "Не удалось повторно загрузить файл. Пришли его ещё раз.")
+        await send_screen(message, "Не удалось повторно загрузить файл. Пришли его ещё раз.", reply_markup=more_menu_keyboard())
         return
     await _show_import_preview(message, state, rows)
 
@@ -171,10 +171,10 @@ async def confirm_import_handler(message: Message, state: FSMContext) -> None:
             imported, skipped = await import_clients(session, message.from_user.id, rows)
     except (ValueError, PermissionError) as exc:
         await state.clear()
-        await send_screen(message, str(exc))
+        await send_screen(message, str(exc), reply_markup=more_menu_keyboard())
         return
     await state.clear()
-    await send_screen(message, f"✅ Импорт завершён. Добавлено: {imported}. Пропущено дубликатов: {skipped}.")
+    await send_screen(message, f"✅ Импорт завершён. Добавлено: {imported}. Пропущено дубликатов: {skipped}.", reply_markup=more_menu_keyboard())
 
 
 @router.message(ImportState.confirm, F.text == "❌ Отмена")
