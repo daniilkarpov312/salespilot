@@ -275,6 +275,7 @@ async def remove_member(
             organization_id=organization.id,
             actor_user_id=actor.id,
             client_id=deal.client_id,
+            deal_id=deal.id,
             action="deal.reassigned_after_member_removal",
             details=f"Сделка #{deal.id} переназначена владельцу после отключения сотрудника {target_telegram_id}; прежний ответственный ID {previous_owner_id}",
         ))
@@ -292,6 +293,7 @@ async def remove_member(
             organization_id=organization.id,
             actor_user_id=actor.id,
             client_id=task.client_id,
+            task_id=task.id,
             action="task.reassigned_after_member_removal",
             details=f"Задача #{task.id} переназначена владельцу после отключения сотрудника {target_telegram_id}; прежний ответственный ID {previous_owner_id}",
         ))
