@@ -33,7 +33,7 @@ async def stages_handler(message: Message) -> None:
     lines.extend(f"• {item['key']} — {item['label']}" for item in stages)
     lines.append("")
     lines.append("")
-    await send_screen(message, "\n".join(lines), reply_markup=deals_menu_keyboard())
+    await send_screen(message, "\n".join(lines), reply_markup=pipeline_menu_keyboard())
 
 
 @router.message(Command("addstage"))
