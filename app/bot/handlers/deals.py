@@ -3,6 +3,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.filters import Command
 from aiogram.types import Message
+from app.bot.keyboards.main import deal_select_keyboard, deal_stage_keyboard
 
 from app.bot.keyboards.main import deals_menu_keyboard
 from app.database.session import SessionFactory
@@ -18,6 +19,12 @@ class NewDealForm(StatesGroup):
     client_id = State()
     title = State()
     amount = State()
+
+
+class DealStageForm(StatesGroup):
+    deal = State()
+    stage = State()
+    reason = State()
 
 
 @router.message(Command("adddeal"))
@@ -134,3 +141,100 @@ async def update_stage_handler(message: Message) -> None:
         await send_screen(message, str(exc))
         return
     await send_screen(message, "Этап сделки обновлён." if changed else "Сделка не найдена или нет доступа.")
+
+
+@router.message(F.text == "🔄 Изменить этап сделки")
+async def start_stage_change(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        deals = await list_deals(session, message.from_user.id)
+    if not deals:
+        await send_screen(message, "Нет сделок для изменения.", reply_markup=deals_menu_keyboard())
+        return
+    await state.set_state(DealStageForm.deal)
+    await send_screen(
+        message,
+        "Выбери сделку, для которой нужно изменить этап:",
+        reply_markup=deal_select_keyboard([(deal.id, deal.title) for deal in deals]),
+    )
+
+
+@router.message(DealStageForm.deal, F.text.startswith("💼 "))
+async def choose_deal_for_stage(message: Message, state: FSMContext) -> None:
+    import re
+    match = re.search(r"#(\d+)$", message.text or "")
+    if not match or message.from_user is None:
+        await send_screen(message, "Не удалось определить сделку. Выбери её из списка.")
+        return
+    deal_id = int(match.group(1))
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, message.from_user.id)
+    if context is None:
+        await state.clear()
+        await send_screen(message, "Рабочее пространство не найдено.")
+        return
+    stages = context[2].pipeline_stages or []
+    await state.update_data(deal_id=deal_id)
+    await state.set_state(DealStageForm.stage)
+    await send_screen(
+        message,
+        "Выбери новый этап сделки:",
+        reply_markup=deal_stage_keyboard([(item["key"], item["label"]) for item in stages]),
+    )
+
+
+@router.message(DealStageForm.stage, F.text.startswith("➡️ "))
+async def choose_stage_for_deal(message: Message, state: FSMContext) -> None:
+    raw = (message.text or "").rsplit(" · ", 1)
+    if len(raw) != 2:
+        await send_screen(message, "Не удалось определить этап. Выбери его из списка.")
+        return
+    stage_key = raw[1].strip()
+    await state.update_data(stage_key=stage_key)
+    if stage_key == "lost":
+        await state.set_state(DealStageForm.reason)
+        await send_screen(message, "Укажи причину отказа. Это поможет анализировать потери.")
+        return
+    await _save_deal_stage(message, state, None)
+
+
+async def _save_deal_stage(message: Message, state: FSMContext, reason: str | None) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    try:
+        async with SessionFactory() as session:
+            changed = await update_deal_stage(
+                session,
+                message.from_user.id,
+                int(data["deal_id"]),
+                str(data["stage_key"]),
+                reason,
+            )
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await send_screen(message, str(exc), reply_markup=deals_menu_keyboard())
+        return
+    await state.clear()
+    await send_screen(
+        message,
+        "Этап сделки обновлён." if changed else "Сделка не найдена или нет доступа.",
+        reply_markup=deals_menu_keyboard(),
+    )
+
+
+@router.message(DealStageForm.reason)
+async def deal_lost_reason_input(message: Message, state: FSMContext) -> None:
+    reason = (message.text or "").strip()
+    if not reason:
+        await send_screen(message, "Напиши короткую причину отказа.")
+        return
+    await _save_deal_stage(message, state, reason)
+
+
+@router.message(DealStageForm.deal, F.text == "⬅️ К сделкам")
+@router.message(DealStageForm.stage, F.text == "⬅️ К выбору сделки")
+async def cancel_stage_change(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
