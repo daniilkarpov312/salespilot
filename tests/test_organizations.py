@@ -329,8 +329,8 @@ async def test_client_audit_history_respects_client_visibility():
         assert await add_client_note(session, staff_tg.id, staff_client.id, "Заметка сотрудника")
         owner_deal = await create_deal(session, owner_tg.id, owner_client.id, "Сделка владельца", 10000)
         staff_deal = await create_deal(session, staff_tg.id, staff_client.id, "Сделка сотрудника", 20000)
-        owner_task = await create_task(session, owner_tg.id, "Задача владельца", client_id=owner_client.id)
-        staff_task = await create_task(session, staff_tg.id, "Задача сотрудника", client_id=staff_client.id)
+        owner_task = await create_task(session, owner_tg.id, "Задача владельца")
+        staff_task = await create_task(session, staff_tg.id, "Задача сотрудника")
 
         staff_context = await get_active_membership(session, staff_tg.id)
         staff_context[1].permissions = {
