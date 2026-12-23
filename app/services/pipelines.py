@@ -58,8 +58,8 @@ async def remove_pipeline_stage(session: AsyncSession, telegram_id: int, key: st
     if not has_permission(membership, "pipelines.manage"):
         raise PermissionError("Только владелец или администратор может менять этапы воронки.")
     key = key.strip().lower()
-    if key in {"won", "lost"}:
-        raise ValueError("Системные этапы «Успешно» и «Проиграно» удалить нельзя.")
+    if key in {"new", "won", "lost"}:
+        raise ValueError("Системные этапы «Новый», «Успешно» и «Проиграно» удалить нельзя.")
     stages = list(organization.pipeline_stages or [])
     if not any(item.get("key") == key for item in stages):
         return False
