@@ -131,3 +131,8 @@ async def technique_detail(message: Message) -> None:
 @router.message(F.text == "⬅️ К продажам")
 async def back_to_sales(message: Message) -> None:
     await send_screen(message, "🎯 Инструменты продаж", reply_markup=sales_menu_keyboard())
+
+
+@router.message(F.text == "⬅️ К сделкам")
+async def back_to_deals(message: Message) -> None:
+    await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
