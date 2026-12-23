@@ -239,7 +239,9 @@ async def transfer_client(
     )).first()
     if target_row is None:
         raise ValueError("Получатель не состоит в этой организации.")
-    target_user, _ = target_row
+    target_user, target_membership = target_row
+    if not (has_permission(target_membership, "clients.edit_own") or has_permission(target_membership, "clients.edit_all")):
+        raise PermissionError("Получателю нельзя назначить клиента: у него нет права работать с карточками клиентов.")
     client_query = select(Client).where(
         Client.id == client_id,
         Client.organization_id == organization.id,
@@ -252,6 +254,9 @@ async def transfer_client(
         return False
     previous_owner_id = client.owner_user_id
     client.owner_user_id = target_user.id
+    if previous_owner_id != target_user.id:
+        # A pending reminder follows the client to the new responsible manager.
+        client.contact_reminded_at = None
     related_deals = await session.execute(
         select(Deal).where(Deal.organization_id == organization.id, Deal.client_id == client.id)
     )
