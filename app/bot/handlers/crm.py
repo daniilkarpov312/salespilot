@@ -305,7 +305,7 @@ async def _client_card_keyboard_for_user(
     )
     can_archive = (
         has_permission(membership, "clients.archive")
-        and (owns_client or has_permission(membership, "clients.view_all"))
+        and (owns_client or has_permission(membership, "clients.edit_all"))
     )
     return _client_card_keyboard(
         client.id,
@@ -624,10 +624,17 @@ async def archived_clients_handler(message: Message) -> None:
     if not clients:
         await send_screen(message, "Архив пуст или у тебя нет доступа.", reply_markup=clients_menu_keyboard())
         return
-    rows = [[InlineKeyboardButton(
-        text=f"↩️ Восстановить #{client.id} · {client.name[:35]}",
-        callback_data=f"client:restore:{client.id}",
-    )] for client in clients]
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, message.from_user.id)
+    can_archive_all = bool(context and has_permission(context[1], "clients.edit_all"))
+    rows = []
+    for client in clients:
+        owns_client = bool(context and client.owner_user_id == context[0].id)
+        if has_permission(context[1], "clients.archive") and (owns_client or can_archive_all):
+            rows.append([InlineKeyboardButton(
+                text=f"↩️ Восстановить #{client.id} · {client.name[:35]}",
+                callback_data=f"client:restore:{client.id}",
+            )])
     rows.append([InlineKeyboardButton(
         text="⬅️ К клиентам", callback_data="client:back:0",
     )])
