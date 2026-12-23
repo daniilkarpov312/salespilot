@@ -450,7 +450,7 @@ async def test_dashboard_analytics_respects_client_deal_and_task_visibility():
 
     async with factory() as session:
         await get_or_create_user(session, owner_tg)
-        team = await create_organization(session, owner_tg.id, "Аналитика и доступ")
+        await create_organization(session, owner_tg.id, "Аналитика и доступ")
         invitation = await create_invitation(session, owner_tg.id, "manager")
         await accept_invitation(session, staff_tg, invitation.token)
         staff_context = await get_active_membership(session, staff_tg.id)
