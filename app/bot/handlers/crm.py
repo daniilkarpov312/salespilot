@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.filters import Command
+
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
@@ -57,14 +57,12 @@ class ClientFollowupForm(StatesGroup):
     value = State()
 
 
-@router.message(Command("addclient"))
 @router.message(F.text.in_({"➕ Добавить", "➕ Добавить клиента"}))
 async def add_client_start(message: Message, state: FSMContext) -> None:
     await state.set_state(ClientForm.name)
     await send_screen(message, "Как зовут клиента? Для добавления компании вернись в раздел клиентов и выбери «Добавить компанию». ", reply_markup=clients_menu_keyboard())
 
 
-@router.message(Command("addcompany"))
 @router.message(F.text == "🏢 Добавить компанию")
 async def add_company_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
@@ -170,7 +168,6 @@ async def add_client_phone(message: Message, state: FSMContext) -> None:
     )
 
 
-@router.message(Command("clients"))
 @router.message(F.text.in_({"👥 Клиенты", "📋 Список клиентов"}))
 async def clients_handler(message: Message) -> None:
     if message.from_user is None:
@@ -193,7 +190,6 @@ async def clients_handler(message: Message) -> None:
     )
 
 
-@router.message(Command("client"))
 async def client_detail_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -543,7 +539,6 @@ async def client_note_value_handler(message: Message, state: FSMContext) -> None
         )
 
 
-@router.message(Command("editclient"))
 async def edit_client_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -563,7 +558,6 @@ async def edit_client_handler(message: Message) -> None:
     await send_screen(message, "✅ Карточка обновлена." if changed else "Клиент не найден или нет доступа.")
 
 
-@router.message(Command("note"))
 async def add_note_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -581,7 +575,6 @@ async def add_note_handler(message: Message) -> None:
     await send_screen(message, "📝 Заметка сохранена." if saved else "Клиент не найден или нет доступа.")
 
 
-@router.message(Command("notes"))
 @router.message(F.text == "📝 Заметки")
 async def list_notes_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
@@ -651,7 +644,6 @@ async def archived_clients_handler(message: Message) -> None:
     )
 
 
-@router.message(Command("filter"))
 async def filter_clients_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -699,7 +691,6 @@ async def filter_clients_handler(message: Message) -> None:
     await send_screen(message, "\n".join(lines))
 
 
-@router.message(Command("search"))
 @router.message(F.text == "🔎 Поиск клиента")
 async def search_clients_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
@@ -760,7 +751,6 @@ async def _send_client_search_results(message: Message, term: str) -> None:
     )
 
 
-@router.message(Command("transfer"))
 async def transfer_client_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -779,8 +769,6 @@ async def transfer_client_handler(message: Message) -> None:
     await send_screen(message, "✅ Клиент и связанные активные сделки/задачи переданы." if transferred else "Клиент не найден или нет доступа.")
 
 
-@router.message(Command("archive"))
-@router.message(Command("restore"))
 async def archive_restore_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -801,7 +789,6 @@ async def archive_restore_handler(message: Message) -> None:
     )
 
 
-@router.message(Command("cancel"))
 async def cancel_handler(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(message, "Действие отменено.", reply_markup=main_menu_keyboard())
