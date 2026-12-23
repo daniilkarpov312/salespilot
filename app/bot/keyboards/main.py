@@ -98,6 +98,13 @@ def team_confirm_keyboard() -> ReplyKeyboardMarkup:
     ], "Подтвердите действие")
 
 
+def import_confirm_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["✅ Подтвердить импорт"],
+        ["❌ Отмена"],
+    ], "Подтвердите импорт клиентов")
+
+
 def analytics_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📊 Общая аналитика", "🎯 Мой план"],
