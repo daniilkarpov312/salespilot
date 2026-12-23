@@ -5,7 +5,7 @@ from aiogram.types import Message
 
 from app.bot.keyboards.main import more_menu_keyboard
 from app.database.session import SessionFactory
-from app.services.accounts import create_invitation, create_organization, list_user_organizations, switch_organization
+from app.services.accounts import create_organization, list_user_organizations, switch_organization
 
 from app.bot.ui import send_screen
 
@@ -59,20 +59,3 @@ async def switch_org_handler(message: Message, state: FSMContext) -> None:
         await state.clear()
     await send_screen(message, "Рабочее пространство переключено." if changed else "Организация не найдена или нет доступа.", reply_markup=more_menu_keyboard())
 
-
-async def invite_handler(message: Message) -> None:
-    if message.from_user is None:
-        return
-    role = (message.text or "").partition(" ")[2].strip().lower() or "manager"
-    try:
-        async with SessionFactory() as session:
-            invitation = await create_invitation(session, message.from_user.id, role)
-        bot_user = await message.bot.get_me()
-    except (ValueError, PermissionError) as exc:
-        await send_screen(message, str(exc))
-        return
-    link = f"https://t.me/{bot_user.username}?start=invite_{invitation.token}"
-    await send_screen(message, 
-        f"Приглашение создано на 7 дней. Роль: {role}.\n"
-        "Отправь эту ссылку сотруднику:\n" + link
-    )
