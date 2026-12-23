@@ -12,7 +12,7 @@ from app.services.import_export import import_clients
 from app.services.analytics import get_dashboard_stats
 from app.services.clients import (
     add_client, add_client_note, get_client, list_client_notes, list_clients,
-    set_client_archived, set_client_followup, update_client_field,
+    list_client_activity, set_client_archived, set_client_followup, update_client_field,
 )
 from app.services.deals import create_deal, list_deals, update_deal_stage
 from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, remove_pipeline_stage
@@ -160,5 +160,47 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert any(item.name == "Новый импортированный клиент" for item in await list_clients(session, telegram_user.id))
         audit = await list_audit_events(session, telegram_user.id)
         assert any(event.action == "client.note" for event, _actor in audit)
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_records_are_isolated_between_personal_workspaces():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    owner_a = SimpleNamespace(id=777101, username="owner_a", first_name="А")
+    owner_b = SimpleNamespace(id=777102, username="owner_b", first_name="Б")
+
+    async with factory() as session:
+        await get_or_create_user(session, owner_a)
+        await get_or_create_user(session, owner_b)
+
+        client_b = await add_client(session, owner_b.id, "Чужой клиент", "+79990000102")
+        deal_b = await create_deal(session, owner_b.id, client_b.id, "Чужая сделка", 50000)
+        task_b = await create_task(session, owner_b.id, "Чужая задача")
+
+        # A guessed or forwarded database ID must never cross workspace boundaries.
+        assert await get_client(session, owner_a.id, client_b.id) is None
+        assert await list_client_notes(session, owner_a.id, client_b.id) == []
+        assert await list_client_activity(session, owner_a.id, client_b.id) == []
+        assert await update_client_field(session, owner_a.id, client_b.id, "phone", "+79990000999") is False
+        assert await add_client_note(session, owner_a.id, client_b.id, "Попытка доступа") is False
+        assert await set_client_archived(session, owner_a.id, client_b.id, True) is False
+
+        with pytest.raises(ValueError, match="Клиент не найден"):
+            await create_deal(session, owner_a.id, client_b.id, "Поддельная сделка", 10000)
+        assert await list_deals(session, owner_a.id) == []
+        assert await update_deal_stage(session, owner_a.id, deal_b.id, "won") is False
+
+        assert await list_tasks(session, owner_a.id) == []
+        assert await complete_task(session, owner_a.id, task_b.id) is False
+        assert await update_task(session, owner_a.id, task_b.id, title="Подмена задачи") is False
+
+        # The original owner retains access and the attempted operations changed nothing.
+        assert (await get_client(session, owner_b.id, client_b.id)).phone == "+79990000102"
+        assert (await list_deals(session, owner_b.id))[0].id == deal_b.id
+        assert (await list_tasks(session, owner_b.id))[0].id == task_b.id
 
     await engine.dispose()
