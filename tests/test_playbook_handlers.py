@@ -88,10 +88,10 @@ def test_client_card_keyboard_exposes_compact_actions():
     keyboard = _client_card_keyboard(42)
     labels = [button.text for row in keyboard.inline_keyboard for button in row]
     callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
-    assert labels == ["✏️ Редактировать", "📝 Добавить заметку", "📚 История", "📒 Заметки", "🗂 В архив", "⬅️ К списку клиентов"]
+    assert labels == ["✏️ Редактировать", "📝 Добавить заметку", "📚 История", "📒 Заметки", "🗂 В архив", "📅 Запланировать контакт", "⬅️ К списку клиентов"]
     assert callbacks == [
         "client:edit:42", "client:note:42", "client:history:42",
-        "client:notes:42", "client:archive:42", "client:back:0",
+        "client:notes:42", "client:archive:42", "client:followup:42", "client:back:0",
     ]
 
     archived = _client_card_keyboard(42, archived=True)
