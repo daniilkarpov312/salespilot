@@ -33,6 +33,27 @@ async def get_dashboard_stats(session: AsyncSession, telegram_id: int) -> dict |
     deals_count = await session.scalar(
         select(func.count()).select_from(Deal).where(*deal_filter)
     )
+    funnel_result = await session.execute(
+        select(
+            Deal.stage,
+            func.count(),
+            func.coalesce(func.sum(Deal.amount_minor), 0),
+        ).where(*deal_filter).group_by(Deal.stage)
+    )
+    funnel_totals = {
+        key: {"count": count, "amount": amount}
+        for key, count, amount in funnel_result.all()
+    }
+    funnel = [
+        {
+            "key": item["key"],
+            "label": item["label"],
+            "count": funnel_totals.get(item["key"], {}).get("count", 0),
+            "amount": (funnel_totals.get(item["key"], {}).get("amount", 0) or 0) / 100,
+        }
+        for item in (organization.pipeline_stages or [])
+    ]
+
     won_filter = [*deal_filter, Deal.stage == "won"]
     won_count = await session.scalar(
         select(func.count()).select_from(Deal).where(*won_filter)
@@ -71,6 +92,7 @@ async def get_dashboard_stats(session: AsyncSession, telegram_id: int) -> dict |
         "organization": organization.name,
         "clients": clients_count or 0,
         "deals": deals_count or 0,
+        "funnel": funnel,
         "won": won_count or 0,
         "won_amount": (won_sum or 0) / 100,
         "conversion": conversion,
