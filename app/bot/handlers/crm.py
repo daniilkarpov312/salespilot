@@ -4,6 +4,8 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy import select
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard, more_menu_keyboard
 from app.database.models import Client
@@ -11,7 +13,7 @@ from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.analytics import get_dashboard_stats
 from app.services.clients import (
-    add_client, add_client_note, get_client, list_archived_clients, list_client_activity, list_client_notes,
+    add_client, add_client_note, get_client, set_client_followup, list_archived_clients, list_client_activity, list_client_notes,
     list_clients, set_client_archived, transfer_client, update_client_field,
 )
 from app.services.permissions import has_permission
@@ -43,6 +45,10 @@ class ClientEditForm(StatesGroup):
 
 
 class ClientNoteForm(StatesGroup):
+    value = State()
+
+
+class ClientFollowupForm(StatesGroup):
     value = State()
 
 
@@ -216,7 +222,8 @@ def _client_card_text(client: Client) -> str:
         f"Контакт: {client.contact_name or '—'}\nИНН: {client.tax_id or '—'}\n"
         f"Адрес: {client.address or '—'}\nСфера: {client.industry or '—'}\n"
         f"Источник: {client.source or '—'}\nГород: {client.city or '—'}\n"
-        f"Комментарий: {client.comment or '—'}\nСтатус: {client.status}"
+        f"Комментарий: {client.comment or '—'}\nСтатус: {client.status}\n"
+        f"Следующий контакт: {client.next_contact_at.strftime('%d.%m.%Y %H:%M UTC') if client.next_contact_at else 'не запланирован'}"
     )
 
 
@@ -251,6 +258,7 @@ def _client_card_keyboard(client_id: int, archived: bool = False) -> InlineKeybo
         ],
         [InlineKeyboardButton(text="📒 Заметки", callback_data=f"client:notes:{client_id}")],
         [archive_button],
+        [InlineKeyboardButton(text="📅 Запланировать контакт", callback_data=f"client:followup:{client_id}")],
         [InlineKeyboardButton(text="⬅️ К списку клиентов", callback_data="client:back:0")],
     ])
 
@@ -271,7 +279,7 @@ def _parse_client_callback(data: str) -> tuple[str, int, str | None] | None:
         if len(parts) != 4 or parts[3] not in allowed:
             return None
         return action, int(parts[2]), parts[3]
-    if len(parts) != 3 or action not in {"open", "edit", "note", "notes", "history", "archive", "restore"}:
+    if len(parts) != 3 or action not in {"open", "edit", "note", "notes", "history", "archive", "restore", "followup"}:
         return None
     return action, int(parts[2]), None
 
@@ -316,6 +324,12 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
             callback.message, "\n".join(lines),
             reply_markup=_client_list_keyboard(clients),
         )
+        return
+    if action == "followup":
+        await state.update_data(client_id=client_id)
+        await state.set_state(ClientFollowupForm.value)
+        await send_screen(callback.message, "Укажи дату и время следующего контакта в формате YYYY-MM-DD HH:MM (по твоему часовому поясу). Чтобы убрать напоминание, отправь «—».", reply_markup=_client_return_keyboard(client_id))
+        await callback.answer()
         return
     if action == "restore":
         try:
@@ -763,3 +777,42 @@ async def profile_handler(message: Message) -> None:
         "Рабочие пространства доступны в разделе «Организация».",
         reply_markup=more_menu_keyboard(),
     )
+
+
+@router.message(ClientFollowupForm.value, F.text != "/cancel")
+async def client_followup_value_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    raw_value = (message.text or "").strip()
+    due_at = None
+    zone_name = "UTC"
+    if raw_value != "—":
+        try:
+            async with SessionFactory() as session:
+                context = await get_active_membership(session, message.from_user.id)
+            zone_name = context[0].timezone if context else "UTC"
+            local_value = datetime.strptime(raw_value, "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo(zone_name))
+            due_at = local_value.astimezone(timezone.utc)
+            if due_at <= datetime.now(timezone.utc):
+                raise ValueError
+        except (ValueError, ZoneInfoNotFoundError):
+            await send_screen(message, "Укажи будущую дату и время в формате YYYY-MM-DD HH:MM.")
+            return
+    client_id = int(data["client_id"])
+    try:
+        async with SessionFactory() as session:
+            saved = await set_client_followup(session, message.from_user.id, client_id, due_at)
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await send_screen(message, str(exc))
+        return
+    await state.clear()
+    if not saved:
+        await send_screen(message, "Клиент не найден или нет доступа.")
+        return
+    async with SessionFactory() as session:
+        client = await get_client(session, message.from_user.id, client_id)
+    if client:
+        status = "Напоминание о контакте отменено." if due_at is None else f"Контакт запланирован на {raw_value} ({zone_name})."
+        await send_screen(message, status + "\n\n" + _client_card_text(client), reply_markup=_client_card_keyboard(client.id, client.is_archived))
