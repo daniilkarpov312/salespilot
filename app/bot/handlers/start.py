@@ -23,7 +23,7 @@ async def cancel_handler(message: Message, state: FSMContext) -> None:
 
 
 @router.message(CommandStart())
-async def start_handler(message: Message) -> None:
+async def start_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
     payload = (message.text or "").partition(" ")[2].strip()
