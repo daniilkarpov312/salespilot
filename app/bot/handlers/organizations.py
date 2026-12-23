@@ -6,7 +6,6 @@ from aiogram.fsm.state import State, StatesGroup
 
 from app.bot.keyboards.main import organization_menu_keyboard, organization_switch_keyboard
 
-from app.bot.keyboards.main import more_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.accounts import create_organization, list_user_organizations, switch_organization
 
@@ -27,14 +26,7 @@ async def create_org_handler(message: Message, state: FSMContext) -> None:
     await state.set_state(OrganizationForm.create_name)
     await send_screen(message, "Напиши название нового рабочего пространства.", reply_markup=organization_menu_keyboard())
     return
-    try:
-        async with SessionFactory() as session:
-            organization = await create_organization(session, message.from_user.id, name)
-    except ValueError as exc:
-        await send_screen(message, str(exc))
-        return
-    await state.clear()
-    await send_screen(message, f"🏢 Организация «{organization.name}» создана и выбрана активной.", reply_markup=organization_menu_keyboard())
+
 
 
 @router.message(Command("orgs"))
@@ -52,7 +44,7 @@ async def list_orgs_handler(message: Message) -> None:
         marker = " ✓" if organization.id == active_id else ""
         lines.append(f"#{organization.id} · {organization.name} · {membership.role}{marker}")
     lines.append("")
-    await send_screen(message, "\n".join(lines), reply_markup=more_menu_keyboard())
+    await send_screen(message, "\n".join(lines), reply_markup=organization_menu_keyboard())
 
 
 @router.message(F.text == "🔄 Сменить пространство")
