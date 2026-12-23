@@ -46,7 +46,6 @@ BOT_COMMANDS = [
     BotCommand(command="orgs", description="Рабочие пространства"),
     BotCommand(command="orgcreate", description="Создать организацию"),
     BotCommand(command="switch", description="Переключить организацию"),
-    BotCommand(command="invite", description="Пригласить сотрудника"),
     BotCommand(command="members", description="Команда и роли"),
     BotCommand(command="grant", description="Изменить право сотрудника"),
     BotCommand(command="setrole", description="Изменить роль сотрудника"),
