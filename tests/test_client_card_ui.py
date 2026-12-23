@@ -12,7 +12,7 @@ def client_ui():
     os.environ["BOT_TOKEN"] = "123456:TEST_TOKEN"
     get_settings.cache_clear()
     module = importlib.import_module("app.bot.handlers.crm")
-    return module._client_card_keyboard, module._parse_client_callback
+    return module._client_card_keyboard, module._parse_client_callback, module._client_card_text
 
 
 CLIENT_FIELDS = (
@@ -32,7 +32,7 @@ CLIENT_FIELDS = (
 
 
 def test_every_client_field_callback_fits_telegram_limit_and_parses(client_ui):
-    _, parse_client_callback = client_ui
+    _, parse_client_callback, _ = client_ui
     client_id = 9_223_372_036_854_775_807
 
     for field in CLIENT_FIELDS:
@@ -51,7 +51,7 @@ def test_client_callback_parser_rejects_unknown_fields_and_malformed_ids(client_
 
 
 def test_client_card_keyboard_hides_actions_without_permissions(client_ui):
-    client_card_keyboard, _ = client_ui
+    client_card_keyboard, _, _ = client_ui
     markup = client_card_keyboard(
         12,
         can_edit=False,
@@ -80,3 +80,40 @@ def test_archived_client_card_offers_restore_not_archive_or_edit(client_ui):
     assert "✏️ Редактировать" not in labels
     assert "📝 Добавить заметку" not in labels
     assert "📅 Запланировать контакт" not in labels
+
+
+
+@pytest.mark.parametrize(
+    ("client_type", "heading", "type_label", "name_label"),
+    [
+        ("person", "👤 Карточка клиента", "Физическое лицо (B2C)", "Имя: Иван Петров"),
+        ("company", "🏢 Карточка компании", "Компания (B2B)", "Название: ООО Ромашка"),
+    ],
+)
+def test_client_card_distinguishes_person_and_company(client_ui, client_type, heading, type_label, name_label):
+    from types import SimpleNamespace
+
+    _, _, client_card_text = client_ui
+    client = SimpleNamespace(
+        id=42,
+        client_type=client_type,
+        name="Иван Петров" if client_type == "person" else "ООО Ромашка",
+        phone=None,
+        email=None,
+        company_name=None,
+        contact_name=None,
+        tax_id=None,
+        address=None,
+        industry=None,
+        source=None,
+        city=None,
+        comment=None,
+        status="new",
+        next_contact_at=None,
+    )
+
+    text = client_card_text(client)
+
+    assert heading in text
+    assert f"Тип: {type_label}" in text
+    assert name_label in text
