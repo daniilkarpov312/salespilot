@@ -1,4 +1,5 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 from types import SimpleNamespace
 
 import pytest
@@ -163,19 +164,25 @@ async def test_personal_workspace_client_deal_and_task_flow():
 
         user.timezone = "America/Los_Angeles"
         await session.commit()
+        local_zone = ZoneInfo("America/Los_Angeles")
+        local_today = datetime.now(local_zone).date()
+        local_day_end = datetime.combine(local_today, time(23, 0), tzinfo=local_zone)
         local_day_end_task = await create_task(
             session,
             telegram_user.id,
             "Задача в конце местного дня",
-            datetime(2026, 12, 24, 7, 0, tzinfo=timezone.utc),
+            local_day_end.astimezone(timezone.utc),
             recurrence_rule="daily",
-            recurrence_until=date(2026, 12, 23),
+            recurrence_until=local_today,
         )
+        rescheduled_local_day_end = datetime.combine(
+            local_today, time(23, 30), tzinfo=local_zone
+        ).astimezone(timezone.utc)
         assert await update_task(
             session,
             telegram_user.id,
             local_day_end_task.id,
-            due_at=datetime(2026, 12, 24, 7, 30, tzinfo=timezone.utc),
+            due_at=rescheduled_local_day_end,
         ) is True
         assert await complete_task(session, telegram_user.id, local_day_end_task.id) is True
         assert await complete_task(session, telegram_user.id, recurring.id) is True
