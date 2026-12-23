@@ -27,7 +27,10 @@ def _parse_rubles(value: str) -> int:
         raise ValueError("Укажи сумму числом, например 150000 или 150000.50.") from exc
     if not amount.is_finite() or amount < 0 or amount > Decimal("1000000000"):
         raise ValueError("Сумма плана должна быть от 0 до 1 000 000 000 ₽.")
-    return int(amount * 100)
+    amount_minor = amount * 100
+    if amount_minor != amount_minor.to_integral_value():
+        raise ValueError("Укажи не более двух знаков после запятой (копейки).")
+    return int(amount_minor)
 
 
 async def set_target_handler(message: Message) -> None:
