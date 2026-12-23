@@ -268,7 +268,15 @@ async def remove_member(
         )
     )).scalars().all()
     for deal in owned_deals:
+        previous_owner_id = deal.owner_user_id
         deal.owner_user_id = actor.id
+        session.add(Activity(
+            organization_id=organization.id,
+            actor_user_id=actor.id,
+            client_id=deal.client_id,
+            action="deal.reassigned_after_member_removal",
+            details=f"Сделка #{deal.id} переназначена владельцу после отключения сотрудника {target_telegram_id}; прежний ответственный ID {previous_owner_id}",
+        ))
     owned_open_tasks = (await session.execute(
         select(Task).where(
             Task.organization_id == organization.id,
@@ -277,7 +285,15 @@ async def remove_member(
         )
     )).scalars().all()
     for task in owned_open_tasks:
+        previous_owner_id = task.owner_user_id
         task.owner_user_id = actor.id
+        session.add(Activity(
+            organization_id=organization.id,
+            actor_user_id=actor.id,
+            client_id=task.client_id,
+            action="task.reassigned_after_member_removal",
+            details=f"Задача #{task.id} переназначена владельцу после отключения сотрудника {target_telegram_id}; прежний ответственный ID {previous_owner_id}",
+        ))
 
     if target_user.active_organization_id == organization.id:
         another_membership = (await session.execute(
