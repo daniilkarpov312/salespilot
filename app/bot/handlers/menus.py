@@ -2,7 +2,7 @@ from aiogram import F, Router
 from aiogram.types import Message
 
 from app.bot.keyboards.main import (
-    deals_menu_keyboard, main_menu_keyboard, more_menu_keyboard,
+    analytics_menu_keyboard, deals_menu_keyboard, main_menu_keyboard, more_menu_keyboard, organization_menu_keyboard,
     sales_menu_keyboard, sales_techniques_keyboard, tasks_menu_keyboard,
 )
 
