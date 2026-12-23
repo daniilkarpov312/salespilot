@@ -43,7 +43,7 @@ def test_every_client_field_callback_fits_telegram_limit_and_parses(client_ui):
 
 
 def test_client_callback_parser_rejects_unknown_fields_and_malformed_ids(client_ui):
-    _, parse_client_callback = client_ui
+    _, parse_client_callback, _ = client_ui
     assert parse_client_callback("client:field:12:unknown") is None
     assert parse_client_callback("client:field:not-a-number:name") is None
     assert parse_client_callback("client:archive:12:extra") is None
@@ -71,7 +71,7 @@ def test_client_card_keyboard_hides_actions_without_permissions(client_ui):
 
 
 def test_archived_client_card_offers_restore_not_archive_or_edit(client_ui):
-    client_card_keyboard, _ = client_ui
+    client_card_keyboard, _, _ = client_ui
     markup = client_card_keyboard(12, archived=True)
     labels = [button.text for row in markup.inline_keyboard for button in row]
 
