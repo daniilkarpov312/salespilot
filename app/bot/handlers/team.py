@@ -174,7 +174,7 @@ async def select_member_for_removal(message: Message, state: FSMContext) -> None
     await state.set_state(TeamFlow.confirming_member_removal)
     await send_screen(
         message,
-        f"Отключить участника с Telegram ID {target_id} от этой организации?\nЕго аккаунт и CRM-история останутся сохранены.",
+        f"Отключить участника с Telegram ID {target_id} от этой организации?\nАккаунт и история сохранятся. Его клиенты, сделки и открытые задачи перейдут владельцу организации; завершённые задачи останутся в истории.",
         reply_markup=team_confirm_keyboard(),
     )
 
@@ -199,7 +199,7 @@ async def confirm_member_removal(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(
         message,
-        f"✅ Участник {target_id} отключён от организации. Его аккаунт и история CRM сохранены.",
+        f"✅ Участник {target_id} отключён. Его активные клиенты, сделки и открытые задачи переданы владельцу; аккаунт и история CRM сохранены.",
         reply_markup=team_menu_keyboard(),
     )
 
