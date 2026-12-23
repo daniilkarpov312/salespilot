@@ -271,28 +271,44 @@ async def transfer_client(
     client = (await session.execute(client_query)).scalar_one_or_none()
     if client is None:
         return False
-    previous_owner_id = client.owner_user_id
-    client.owner_user_id = target_user.id
-    if previous_owner_id != target_user.id:
-        # A pending reminder follows the client to the new responsible manager.
-        client.contact_reminded_at = None
-    related_deals = await session.execute(
+    active_deals = (await session.execute(
         select(Deal).where(
             Deal.organization_id == organization.id,
             Deal.client_id == client.id,
             Deal.stage.not_in({"won", "lost"}),
         )
-    )
-    for deal in related_deals.scalars():
-        deal.owner_user_id = target_user.id
-    related_tasks = await session.execute(
+    )).scalars().all()
+    open_tasks = (await session.execute(
         select(Task).where(
             Task.organization_id == organization.id,
             Task.client_id == client.id,
             Task.status == "open",
         )
-    )
-    for task in related_tasks.scalars():
+    )).scalars().all()
+    if active_deals and not (
+        (has_permission(target_membership, "deals.view_own") or has_permission(target_membership, "deals.view_all"))
+        and (has_permission(target_membership, "deals.edit_own") or has_permission(target_membership, "deals.edit_all"))
+    ):
+        raise PermissionError("Получателю нельзя передать активные сделки: нужны права просмотра и изменения сделок.")
+    if open_tasks and not (
+        (has_permission(target_membership, "tasks.view_own") or has_permission(target_membership, "tasks.view_all"))
+        and (
+            has_permission(target_membership, "tasks.edit_own")
+            or has_permission(target_membership, "tasks.edit_all")
+            or has_permission(target_membership, "tasks.complete_own")
+            or has_permission(target_membership, "tasks.complete_all")
+        )
+    ):
+        raise PermissionError("Получателю нельзя передать открытые задачи: нужны права просмотра и работы с задачами.")
+
+    previous_owner_id = client.owner_user_id
+    client.owner_user_id = target_user.id
+    if previous_owner_id != target_user.id:
+        # A pending reminder follows the client to the new responsible manager.
+        client.contact_reminded_at = None
+    for deal in active_deals:
+        deal.owner_user_id = target_user.id
+    for task in open_tasks:
         task.owner_user_id = target_user.id
     session.add(Activity(
         organization_id=organization.id,
