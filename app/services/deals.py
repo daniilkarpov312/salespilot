@@ -51,6 +51,7 @@ async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, t
         organization_id=membership.organization_id,
         actor_user_id=user.id,
         client_id=client.id,
+        deal_id=deal.id,
         action="deal.created",
         details=f"Создана сделка #{deal.id}: {deal.title}",
     ))
@@ -109,6 +110,7 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
         organization_id=membership.organization_id,
         actor_user_id=user.id,
         client_id=deal.client_id,
+        deal_id=deal.id,
         action="deal.stage_changed",
         details=f"Сделка #{deal.id} переведена на этап {stage}",
     ))
