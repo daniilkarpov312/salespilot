@@ -312,3 +312,33 @@ async def list_client_activity(
         ).order_by(Activity.id.desc()).limit(limit)
     )
     return list(result.scalars().all())
+
+
+async def set_client_followup(session: AsyncSession, telegram_id: int, client_id: int, due_at) -> bool:
+    context = await _member_context(session, telegram_id)
+    if context is None:
+        return False
+    user, membership, organization = context
+    if not (has_permission(membership, "clients.edit_own") or has_permission(membership, "clients.edit_all")):
+        raise PermissionError("У твоей роли нет права менять карточку клиента.")
+    query = select(Client).where(
+        Client.id == client_id,
+        Client.organization_id == organization.id,
+        Client.is_archived.is_(False),
+    )
+    if not has_permission(membership, "clients.edit_all"):
+        query = query.where(Client.owner_user_id == user.id)
+    client = (await session.execute(query)).scalar_one_or_none()
+    if client is None:
+        return False
+    client.next_contact_at = due_at
+    client.contact_reminded_at = None
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=user.id,
+        client_id=client.id,
+        action="client.followup_set" if due_at else "client.followup_cleared",
+        details=(f"Следующий контакт: {due_at.isoformat()}" if due_at else "Дата следующего контакта очищена"),
+    ))
+    await session.commit()
+    return True
