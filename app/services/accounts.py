@@ -167,6 +167,7 @@ async def change_member_role(
             Membership.organization_id == organization.id,
             Membership.is_active.is_(True),
         )
+        .with_for_update()
     )).first()
     if target_row is None:
         raise ValueError("Сотрудник не найден.")
@@ -326,17 +327,29 @@ async def accept_invitation(session: AsyncSession, telegram_user, token: str):
             Invitation.accepted_at.is_(None),
             Invitation.expires_at > datetime.now(timezone.utc),
         )
-        .with_for_update()
     )).scalar_one_or_none()
     if invitation is None:
         raise ValueError("Приглашение недействительно или срок его действия истёк.")
+
+    # Lock the inviter membership before the invitation row. Member removal
+    # and role changes use the same lock order, preventing stale invitation
+    # acceptance and avoiding membership/invitation lock inversion.
     inviter_membership = (await session.execute(
         select(Membership).where(
             Membership.user_id == invitation.created_by_user_id,
             Membership.organization_id == invitation.organization_id,
-            Membership.is_active.is_(True),
-        )
+        ).with_for_update()
     )).scalar_one_or_none()
+    invitation = (await session.execute(
+        select(Invitation).where(
+            Invitation.id == invitation.id,
+            Invitation.is_active.is_(True),
+            Invitation.accepted_at.is_(None),
+            Invitation.expires_at > datetime.now(timezone.utc),
+        ).with_for_update()
+    )).scalar_one_or_none()
+    if invitation is None:
+        raise ValueError("Приглашение недействительно или срок его действия истёк.")
     if inviter_membership is None or not has_permission(inviter_membership, "team.manage"):
         invitation.is_active = False
         await session.commit()
