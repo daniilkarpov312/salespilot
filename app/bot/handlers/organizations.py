@@ -55,7 +55,8 @@ async def switch_org_handler(message: Message, state: FSMContext) -> None:
         return
     async with SessionFactory() as session:
         changed = await switch_organization(session, message.from_user.id, int(raw_id))
-    if changed:\n        await state.clear()\n    await send_screen(message, "Рабочее пространство переключено." if changed else "Организация не найдена или нет доступа.", reply_markup=more_menu_keyboard())
+    if changed:
+        await state.clear()\n    await send_screen(message, "Рабочее пространство переключено." if changed else "Организация не найдена или нет доступа.", reply_markup=more_menu_keyboard())
 
 
 @router.message(Command("invite"))
