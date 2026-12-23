@@ -231,7 +231,27 @@ async def deal_lost_reason_input(message: Message, state: FSMContext) -> None:
 
 
 @router.message(DealStageForm.deal, F.text == "⬅️ К сделкам")
-@router.message(DealStageForm.stage, F.text == "⬅️ К выбору сделки")
 async def cancel_stage_change(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
+
+
+@router.message(DealStageForm.stage, F.text == "⬅️ К выбору сделки")
+@router.message(DealStageForm.reason, F.text == "⬅️ К выбору сделки")
+async def back_to_deal_selection(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        await state.clear()
+        return
+    async with SessionFactory() as session:
+        deals = await list_deals(session, message.from_user.id)
+    if not deals:
+        await state.clear()
+        await send_screen(message, "Сделок больше нет.", reply_markup=deals_menu_keyboard())
+        return
+    await state.update_data(stage_key=None)
+    await state.set_state(DealStageForm.deal)
+    await send_screen(
+        message,
+        "Выбери сделку:",
+        reply_markup=deal_select_keyboard([(deal.id, deal.title) for deal in deals]),
+    )
