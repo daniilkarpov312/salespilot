@@ -148,10 +148,8 @@ def test_csv_export_import_preserves_b2c_type_with_b2b_columns_present():
 
 def test_custom_field_mapping_parses_unrecognized_csv_headers():
     data = (
-        "ФИО клиента;Мобильный;Почта;Организация;Контакт
-"
-        "Иван Петров;+79990000000;ivan@example.com;ООО Ромашка;Иванов
-"
+        "ФИО клиента;Мобильный;Почта;Организация;Контакт\n"
+        "Иван Петров;+79990000000;ivan@example.com;ООО Ромашка;Иванов\n"
     ).encode()
     headers = get_client_file_headers("clients.csv", data)
     mapping = parse_field_mapping(
