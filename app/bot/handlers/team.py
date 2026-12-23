@@ -69,7 +69,7 @@ async def _show_members(message: Message, keyboard=True) -> None:
     for user, member in rows:
         lines.append(f"• {user.first_name or user.username or user.telegram_id} · ID {user.telegram_id} · {member.role}")
     lines.extend(["", f"Всего участников: {len(rows)}"])
-    await send_screen(message, "\n".join(lines), reply_markup=team_menu_keyboard() if keyboard else None)
+    await send_screen(message, "\n".join(lines), reply_markup=team_menu_keyboard(is_owner=membership.role == "owner") if keyboard else None)
 
 
 @router.message(F.text == "👥 Команда")
