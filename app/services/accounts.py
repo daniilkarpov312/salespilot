@@ -191,6 +191,59 @@ async def change_member_role(
     return True
 
 
+async def remove_member(
+    session: AsyncSession, actor_telegram_id: int, target_telegram_id: int
+) -> bool:
+    """Deactivate a member in the actor's organization without deleting CRM history."""
+    context = await get_active_membership(session, actor_telegram_id)
+    if context is None:
+        raise ValueError("Сначала выполни /start.")
+    actor, actor_membership, organization = context
+    if actor_membership.role != "owner":
+        raise PermissionError("Удалять сотрудников из организации может только владелец.")
+    if actor_telegram_id == target_telegram_id:
+        raise ValueError("Нельзя удалить самого владельца организации.")
+
+    target_row = (await session.execute(
+        select(User, Membership)
+        .join(Membership, Membership.user_id == User.id)
+        .where(
+            User.telegram_id == target_telegram_id,
+            Membership.organization_id == organization.id,
+            Membership.is_active.is_(True),
+        )
+        .with_for_update()
+    )).first()
+    if target_row is None:
+        raise ValueError("Активный участник с таким Telegram ID не найден в этой организации.")
+    target_user, target_membership = target_row
+    if target_membership.role == "owner":
+        raise PermissionError("Нельзя удалить владельца организации.")
+
+    target_membership.is_active = False
+    if target_user.active_organization_id == organization.id:
+        another_membership = (await session.execute(
+            select(Membership)
+            .where(
+                Membership.user_id == target_user.id,
+                Membership.is_active.is_(True),
+                Membership.organization_id != organization.id,
+            )
+            .order_by(Membership.id)
+        )).scalars().first()
+        target_user.active_organization_id = (
+            another_membership.organization_id if another_membership else None
+        )
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=actor.id,
+        action="membership.removed",
+        details=f"Участник {target_telegram_id} отключён от организации; CRM-данные сохранены",
+    ))
+    await session.commit()
+    return True
+
+
 async def accept_invitation(session: AsyncSession, telegram_user, token: str):
     invitation = (await session.execute(
         select(Invitation).where(
