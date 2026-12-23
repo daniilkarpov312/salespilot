@@ -330,7 +330,12 @@ async def test_client_audit_history_respects_client_visibility():
         await create_task(session, staff_tg.id, "Задача сотрудника")
 
         staff_context = await get_active_membership(session, staff_tg.id)
-        staff_context[1].permissions = {"audit.view": True, "clients.view_own": True}
+        staff_context[1].permissions = {
+            "audit.view": True,
+            "clients.view_own": True,
+            "tasks.view_own": False,
+            "tasks.view_all": False,
+        }
         await session.commit()
 
         # Audit access must not bypass record visibility in either a client
