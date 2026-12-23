@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.filters import Command
+
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup
@@ -213,7 +213,6 @@ async def cancel_team_action(message: Message, state: FSMContext) -> None:
     await send_screen(message, "Управление командой.", reply_markup=team_menu_keyboard())
 
 
-@router.message(Command("grant"))
 async def grant_permission_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -261,7 +260,6 @@ async def grant_permission_handler(message: Message) -> None:
     await send_screen(message, f"✅ Право {permission} для пользователя {target_telegram_id}: {'включено' if value else 'выключено'}.")
 
 
-@router.message(Command("setrole"))
 async def set_role_handler(message: Message) -> None:
     if message.from_user is None:
         return
