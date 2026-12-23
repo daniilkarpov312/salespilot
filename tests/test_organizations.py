@@ -17,6 +17,7 @@ from app.services.accounts import (
     create_organization,
     get_active_membership,
     get_or_create_user,
+    remove_member,
     switch_organization,
 )
 
@@ -113,5 +114,51 @@ async def test_multiple_workspaces_invitation_and_switching():
             select(Membership).where(Membership.user_id == owner.id)
         )).scalars().all()
         assert len(memberships) == 2
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_owner_can_remove_member_without_deleting_account_or_crm_history():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    owner_tg = SimpleNamespace(id=881001, username="owner", first_name="Owner")
+    staff_tg = SimpleNamespace(id=881002, username="staff", first_name="Staff")
+
+    async with factory() as session:
+        _, _ = await get_or_create_user(session, owner_tg)
+        organization = await create_organization(session, owner_tg.id, "Команда удаления")
+        invitation = await create_invitation(session, owner_tg.id, "manager")
+        await accept_invitation(session, staff_tg, invitation.token)
+        staff_client = await add_client(session, staff_tg.id, "Клиент сотрудника", "+79991112233")
+
+        with pytest.raises(PermissionError, match="только владелец"):
+            await remove_member(session, staff_tg.id, owner_tg.id)
+
+        assert await remove_member(session, owner_tg.id, staff_tg.id) is True
+        staff_user = (await session.execute(
+            select(User).where(User.telegram_id == staff_tg.id)
+        )).scalar_one()
+        membership = (await session.execute(
+            select(Membership).where(
+                Membership.user_id == staff_user.id,
+                Membership.organization_id == organization.id,
+            )
+        )).scalar_one()
+        assert membership.is_active is False
+        assert staff_user.active_organization_id is None
+        assert await session.get(type(staff_client), staff_client.id) is not None
+        with pytest.raises(ValueError, match="не найден"):
+            await remove_member(session, owner_tg.id, staff_tg.id)
+        event = (await session.execute(
+            select(Activity).where(
+                Activity.organization_id == organization.id,
+                Activity.action == "membership.removed",
+            )
+        )).scalar_one()
+        assert "881002" in event.details
 
     await engine.dispose()
