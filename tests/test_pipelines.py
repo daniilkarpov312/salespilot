@@ -8,7 +8,7 @@ from app.database import models  # noqa: F401
 from app.services.accounts import get_or_create_user
 from app.services.clients import add_client
 from app.services.deals import create_deal, update_deal_stage
-from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, remove_pipeline_stage
+from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, move_pipeline_stage, remove_pipeline_stage
 
 
 @pytest.mark.asyncio
@@ -29,6 +29,17 @@ async def test_custom_pipeline_stages_and_used_stage_protection():
         stages = await add_pipeline_stage(session, telegram_user.id, "qualified", "Квалификация")
         assert [item["key"] for item in stages][-2:] == ["won", "lost"]
         assert any(item["key"] == "qualified" for item in stages)
+
+        stages = await move_pipeline_stage(session, telegram_user.id, "qualified", "up")
+        keys = [item["key"] for item in stages]
+        assert keys.index("qualified") == keys.index("proposal") - 1
+        stages = await move_pipeline_stage(session, telegram_user.id, "qualified", "down")
+        keys = [item["key"] for item in stages]
+        assert keys.index("qualified") == keys.index("proposal") + 1
+        with pytest.raises(ValueError, match="остаются в конце"):
+            await move_pipeline_stage(session, telegram_user.id, "won", "up")
+        with pytest.raises(ValueError, match="границе"):
+            await move_pipeline_stage(session, telegram_user.id, "new", "up")
 
         client = await add_client(session, telegram_user.id, "Тестовый клиент")
         deal = await create_deal(session, telegram_user.id, client.id, "Тестовая сделка", 10000)
