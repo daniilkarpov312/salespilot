@@ -5,7 +5,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup
 from sqlalchemy import select
 
-from app.bot.keyboards.main import team_menu_keyboard, team_roles_keyboard, team_confirm_keyboard, team_member_select_keyboard, team_role_select_keyboard
+from app.bot.keyboards.main import team_menu_keyboard, team_roles_keyboard, team_confirm_keyboard, team_member_select_keyboard, team_role_select_keyboard, team_permissions_keyboard, permission_value_keyboard
 from app.database.models import Activity, Membership, User
 from app.database.session import SessionFactory
 from app.services.accounts import change_member_role, create_invitation, get_active_membership, remove_member
@@ -21,6 +21,9 @@ class TeamFlow(StatesGroup):
     confirming_member_removal = State()
     choosing_role_member = State()
     choosing_role = State()
+    choosing_permission_member = State()
+    choosing_permission = State()
+    choosing_permission_value = State()
 
 
 ALLOWED_PERMISSIONS = {
@@ -342,5 +345,152 @@ async def apply_member_role(message: Message, state: FSMContext) -> None:
 @router.message(TeamFlow.choosing_role_member, F.text == "⬅️ В команду")
 @router.message(TeamFlow.choosing_role, F.text == "⬅️ В команду")
 async def cancel_role_change(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "Управление командой.", reply_markup=team_menu_keyboard())
+
+
+PERMISSION_LABELS = {
+    "clients.view_own": "Просмотр своих клиентов",
+    "clients.view_all": "Просмотр всех клиентов",
+    "clients.create": "Создание клиентов",
+    "clients.note": "Заметки клиентов",
+    "clients.edit_own": "Изменение своих клиентов",
+    "clients.edit_all": "Изменение всех клиентов",
+    "clients.archive": "Архив клиентов",
+    "clients.import": "Импорт клиентов",
+    "clients.export": "Экспорт клиентов",
+    "clients.transfer": "Передача клиентов",
+    "deals.view_own": "Просмотр своих сделок",
+    "deals.view_all": "Просмотр всех сделок",
+    "deals.create": "Создание сделок",
+    "deals.edit_own": "Изменение своих сделок",
+    "deals.edit_all": "Изменение всех сделок",
+    "tasks.view_own": "Просмотр своих задач",
+    "tasks.view_all": "Просмотр всех задач",
+    "tasks.create": "Создание задач",
+    "tasks.edit_own": "Изменение своих задач",
+    "tasks.edit_all": "Изменение всех задач",
+    "tasks.complete_own": "Завершение своих задач",
+    "tasks.complete_all": "Завершение всех задач",
+    "analytics.view_own": "Своя аналитика",
+    "analytics.view": "Общая аналитика",
+    "templates.view": "Просмотр шаблонов",
+    "templates.manage": "Управление шаблонами",
+    "targets.set_own": "Установка своего плана",
+    "targets.view_own": "Просмотр своего плана",
+    "targets.view_all": "Просмотр планов команды",
+    "targets.manage": "Управление планами",
+    "pipelines.view": "Просмотр воронки",
+    "pipelines.manage": "Изменение воронки",
+    "audit.view": "Просмотр журнала действий",
+}
+
+
+@router.message(F.text == "🔐 Права доступа")
+async def start_permission_management(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    try:
+        async with SessionFactory() as session:
+            _, membership, organization = await _manager_context(session, message.from_user.id)
+            if membership.role != "owner":
+                raise PermissionError("Настраивать индивидуальные права может только владелец организации.")
+            result = await session.execute(
+                select(User, Membership)
+                .join(Membership, Membership.user_id == User.id)
+                .where(
+                    Membership.organization_id == organization.id,
+                    Membership.is_active.is_(True),
+                    Membership.role != "owner",
+                )
+                .order_by(User.id)
+            )
+            rows = result.all()
+    except (ValueError, PermissionError) as exc:
+        await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
+        return
+    if not rows:
+        await send_screen(message, "В организации пока нет сотрудников.", reply_markup=team_menu_keyboard())
+        return
+    items = [
+        (user.telegram_id, user.first_name or user.username or str(user.telegram_id))
+        for user, _ in rows
+    ]
+    await state.set_state(TeamFlow.choosing_permission_member)
+    await send_screen(message, "Выбери сотрудника для настройки индивидуальных прав:", reply_markup=team_member_select_keyboard(items, "permission"))
+
+
+@router.message(TeamFlow.choosing_permission_member, F.text.startswith("🔐 "))
+async def select_permission_member(message: Message, state: FSMContext) -> None:
+    import re
+    match = re.search(r"ID (\d+)$", message.text or "")
+    if not match:
+        await send_screen(message, "Не удалось определить сотрудника. Выбери его из списка.")
+        return
+    await state.update_data(permission_target_id=int(match.group(1)))
+    items = [(key, label) for key, label in PERMISSION_LABELS.items()]
+    await state.set_state(TeamFlow.choosing_permission)
+    await send_screen(message, "Выбери право, которое нужно изменить:", reply_markup=team_permissions_keyboard(items))
+
+
+@router.message(TeamFlow.choosing_permission, F.text.startswith("🔐 "))
+async def select_permission_key(message: Message, state: FSMContext) -> None:
+    import re
+    match = re.search(r"· ([a-z_.]+)$", message.text or "")
+    if not match or match.group(1) not in ALLOWED_PERMISSIONS:
+        await send_screen(message, "Не удалось определить право. Выбери его из списка.")
+        return
+    await state.update_data(permission_key=match.group(1))
+    await state.set_state(TeamFlow.choosing_permission_value)
+    await send_screen(message, "Включить или выключить выбранное право?", reply_markup=permission_value_keyboard())
+
+
+@router.message(TeamFlow.choosing_permission_value, F.text.in_({"✅ Включить право", "⛔ Выключить право"}))
+async def apply_permission_value(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    permission = data.get("permission_key")
+    target_id = data.get("permission_target_id")
+    value = message.text == "✅ Включить право"
+    try:
+        async with SessionFactory() as session:
+            actor, actor_membership, organization = await _manager_context(session, message.from_user.id)
+            if actor_membership.role != "owner":
+                raise PermissionError("Настраивать индивидуальные права может только владелец организации.")
+            target_row = (await session.execute(
+                select(User, Membership)
+                .join(Membership, Membership.user_id == User.id)
+                .where(
+                    User.telegram_id == int(target_id),
+                    Membership.organization_id == organization.id,
+                    Membership.is_active.is_(True),
+                )
+            )).first()
+            if target_row is None:
+                raise ValueError("Сотрудник не найден в этой организации.")
+            _, target_membership = target_row
+            overrides = dict(target_membership.permissions or {})
+            overrides[permission] = value
+            target_membership.permissions = overrides
+            session.add(Activity(
+                organization_id=organization.id,
+                actor_user_id=actor.id,
+                action="membership.permission_changed",
+                details=f"Пользователь {target_id}: {permission}={value}",
+            ))
+            await session.commit()
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
+        return
+    await state.clear()
+    await send_screen(message, f"Право «{PERMISSION_LABELS[permission]}» {'включено' if value else 'выключено'}.", reply_markup=team_menu_keyboard())
+
+
+@router.message(TeamFlow.choosing_permission_member, F.text == "⬅️ В команду")
+@router.message(TeamFlow.choosing_permission, F.text == "⬅️ В команду")
+@router.message(TeamFlow.choosing_permission_value, F.text == "⬅️ В команду")
+async def cancel_permission_management(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(message, "Управление командой.", reply_markup=team_menu_keyboard())
