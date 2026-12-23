@@ -105,6 +105,12 @@ def import_confirm_keyboard() -> ReplyKeyboardMarkup:
     ], "Подтвердите импорт клиентов")
 
 
+def import_mapping_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["❌ Отмена"],
+    ], "Сопоставление столбцов")
+
+
 def analytics_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📊 Общая аналитика", "🎯 Мой план"],
