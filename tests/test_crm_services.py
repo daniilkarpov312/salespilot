@@ -296,6 +296,10 @@ async def test_import_service_rejects_oversized_and_malformed_rows():
             await import_clients(session, telegram_user.id, [
                 {"name": "Клиент", "comment": "x" * 4001}
             ])
+        with pytest.raises(ValueError, match="тип клиента"):
+            await import_clients(session, telegram_user.id, [
+                {"name": "Клиент", "type": "unknown"}
+            ])
         with pytest.raises(ValueError, match="некорректный формат"):
             await import_clients(session, telegram_user.id, ["not a record"])
         assert await list_clients(session, telegram_user.id) == []
