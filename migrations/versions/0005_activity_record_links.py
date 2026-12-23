@@ -1,4 +1,4 @@
-"""Link audit events to deal and task records for row-level visibility.
+"""Link audit events to deal, task and target-user records for row-level visibility.
 
 Revision ID: 0005_activity_record_links
 Revises: 0004_bigint_money
