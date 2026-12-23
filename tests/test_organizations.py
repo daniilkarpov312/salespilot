@@ -12,8 +12,8 @@ from app.services.audit import list_audit_events
 from app.services.analytics import get_dashboard_stats
 from app.services.import_export import import_clients, list_exportable_clients
 from app.services.pipelines import add_pipeline_stage
-from app.services.deals import create_deal
-from app.services.tasks import create_task
+from app.services.deals import create_deal, update_deal_stage
+from app.services.tasks import create_task, update_task
 from app.services.accounts import (
     accept_invitation,
     change_member_role,
@@ -327,14 +327,37 @@ async def test_client_audit_history_respects_client_visibility():
         staff_client = await add_client(session, staff_tg.id, "Клиент сотрудника", "+79990001002")
         assert await add_client_note(session, owner_tg.id, owner_client.id, "Закрытая заметка владельца")
         assert await add_client_note(session, staff_tg.id, staff_client.id, "Заметка сотрудника")
-        await create_task(session, staff_tg.id, "Задача сотрудника")
+        owner_deal = await create_deal(session, owner_tg.id, owner_client.id, "Сделка владельца", 10000)
+        staff_deal = await create_deal(session, staff_tg.id, staff_client.id, "Сделка сотрудника", 20000)
+        owner_task = await create_task(session, owner_tg.id, "Задача владельца", client_id=owner_client.id)
+        staff_task = await create_task(session, staff_tg.id, "Задача сотрудника", client_id=staff_client.id)
 
         staff_context = await get_active_membership(session, staff_tg.id)
         staff_context[1].permissions = {
             "audit.view": True,
             "clients.view_own": True,
-            "tasks.view_own": False,
+            "deals.view_own": True,
+            "deals.view_all": False,
+            "deals.edit_all": True,
+            "tasks.view_own": True,
             "tasks.view_all": False,
+            "tasks.edit_all": True,
+        }
+        await session.commit()
+        # The staff member may edit these rows but must not see their audit
+        # events because the underlying records belong to the owner.
+        assert await update_deal_stage(session, staff_tg.id, owner_deal.id, "negotiation") is True
+        assert await update_task(session, staff_tg.id, owner_task.id, title="Задача владельца обновлена") is True
+        # Conversely, events performed by the owner on staff-owned rows remain
+        # visible to the staff member because record ownership, not actor ID,
+        # determines row-level visibility.
+        assert await update_deal_stage(session, owner_tg.id, staff_deal.id, "negotiation") is True
+        assert await update_task(session, owner_tg.id, staff_task.id, title="Задача сотрудника обновлена") is True
+        staff_context[1].permissions = {
+            "audit.view": True,
+            "clients.view_own": True,
+            "deals.view_own": True,
+            "tasks.view_own": True,
         }
         await session.commit()
 
@@ -346,14 +369,10 @@ async def test_client_audit_history_respects_client_visibility():
         organization_history = await list_audit_events(session, staff_tg.id)
         assert any(event.details == "Заметка сотрудника" for event, _actor in organization_history)
         assert not any(event.details == "Закрытая заметка владельца" for event, _actor in organization_history)
-        assert not any(event.action == "task.created" for event, _actor in organization_history)
-
-        staff_context[1].permissions = {
-            "audit.view": True, "clients.view_own": True, "tasks.view_own": True,
-        }
-        await session.commit()
-        task_visible_history = await list_audit_events(session, staff_tg.id)
-        assert any(event.action == "task.created" for event, _actor in task_visible_history)
+        assert not any(event.deal_id == owner_deal.id for event, _actor in organization_history)
+        assert not any(event.task_id == owner_task.id for event, _actor in organization_history)
+        assert any(event.deal_id == staff_deal.id for event, _actor in organization_history)
+        assert any(event.task_id == staff_task.id for event, _actor in organization_history)
 
         owner_history = await list_audit_events(session, owner_tg.id, client_id=owner_client.id)
         assert any(event.action == "client.note" for event, _actor in owner_history)
