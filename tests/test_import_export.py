@@ -184,3 +184,15 @@ def test_custom_field_mapping_supports_tab_delimited_headers():
     assert rows[0]["name"] == "Иван Петров"
     assert rows[0]["phone"] == "+79990000000"
     assert rows[0]["email"] == "ivan@example.com"
+
+
+def test_custom_name_column_with_company_column_requires_mapping():
+    data = "Full Name;Organization;Mobile\nИван Петров;ООО Ромашка;+79990000000\n".encode()
+    with pytest.raises(ValueError, match="обязательный столбец"):
+        parse_client_file("clients.csv", data)
+    headers = get_client_file_headers("clients.csv", data)
+    mapping = parse_field_mapping("name=Full Name; company=Organization; phone=Mobile", headers)
+    rows = parse_client_file("clients.csv", data, mapping)
+    assert rows[0]["name"] == "Иван Петров"
+    assert rows[0]["company"] == "ООО Ромашка"
+    assert rows[0]["type"] == "company"
