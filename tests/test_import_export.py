@@ -129,3 +129,15 @@ def test_csv_export_headers_can_be_imported_again():
     assert rows[0]["company"] == "ООО Ромашка"
     assert rows[0]["type"] == "company"
     assert rows[0]["contact"] == "Иванов Иван"
+
+
+def test_csv_export_import_preserves_b2c_type_with_b2b_columns_present():
+    data = (
+        "ID;Тип;Имя / Компания;Компания;Телефон;Email;Контактное лицо;ИНН;Адрес;Сфера;Источник;Город;Комментарий\\n"
+        "8;person;Иван Петров;;+79991112233;ivan@example.com;;;;;Рекомендация;Екатеринбург;Клиент B2C\\n"
+    ).encode()
+    rows = parse_client_file("salespilot_clients.csv", data)
+
+    assert rows[0]["name"] == "Иван Петров"
+    assert rows[0]["type"] == "person"
+    assert rows[0]["company"] == ""
