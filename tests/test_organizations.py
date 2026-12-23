@@ -111,6 +111,10 @@ async def test_multiple_workspaces_invitation_and_switching():
         await session.commit()
         with pytest.raises(PermissionError, match="активные сделки"):
             await transfer_client(session, owner_tg.id, client.id, staff_tg.id)
+        staff_context[1].permissions = {"tasks.view_own": False}
+        await session.commit()
+        with pytest.raises(PermissionError, match="открытые задачи"):
+            await transfer_client(session, owner_tg.id, client.id, staff_tg.id)
         staff_context[1].permissions = {}
         await session.commit()
         assert await transfer_client(session, owner_tg.id, client.id, staff_tg.id) is True
