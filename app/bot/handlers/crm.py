@@ -201,7 +201,8 @@ async def client_detail_handler(message: Message) -> None:
     if client is None:
         await send_screen(message, "Клиент не найден или нет доступа.")
         return
-    await send_screen(message, _client_card_text(client), reply_markup=_client_card_keyboard(client.id, client.is_archived))
+    zone_name = await _user_timezone_name(message.from_user.id)
+    await send_screen(message, _client_card_text(client, zone_name), reply_markup=_client_card_keyboard(client.id, client.is_archived))
 
 
 
@@ -214,7 +215,19 @@ def _normalize_client_edit_value(field: str, value: str) -> str:
     return clean_value
 
 
-def _client_card_text(client: Client) -> str:
+async def _user_timezone_name(telegram_id: int) -> str:
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, telegram_id)
+    return context[0].timezone if context else "UTC"
+
+
+def _client_card_text(client: Client, timezone_name: str = "UTC") -> str:
+    next_contact = "не запланирован"
+    if client.next_contact_at:
+        try:
+            next_contact = client.next_contact_at.astimezone(ZoneInfo(timezone_name)).strftime("%d.%m.%Y %H:%M")
+        except ZoneInfoNotFoundError:
+            next_contact = client.next_contact_at.strftime("%d.%m.%Y %H:%M UTC")
     return (
         f"👤 Карточка #{client.id}\n"
         f"Имя: {client.name}\nТелефон: {client.phone or 'не указан'}\n"
@@ -223,7 +236,7 @@ def _client_card_text(client: Client) -> str:
         f"Адрес: {client.address or '—'}\nСфера: {client.industry or '—'}\n"
         f"Источник: {client.source or '—'}\nГород: {client.city or '—'}\n"
         f"Комментарий: {client.comment or '—'}\nСтатус: {client.status}\n"
-        f"Следующий контакт: {client.next_contact_at.strftime('%d.%m.%Y %H:%M UTC') if client.next_contact_at else 'не запланирован'}"
+        f"Следующий контакт: {next_contact} ({timezone_name})"
     )
 
 
@@ -347,8 +360,9 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
         return
     if action == "open":
+        zone_name = await _user_timezone_name(callback.from_user.id)
         await send_screen(callback.message, 
-            _client_card_text(client),
+            _client_card_text(client, zone_name),
             reply_markup=_client_card_keyboard(client.id, client.is_archived),
         )
     elif action == "edit":
@@ -453,7 +467,8 @@ async def client_edit_value_handler(message: Message, state: FSMContext) -> None
     async with SessionFactory() as session:
         client = await get_client(session, message.from_user.id, client_id)
     if client:
-        await send_screen(message, "✅ Данные обновлены.\n\n" + _client_card_text(client), reply_markup=_client_card_keyboard(client.id, client.is_archived))
+        zone_name = await _user_timezone_name(message.from_user.id)
+        await send_screen(message, "✅ Данные обновлены.\n\n" + _client_card_text(client, zone_name), reply_markup=_client_card_keyboard(client.id, client.is_archived))
 
 
 @router.message(ClientNoteForm.value, F.text != "/cancel")
@@ -814,5 +829,6 @@ async def client_followup_value_handler(message: Message, state: FSMContext) -> 
     async with SessionFactory() as session:
         client = await get_client(session, message.from_user.id, client_id)
     if client:
+        zone_name = await _user_timezone_name(message.from_user.id)
         status = "Напоминание о контакте отменено." if due_at is None else f"Контакт запланирован на {raw_value} ({zone_name})."
-        await send_screen(message, status + "\n\n" + _client_card_text(client), reply_markup=_client_card_keyboard(client.id, client.is_archived))
+        await send_screen(message, status + "\n\n" + _client_card_text(client, zone_name), reply_markup=_client_card_keyboard(client.id, client.is_archived))
