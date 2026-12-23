@@ -63,7 +63,8 @@ def sales_techniques_keyboard() -> ReplyKeyboardMarkup:
 def more_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["👤 Профиль", "🏢 Организация"],
-        ["📥 Импорт", "📤 Экспорт"],
+        ["📥 Импорт", "📤 Экспорт CSV"],
+        ["📄 Экспорт XLSX"],
         ["❓ Помощь", "⬅️ Главное меню"],
     ], "Дополнительные функции")
 
