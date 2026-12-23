@@ -17,6 +17,7 @@ class PipelineForm(StatesGroup):
     stage_key = State()
     stage_label = State()
     remove_choice = State()
+    reorder_choice = State()
 
 
 @router.message(F.text.in_({"🧭 Воронка продаж", "📋 Этапы воронки"}))
@@ -110,7 +111,7 @@ async def start_reorder_stages(message: Message, state: FSMContext) -> None:
     if len(movable) < 2:
         await send_screen(message, "Для изменения порядка нужно минимум два обычных этапа.", reply_markup=pipeline_menu_keyboard())
         return
-    await state.set_state(PipelineForm.remove_choice)
+    await state.set_state(PipelineForm.reorder_choice)
     await send_screen(
         message,
         "Нажми ⬆️ или ⬇️ рядом с этапом, чтобы изменить его положение. Системные этапы «Успешно» и «Проиграно» остаются в конце.",
@@ -118,7 +119,7 @@ async def start_reorder_stages(message: Message, state: FSMContext) -> None:
     )
 
 
-@router.message(PipelineForm.remove_choice, F.text.startswith(("⬆️ ", "⬇️ ")))
+@router.message(PipelineForm.reorder_choice, F.text.startswith(("⬆️ ", "⬇️ ")))
 async def reorder_stage_button(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
