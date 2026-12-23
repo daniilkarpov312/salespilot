@@ -13,7 +13,7 @@ from app.services.permissions import has_permission
 
 MAX_IMPORT_ROWS = 500
 HEADER_ALIASES = {
-    "name": {"name", "имя", "фио", "клиент", "название", "название компании", "company name"},
+    "name": {"name", "имя", "фио", "клиент", "название", "название компании", "company name", "имя / компания", "имя/компания"},
     "phone": {"phone", "телефон", "номер", "мобильный"},
     "email": {"email", "почта", "электронная почта"},
     "type": {"type", "тип", "тип клиента"},
