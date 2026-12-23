@@ -39,7 +39,8 @@ def deals_menu_keyboard() -> ReplyKeyboardMarkup:
 def tasks_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📋 Мои задачи", "➕ Новая задача"],
-        ["⏰ Напоминания", "⬅️ Главное меню"],
+        ["⏰ Напоминания", "🔔 Настройки сводки"],
+        ["⬅️ Главное меню"],
     ], "Раздел задач")
 
 
@@ -115,6 +116,7 @@ def organization_switch_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardM
 def template_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📋 Список шаблонов", "➕ Создать шаблон"],
+        ["🗑 Удалить шаблон"],
         ["⬅️ К продажам"],
     ], "Шаблоны сообщений")
 
@@ -138,3 +140,18 @@ def pipeline_items_keyboard(items: list[tuple[str, str]], action: str = "remove"
     rows = [[f"{prefix} {label} · {key}"] for key, label in items]
     rows.append(["⬅️ К воронке"])
     return _keyboard(rows, "Выберите этап")
+
+
+def task_list_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
+    rows = [[f"✅ Выполнить #{task_id} · {title[:24]}"] for task_id, title in items]
+    rows.append(["⬅️ В задачи"])
+    return _keyboard(rows, "Выберите задачу")
+
+
+def digest_settings_keyboard(enabled: bool) -> ReplyKeyboardMarkup:
+    toggle = "🔕 Выключить сводку" if enabled else "🔔 Включить сводку"
+    return _keyboard([
+        [toggle],
+        ["🕘 Время сводки", "🌍 Часовой пояс"],
+        ["⬅️ В задачи"],
+    ], "Настройки напоминаний")
