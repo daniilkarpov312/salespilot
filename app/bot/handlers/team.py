@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.bot.keyboards.main import main_menu_keyboard
 from app.database.models import Activity, Membership, User
 from app.database.session import SessionFactory
-from app.services.accounts import change_member_role, get_active_membership
+from app.services.accounts import change_member_role, get_active_membership, remove_member
 from app.services.permissions import has_permission
 
 from app.bot.ui import send_screen
@@ -127,4 +127,24 @@ async def set_role_handler(message: Message) -> None:
     await send_screen(message, 
         f"✅ Роль пользователя {parts[1]} изменена на {parts[2]}. "
         "Индивидуальные права сброшены к настройкам новой роли."
+    )
+
+
+@router.message(Command("remove"))
+async def remove_member_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    parts = (message.text or "").split()
+    if len(parts) != 2 or not parts[1].isdigit():
+        await send_screen(message, "Укажи Telegram ID участника: /remove 123456789")
+        return
+    try:
+        async with SessionFactory() as session:
+            await remove_member(session, message.from_user.id, int(parts[1]))
+    except (ValueError, PermissionError) as exc:
+        await send_screen(message, str(exc))
+        return
+    await send_screen(
+        message,
+        f"✅ Участник {parts[1]} отключён от этой организации. Его аккаунт и история CRM сохранены.",
     )
