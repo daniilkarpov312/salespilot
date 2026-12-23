@@ -36,21 +36,18 @@ async def test_personal_workspace_client_deal_and_task_flow():
 
         with pytest.raises(ValueError, match="Имя или название"):
             await add_client(session, telegram_user.id, " ")
-        client_for_validation = await add_client(
-            session, telegram_user.id, "Проверка сделки", "+79990000999"
-        )
-        with pytest.raises(ValueError, match="отрицательной"):
-            await create_deal(session, telegram_user.id, client_for_validation.id, "Тест", -1)
-        with pytest.raises(ValueError, match="валюты"):
-            await create_deal(session, telegram_user.id, client_for_validation.id, "Тест", 100, "RUB1")
-        with pytest.raises(ValueError, match="Название задачи"):
-            await create_task(session, telegram_user.id, " ")
 
         template = await create_template(session, telegram_user.id, "Первичный контакт", "Здравствуйте! Чем могу помочь?")
         assert (await get_template(session, telegram_user.id, template.id)).body == "Здравствуйте! Чем могу помочь?"
         assert len(await list_templates(session, telegram_user.id)) == 1
 
         client = await add_client(session, telegram_user.id, "Иван Петров", "+79990000000")
+        with pytest.raises(ValueError, match="отрицательной"):
+            await create_deal(session, telegram_user.id, client.id, "Тест", -1)
+        with pytest.raises(ValueError, match="валюты"):
+            await create_deal(session, telegram_user.id, client.id, "Тест", 100, "RUB1")
+        with pytest.raises(ValueError, match="Название задачи"):
+            await create_task(session, telegram_user.id, " ")
         company = await add_client(
             session, telegram_user.id, "ООО Ромашка", "+79991110000",
             client_type="company", company_name="ООО Ромашка",
