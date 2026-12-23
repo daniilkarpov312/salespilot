@@ -4,7 +4,12 @@ import pytest
 
 os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN_FOR_TARGET_TESTS")
 
-from app.bot.handlers.targets import _parse_rubles
+
+
+def _parse_rubles(value: str) -> int:
+    from app.bot.handlers.targets import _parse_rubles as parser
+
+    return parser(value)
 
 
 def test_parse_rubles_preserves_kopeks():
