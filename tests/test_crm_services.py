@@ -114,6 +114,10 @@ async def test_personal_workspace_client_deal_and_task_flow():
         with pytest.raises(ValueError, match="целым количеством копеек"):
             await set_sales_target(session, telegram_user.id, 2000.5)
         await set_sales_target(session, telegram_user.id, 2_000_000)
+        with pytest.raises(ValueError, match="Telegram ID"):
+            await set_sales_target(session, telegram_user.id, 1000, 0)
+        with pytest.raises(ValueError, match="Telegram ID"):
+            await get_sales_target_progress(session, telegram_user.id, True)
         target_progress = await get_sales_target_progress(session, telegram_user.id)
         assert target_progress["target_minor"] == 2_000_000
         assert target_progress["sold_minor"] == 1_250_000
