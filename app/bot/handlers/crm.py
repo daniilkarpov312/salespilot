@@ -630,7 +630,7 @@ async def archived_clients_handler(message: Message) -> None:
     rows = []
     for client in clients:
         owns_client = bool(context and client.owner_user_id == context[0].id)
-        if has_permission(context[1], "clients.archive") and (owns_client or can_archive_all):
+        if context and has_permission(context[1], "clients.archive") and (owns_client or can_archive_all):
             rows.append([InlineKeyboardButton(
                 text=f"↩️ Восстановить #{client.id} · {client.name[:35]}",
                 callback_data=f"client:restore:{client.id}",
