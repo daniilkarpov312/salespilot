@@ -69,9 +69,9 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
                 import_headers=headers,
             )
             await state.set_state(ImportState.mapping)
-            visible_headers = [header[:80] for header in headers[:50] if header]
+            visible_headers = [header[:100] for header in headers[:30] if header]
             header_list = "\n".join(f"• {header}" for header in visible_headers)
-            if len(headers) > 50:
+            if len(headers) > 30:
                 header_list += "\n• … и другие столбцы"
             await send_screen(
                 message,
