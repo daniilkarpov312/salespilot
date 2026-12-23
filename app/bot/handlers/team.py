@@ -5,7 +5,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup
 from sqlalchemy import select
 
-from app.bot.keyboards.main import team_menu_keyboard, team_roles_keyboard, team_confirm_keyboard
+from app.bot.keyboards.main import team_menu_keyboard, team_roles_keyboard, team_confirm_keyboard, team_member_select_keyboard, team_role_select_keyboard
 from app.database.models import Activity, Membership, User
 from app.database.session import SessionFactory
 from app.services.accounts import change_member_role, create_invitation, get_active_membership, remove_member
@@ -19,6 +19,8 @@ class TeamFlow(StatesGroup):
     choosing_invite_role = State()
     choosing_member_to_remove = State()
     confirming_member_removal = State()
+    choosing_role_member = State()
+    choosing_role = State()
 
 
 ALLOWED_PERMISSIONS = {
@@ -272,3 +274,73 @@ async def set_role_handler(message: Message) -> None:
         f"✅ Роль пользователя {parts[1]} изменена на {parts[2]}. Индивидуальные права сброшены к настройкам новой роли.",
         reply_markup=team_menu_keyboard(),
     )
+
+
+@router.message(F.text == "🔧 Изменить роль")
+async def start_change_member_role(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    try:
+        async with SessionFactory() as session:
+            _, membership, organization = await _manager_context(session, message.from_user.id)
+            if membership.role != "owner":
+                raise PermissionError("Изменять роли сотрудников может только владелец организации.")
+            result = await session.execute(
+                select(User, Membership)
+                .join(Membership, Membership.user_id == User.id)
+                .where(
+                    Membership.organization_id == organization.id,
+                    Membership.is_active.is_(True),
+                    Membership.role != "owner",
+                )
+                .order_by(User.id)
+            )
+            rows = result.all()
+    except (ValueError, PermissionError) as exc:
+        await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
+        return
+    if not rows:
+        await send_screen(message, "В организации пока нет сотрудников.", reply_markup=team_menu_keyboard())
+        return
+    items = [
+        (user.telegram_id, user.first_name or user.username or str(user.telegram_id))
+        for user, _ in rows
+    ]
+    await state.set_state(TeamFlow.choosing_role_member)
+    await send_screen(message, "Выбери сотрудника, которому нужно изменить роль:", reply_markup=team_member_select_keyboard(items))
+
+
+@router.message(TeamFlow.choosing_role_member, F.text.startswith("👤 "))
+async def select_member_for_role(message: Message, state: FSMContext) -> None:
+    import re
+    match = re.search(r"ID (\d+)$", message.text or "")
+    if not match:
+        await send_screen(message, "Не удалось определить сотрудника. Выбери его из списка.")
+        return
+    await state.update_data(role_target_id=int(match.group(1)))
+    await state.set_state(TeamFlow.choosing_role)
+    await send_screen(message, "Выбери новую роль сотрудника:", reply_markup=team_role_select_keyboard())
+
+
+@router.message(TeamFlow.choosing_role, F.text.in_({"👔 Менеджер", "👀 Наблюдатель", "🛡 Администратор"}))
+async def apply_member_role(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    role = {"👔 Менеджер": "manager", "👀 Наблюдатель": "observer", "🛡 Администратор": "admin"}[message.text]
+    try:
+        async with SessionFactory() as session:
+            await change_member_role(session, message.from_user.id, int(data["role_target_id"]), role)
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
+        return
+    await state.clear()
+    await send_screen(message, "Роль сотрудника обновлена. Индивидуальные права сброшены к настройкам новой роли.", reply_markup=team_menu_keyboard())
+
+
+@router.message(TeamFlow.choosing_role_member, F.text == "⬅️ В команду")
+@router.message(TeamFlow.choosing_role, F.text == "⬅️ В команду")
+async def cancel_role_change(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "Управление командой.", reply_markup=team_menu_keyboard())
