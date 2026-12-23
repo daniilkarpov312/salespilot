@@ -85,10 +85,9 @@ async def set_sales_target(
         organization_id=organization.id,
         actor_user_id=actor.id,
         action="sales_target.set",
-        details=(
-            f"Установлен месячный план пользователю {target_user.telegram_id}: "
-            f"{amount_minor} копеек за период {start:%Y-%m-%d}–{end:%Y-%m-%d}"
-        ),
+        # The audit feed is broader than target visibility. Do not expose
+        # target amounts or the target member's identity through audit details.
+        details=f"Обновлён месячный план на период {start:%Y-%m-%d}–{end:%Y-%m-%d}",
     ))
     await session.commit()
     return target
