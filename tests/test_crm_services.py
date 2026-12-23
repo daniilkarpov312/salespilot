@@ -86,6 +86,8 @@ async def test_personal_workspace_client_deal_and_task_flow():
         notes = await list_client_notes(session, telegram_user.id, client.id)
         assert len(notes) == 1 and notes[0].details == "Позвонил, ждёт предложение."
 
+        with pytest.raises(ValueError, match="целым количеством копеек"):
+            await create_deal(session, telegram_user.id, client.id, "Дробная сумма", 1250.5)
         deal = await create_deal(session, telegram_user.id, client.id, "Тестовая сделка", 1250000)
         deals = await list_deals(session, telegram_user.id)
         assert len(deals) == 1
@@ -109,6 +111,8 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert stats["deals"] == 1
         assert stats["won"] == 1
         assert stats["won_amount"] == 12500
+        with pytest.raises(ValueError, match="целым количеством копеек"):
+            await set_sales_target(session, telegram_user.id, 2000.5)
         await set_sales_target(session, telegram_user.id, 2_000_000)
         target_progress = await get_sales_target_progress(session, telegram_user.id)
         assert target_progress["target_minor"] == 2_000_000
