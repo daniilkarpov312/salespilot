@@ -117,3 +117,22 @@ def test_main_menu_does_not_repeat_home_navigation_button():
     assert "👥 Клиенты" in labels
     assert "💼 Сделки" in labels
     assert "⚙️ Ещё" in labels
+
+
+@pytest.mark.asyncio
+async def test_cancel_command_clears_unfinished_form(monkeypatch):
+    from app.bot.handlers import start
+
+    message = SimpleNamespace()
+    state = SimpleNamespace(clear=AsyncMock())
+    send = AsyncMock()
+    monkeypatch.setattr(start, "send_screen", send)
+
+    await start.cancel_handler(message, state)
+
+    state.clear.assert_awaited_once()
+    send.assert_awaited_once_with(
+        message,
+        "Текущее действие отменено. Главное меню SalesPilot.",
+        reply_markup=main_menu_keyboard(),
+    )
