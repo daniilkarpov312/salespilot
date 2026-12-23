@@ -109,7 +109,7 @@ class Deal(Base):
     client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
     owner_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     title: Mapped[str] = mapped_column(String(200))
-    amount_minor: Mapped[int] = mapped_column(Integer, default=0)
+    amount_minor: Mapped[int] = mapped_column(BigInteger, default=0)
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
     stage: Mapped[str] = mapped_column(String(40), default="new")
     lost_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -142,7 +142,7 @@ class SalesTarget(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     period_start: Mapped[date] = mapped_column(Date)
     period_end: Mapped[date] = mapped_column(Date)
-    amount_target_minor: Mapped[int] = mapped_column(Integer, default=0)
+    amount_target_minor: Mapped[int] = mapped_column(BigInteger, default=0)
     deals_target: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
