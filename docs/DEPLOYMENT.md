@@ -13,7 +13,7 @@ Do not commit a real `.env` file or Telegram token.
 
 ## Free FadeHost deployment (Telegram polling)
 
-The bot can run on FadeHost's free Telegram worker plan. Use a persistent worker, not a sleeping web app.
+Use a persistent background worker, not a short-lived or sleeping web app. Availability, free-tier quotas, app slots, storage persistence and scheduled-command features can change, so verify the current terms and controls in the FadeHost panel before choosing a plan.
 
 1. Open the FadeHost panel and create a Telegram bot project from GitHub.
 2. Connect `daniilkarpov312/salespilot` and deploy the `main` branch.
@@ -23,14 +23,12 @@ The bot can run on FadeHost's free Telegram worker plan. Use a persistent worker
    - `DATABASE_URL=sqlite+aiosqlite:////data/salespilot.db`
    - `APP_ENV=production`
    - `LOG_LEVEL=INFO`
-5. Ensure the provider's persistent data directory is mounted at `/data`. FadeHost documents that files under `/data` survive redeploys.
+5. Ensure a durable persistent data directory is mounted at `/data`. Verify persistence by restarting or redeploying a test app before storing real customer data.
 6. Deploy once, then inspect logs. The startup should complete Alembic migrations and show `SalesPilot is starting`.
 7. Send `/start` to the bot and verify that the personal workspace is created.
 8. Keep exactly one worker running for this Telegram token.
 
-The free tier currently provides one app per verified account, 256 MB RAM, 0.25 vCPU, 3 GB under `/data` and 1 GB of daily traffic. A polling Telegram bot without a web address stays online; a web app with an address can sleep. The free tier does not include provider-managed backups, so the persistent SQLite file is used for this initial single-worker launch and must be backed up separately. If another bot already occupies the account's free app slot, a second free deployment is not available on that account. See the [official free-plan details](https://www.fadehost.com/docs/app-free-plan/).
-
-For daily backups, use FadeHost Scheduled Commands to run `BACKUP_DIR=/data/backups BACKUP_KEEP=7 python scripts/backup_sqlite.py`. The script uses SQLite's online backup API, checks integrity and retains the seven newest backup files. Periodically download a copy from the Files tab to another location and test restoring it before storing important customer data.
+For daily backups, if the selected plan supports scheduled commands, configure `BACKUP_DIR=/data/backups BACKUP_KEEP=7 python scripts/backup_sqlite.py` to run daily. The script uses SQLite's online backup API, checks integrity and retains the seven newest backup files. Periodically download a copy to another location and test restoring it before storing important customer data.
 
 Never put the Telegram token in GitHub files, commit messages, screenshots, or chat messages.
 
