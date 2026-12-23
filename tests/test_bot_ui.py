@@ -56,17 +56,21 @@ async def test_incoming_message_is_deleted_even_if_handler_fails():
 
 
 @pytest.mark.asyncio
-async def test_navigation_clears_an_unfinished_form_before_handling_button():
+async def test_navigation_handler_runs_before_unfinished_form_is_cleared():
     event = SimpleNamespace(chat=SimpleNamespace(type="private"), text="👥 Клиенты", delete=AsyncMock())
-    state = SimpleNamespace(clear=AsyncMock())
-    handler = AsyncMock(return_value="opened")
-    middleware = DeleteIncomingMessageMiddleware()
+    calls = []
+    state = SimpleNamespace(clear=AsyncMock(side_effect=lambda: calls.append("clear")))
 
+    async def handler(_event, _data):
+        calls.append("handler")
+        return "opened"
+
+    middleware = DeleteIncomingMessageMiddleware()
     result = await middleware(handler, event, {"state": state})
 
     assert result == "opened"
+    assert calls == ["handler", "clear"]
     state.clear.assert_awaited_once()
-    handler.assert_awaited_once_with(event, {"state": state})
 
 
 @pytest.mark.asyncio
