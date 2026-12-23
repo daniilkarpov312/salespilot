@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.filters import Command
+
 from aiogram.types import Message
 from sqlalchemy import select
 
@@ -37,7 +37,6 @@ class RecurringTaskForm(StatesGroup):
     until = State()
 
 
-@router.message(Command("digest"))
 @router.message(F.text == "⏰ Напоминания")
 async def digest_toggle_handler(message: Message) -> None:
     if message.from_user is None:
@@ -66,7 +65,6 @@ async def digest_toggle_handler(message: Message) -> None:
     )
 
 
-@router.message(Command("digesttime"))
 async def digest_time_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -91,7 +89,6 @@ async def digest_time_handler(message: Message) -> None:
     await send_screen(message, f"Время ежедневной сводки: {time_text}.")
 
 
-@router.message(Command("timezone"))
 async def set_timezone_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -117,7 +114,6 @@ async def set_timezone_handler(message: Message) -> None:
     await send_screen(message, f"Часовой пояс установлен: {zone_name}.")
 
 
-@router.message(Command("addtask"))
 @router.message(F.text == "➕ Новая задача")
 async def add_task_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
@@ -179,7 +175,6 @@ async def new_task_title_handler(message: Message, state: FSMContext) -> None:
     await send_screen(message, f"✅ Задача #{task.id} создана: {task.title}")
 
 
-@router.message(Command("tasks"))
 @router.message(F.text == "📋 Мои задачи")
 @router.message(F.text == "✅ Задачи")
 async def tasks_handler(message: Message) -> None:
@@ -208,7 +203,6 @@ async def tasks_handler(message: Message) -> None:
     await send_screen(message, "\n".join(lines), reply_markup=task_list_keyboard([(task.id, task.title) for task in tasks]))
 
 
-@router.message(Command("done"))
 async def done_task_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -220,7 +214,6 @@ async def done_task_handler(message: Message) -> None:
         completed = await complete_task(session, message.from_user.id, int(raw_id))
     await send_screen(message, "✅ Задача выполнена." if completed else "Задача не найдена или у тебя нет доступа.")
 
-@router.message(Command("edittask"))
 async def edit_task_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -261,7 +254,6 @@ async def edit_task_handler(message: Message) -> None:
         return
     await send_screen(message, "✅ Задача обновлена." if changed else "Задача не найдена или нет доступа.")
 
-@router.message(Command("addrecurring"))
 async def add_recurring_task_handler(message: Message) -> None:
     if message.from_user is None:
         return
