@@ -72,6 +72,7 @@ async def create_task(
     session.add(Activity(
         organization_id=membership.organization_id,
         actor_user_id=user.id,
+        task_id=task.id,
         action="task.created",
         details=f"Создана задача: {task.title}",
     ))
@@ -138,15 +139,18 @@ async def complete_task(session: AsyncSession, telegram_id: int, task_id: int) -
                 recurrence_until=task.recurrence_until,
             )
             session.add(next_task)
+            await session.flush()
             session.add(Activity(
                 organization_id=organization.id,
                 actor_user_id=user.id,
+                task_id=next_task.id,
                 action="task.recurring_created",
                 details=f"Создан следующий повтор задачи: {task.title}",
             ))
     session.add(Activity(
         organization_id=membership.organization_id,
         actor_user_id=user.id,
+        task_id=task.id,
         action="task.completed",
         details=f"Выполнена задача #{task.id}: {task.title}",
     ))
@@ -212,6 +216,7 @@ async def update_task(
     session.add(Activity(
         organization_id=organization.id,
         actor_user_id=user.id,
+        task_id=task.id,
         action="task.updated",
         details=f"Обновлена задача #{task.id}: {task.title}",
     ))
