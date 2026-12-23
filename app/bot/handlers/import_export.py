@@ -8,7 +8,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import BufferedInputFile, Message
 from sqlalchemy import select
 
-from app.bot.keyboards.main import more_menu_keyboard
+from app.bot.keyboards.main import import_confirm_keyboard, more_menu_keyboard
 from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
@@ -64,11 +64,11 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
     await state.set_state(ImportState.confirm)
     lines = [f"📥 Найдено записей: {len(rows)}", "Предварительный просмотр:"]
     lines.extend(f"• {item['name']} · {item.get('phone') or 'без телефона'}" for item in rows[:5])
-    lines.append("\nПодтвердить импорт? Ответь «Да» или «Нет».")
-    await send_screen(message, "\n".join(lines))
+    lines.append("\nПроверь данные и подтверди импорт кнопкой ниже.")
+    await send_screen(message, "\n".join(lines), reply_markup=import_confirm_keyboard())
 
 
-@router.message(ImportState.confirm, F.text.casefold().in_({"да", "yes", "подтвердить"}))
+@router.message(ImportState.confirm, F.text == "✅ Подтвердить импорт")
 async def confirm_import_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
@@ -85,7 +85,7 @@ async def confirm_import_handler(message: Message, state: FSMContext) -> None:
     await send_screen(message, f"✅ Импорт завершён. Добавлено: {imported}. Пропущено дубликатов: {skipped}.")
 
 
-@router.message(ImportState.confirm, F.text.casefold().in_({"нет", "no", "отмена"}))
+@router.message(ImportState.confirm, F.text == "❌ Отмена")
 async def cancel_import_handler(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(message, "Импорт отменён.")
