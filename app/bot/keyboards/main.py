@@ -41,8 +41,8 @@ def deals_menu_keyboard() -> ReplyKeyboardMarkup:
 def tasks_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📋 Мои задачи", "➕ Новая задача"],
-        ["⏰ Напоминания", "🔔 Настройки сводки"],
-        ["⬅️ Главное меню"],
+        ["🔔 Настройки сводки"],
+        ["⏰ Напоминания", "⬅️ Главное меню"],
     ], "Раздел задач")
 
 
@@ -65,7 +65,7 @@ def sales_techniques_keyboard() -> ReplyKeyboardMarkup:
 def more_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["👤 Профиль", "🏢 Организация"],
-        ["📥 Импорт", "📤 Экспорт CSV"],
+        ["📥 Импорт", "📤 Экспорт"],
         ["📄 Экспорт XLSX"],
         ["❓ Помощь", "⬅️ Главное меню"],
     ], "Дополнительные функции")
