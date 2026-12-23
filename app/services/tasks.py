@@ -194,6 +194,12 @@ async def update_task(
         task.recurrence_rule = "none"
         task.recurrence_until = None
     elif due_at is not None:
+        if (
+            task.recurrence_rule != "none"
+            and task.recurrence_until is not None
+            and due_at.date() > task.recurrence_until
+        ):
+            raise ValueError("Новый срок повторяющейся задачи не может быть позже даты окончания повторения.")
         task.due_at = due_at
         # A previously sent reminder belongs to the old deadline. Rescheduling
         # must make the task eligible for a reminder at its new deadline.
