@@ -7,7 +7,7 @@ from aiogram.exceptions import TelegramForbiddenError
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import func, select
 
-from app.database.models import Client, Deal, Task, User
+from app.database.models import Client, Deal, Membership, Task, User
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 
@@ -125,6 +125,12 @@ async def send_client_followup_reminders(bot: Bot) -> None:
         result = await session.execute(
             select(Client, User)
             .join(User, User.id == Client.owner_user_id)
+            .join(
+                Membership,
+                (Membership.user_id == User.id)
+                & (Membership.organization_id == Client.organization_id)
+                & Membership.is_active.is_(True),
+            )
             .where(
                 Client.is_archived.is_(False),
                 Client.next_contact_at.is_not(None),
