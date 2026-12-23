@@ -111,7 +111,7 @@ async def send_daily_digests(bot: Bot) -> None:
                 f"⚠️ Просрочено: {overdue or 0}\n"
                 f"💼 Активных сделок: {active_deals or 0}\n"
                 f"👥 Твоих клиентов: {client_count or 0}\n\n"
-                "Начни с ближайшей задачи: /tasks"
+                "Открой раздел «Задачи» в меню SalesPilot, чтобы продолжить."
             )
             try:
                 await bot.send_message(user.telegram_id, text)
@@ -153,7 +153,7 @@ async def send_client_followup_reminders(bot: Bot) -> None:
                     user.telegram_id,
                     f"📞 Пора связаться с клиентом #{client.id}: {client.name}"
                     + (f"\nТелефон: {client.phone}" if client.phone else "")
-                    + f"\nОткрой карточку: /client {client.id}",
+                    + f"\nОткрой раздел «Клиенты» в меню SalesPilot и найди карточку #{client.id}.",
                 )
             except TelegramForbiddenError:
                 client.contact_reminded_at = datetime.now(timezone.utc)
