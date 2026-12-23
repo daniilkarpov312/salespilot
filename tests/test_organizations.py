@@ -9,8 +9,11 @@ from app.database import models  # noqa: F401
 from app.database.models import Activity, Deal, Invitation, Membership, Task, User
 from app.services.clients import add_client, add_client_note, list_clients, transfer_client
 from app.services.audit import list_audit_events
+from app.services.analytics import get_dashboard_stats
 from app.services.import_export import import_clients, list_exportable_clients
 from app.services.pipelines import add_pipeline_stage
+from app.services.deals import create_deal
+from app.services.tasks import create_task
 from app.services.accounts import (
     accept_invitation,
     change_member_role,
@@ -434,3 +437,56 @@ async def test_export_requires_view_permission_and_respects_client_ownership():
         assert staff_user.id == staff_client.owner_user_id
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_analytics_respects_client_deal_and_task_visibility():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    owner_tg = SimpleNamespace(id=880051, username="owner_analytics", first_name="Owner")
+    staff_tg = SimpleNamespace(id=880052, username="staff_analytics", first_name="Staff")
+
+    async with factory() as session:
+        await get_or_create_user(session, owner_tg)
+        team = await create_organization(session, owner_tg.id, "Аналитика и доступ")
+        invitation = await create_invitation(session, owner_tg.id, "manager")
+        await accept_invitation(session, staff_tg, invitation.token)
+        staff_context = await get_active_membership(session, staff_tg.id)
+        staff_client = await add_client(session, staff_tg.id, "Скрытый клиент")
+        await create_deal(session, staff_tg.id, staff_client.id, "Скрытая сделка", 10000)
+        await create_task(session, staff_tg.id, "Скрытая задача")
+        staff_context[1].permissions = {
+            "analytics.view_own": True,
+            "clients.view_own": False,
+            "clients.view_all": False,
+            "deals.view_own": False,
+            "deals.view_all": False,
+            "tasks.view_own": False,
+            "tasks.view_all": False,
+        }
+        await session.commit()
+
+        stats = await get_dashboard_stats(session, staff_tg.id)
+        assert stats is not None
+        assert stats["clients"] == 0
+        assert stats["deals"] == 0
+        assert stats["open_tasks"] == 0
+        assert stats["won"] == 0
+        assert all(item["count"] == 0 and item["amount"] == 0 for item in stats["funnel"])
+
+        staff_context[1].permissions = {
+            "analytics.view_own": True,
+            "clients.view_own": True,
+            "deals.view_own": True,
+            "tasks.view_own": True,
+        }
+        await session.commit()
+        visible_stats = await get_dashboard_stats(session, staff_tg.id)
+        assert visible_stats["clients"] == 1
+        assert visible_stats["deals"] == 1
+        assert visible_stats["open_tasks"] == 1
+
+    await engine.dispose()
+
