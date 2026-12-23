@@ -202,6 +202,27 @@ async def test_owner_can_remove_member_without_deleting_account_or_crm_history()
         invitation = await create_invitation(session, owner_tg.id, "manager")
         await accept_invitation(session, staff_tg, invitation.token)
         staff_client = await add_client(session, staff_tg.id, "Клиент сотрудника", "+79991112233")
+        staff_user = (await session.execute(
+            select(User).where(User.telegram_id == staff_tg.id)
+        )).scalar_one()
+        staff_deal = Deal(
+            organization_id=organization.id, client_id=staff_client.id,
+            owner_user_id=staff_user.id, title="Активная сделка сотрудника",
+        )
+        staff_closed_deal = Deal(
+            organization_id=organization.id, client_id=staff_client.id,
+            owner_user_id=staff_user.id, title="Закрытая сделка сотрудника", stage="won",
+        )
+        staff_task = Task(
+            organization_id=organization.id, client_id=staff_client.id,
+            owner_user_id=staff_user.id, title="Открытая задача сотрудника",
+        )
+        staff_completed_task = Task(
+            organization_id=organization.id, client_id=staff_client.id,
+            owner_user_id=staff_user.id, title="Завершённая задача сотрудника", status="done",
+        )
+        session.add_all([staff_deal, staff_closed_deal, staff_task, staff_completed_task])
+        await session.commit()
         staff_membership = (await session.execute(
             select(Membership).where(
                 Membership.user_id == (await session.execute(
@@ -240,6 +261,24 @@ async def test_owner_can_remove_member_without_deleting_account_or_crm_history()
             select(User).where(User.telegram_id == owner_tg.id)
         )).scalar_one()
         assert refreshed_client.owner_user_id == owner_user.id
+        for record in (staff_deal, staff_task):
+            await session.refresh(record)
+            assert record.owner_user_id == owner_user.id
+        for record in (staff_closed_deal, staff_completed_task):
+            await session.refresh(record)
+            assert record.owner_user_id == staff_user.id
+        assert (await session.execute(
+            select(Activity).where(
+                Activity.organization_id == organization.id,
+                Activity.action == "deal.reassigned_after_member_removal",
+            )
+        )).scalar_one_or_none() is not None
+        assert (await session.execute(
+            select(Activity).where(
+                Activity.organization_id == organization.id,
+                Activity.action == "task.reassigned_after_member_removal",
+            )
+        )).scalar_one_or_none() is not None
         with pytest.raises(ValueError, match="не найден"):
             await remove_member(session, owner_tg.id, staff_tg.id)
         event = (await session.execute(
