@@ -106,7 +106,7 @@ async def start_reorder_stages(message: Message, state: FSMContext) -> None:
         return
     async with SessionFactory() as session:
         stages = await list_pipeline_stages(session, message.from_user.id)
-    movable = [(item["key"], item["label"]) for item in stages if item["key"] not in {"won", "lost"}]
+    movable = [(item["key"], item["label"]) for item in stages if item["key"] not in {"new", "won", "lost"}]
     if len(movable) < 2:
         await send_screen(message, "Для изменения порядка нужно минимум два обычных этапа.", reply_markup=pipeline_menu_keyboard())
         return
@@ -134,7 +134,7 @@ async def reorder_stage_button(message: Message, state: FSMContext) -> None:
         await send_screen(message, str(exc), reply_markup=pipeline_menu_keyboard())
         await state.clear()
         return
-    movable = [(item["key"], item["label"]) for item in stages if item["key"] not in {"won", "lost"}]
+    movable = [(item["key"], item["label"]) for item in stages if item["key"] not in {"new", "won", "lost"}]
     await send_screen(message, "Порядок этапов обновлён. Можешь продолжить перемещение.", reply_markup=pipeline_reorder_keyboard(movable))
 
 
