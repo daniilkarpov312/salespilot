@@ -28,7 +28,7 @@ The bot can run on FadeHost's free Telegram worker plan. Use a persistent worker
 7. Send `/start` to the bot and verify that the personal workspace is created.
 8. Keep exactly one worker running for this Telegram token.
 
-The free tier currently provides 256 MB RAM, 0.25 vCPU and 3 GB under `/data`; it keeps a polling bot online, while web apps without requests can sleep. The free tier does not include provider-managed backups, so the persistent SQLite file is used for this initial single-worker launch and must be backed up separately. See the [official free-plan details](https://www.fadehost.com/docs/app-free-plan/).
+The free tier currently provides one app per verified account, 256 MB RAM, 0.25 vCPU, 3 GB under `/data` and 1 GB of daily traffic. A polling Telegram bot without a web address stays online; a web app with an address can sleep. The free tier does not include provider-managed backups, so the persistent SQLite file is used for this initial single-worker launch and must be backed up separately. If another bot already occupies the account's free app slot, a second free deployment is not available on that account. See the [official free-plan details](https://www.fadehost.com/docs/app-free-plan/).
 
 For daily backups, use FadeHost Scheduled Commands to run `BACKUP_DIR=/data/backups BACKUP_KEEP=7 python scripts/backup_sqlite.py`. The script uses SQLite's online backup API, checks integrity and retains the seven newest backup files. Periodically download a copy from the Files tab to another location and test restoring it before storing important customer data.
 
