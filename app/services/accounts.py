@@ -4,7 +4,7 @@ import secrets
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Invitation, Membership, Organization, User
+from app.database.models import Activity, Client, Deal, Invitation, Membership, Organization, Task, User
 from app.services.permissions import has_permission
 
 
