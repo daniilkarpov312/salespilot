@@ -173,13 +173,13 @@ async def _target_members(session, telegram_id: int, permission: str) -> list[tu
 
 def _format_target_progress(progress: dict) -> str:
     if progress["target_minor"] == 0:
-        return f"🎯 План · {progress['user']}\\nНа этот месяц план ещё не установлен."
+        return f"🎯 План · {progress['user']}\nНа этот месяц план ещё не установлен."
     return (
-        f"🎯 План · {progress['user']}\\n"
-        f"Период: {progress['period_start']:%d.%m}–{progress['period_end']:%d.%m}\\n\\n"
-        f"План: {progress['target_minor'] / 100:,.2f} ₽\\n"
-        f"Продажи: {progress['sold_minor'] / 100:,.2f} ₽\\n"
-        f"Закрыто сделок: {progress['deals_count']}\\n"
+        f"🎯 План · {progress['user']}\n"
+        f"Период: {progress['period_start']:%d.%m}–{progress['period_end']:%d.%m}\n\n"
+        f"План: {progress['target_minor'] / 100:,.2f} ₽\n"
+        f"Продажи: {progress['sold_minor'] / 100:,.2f} ₽\n"
+        f"Закрыто сделок: {progress['deals_count']}\n"
         f"Выполнение: {progress['progress']}%"
     ).replace(",", " ")
 
