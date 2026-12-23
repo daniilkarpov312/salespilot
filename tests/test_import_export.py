@@ -173,3 +173,14 @@ def test_custom_field_mapping_requires_name_and_known_headers():
         parse_field_mapping("name=ФИО; phone=Несуществующий", headers)
     with pytest.raises(ValueError, match="Неизвестное поле"):
         parse_field_mapping("unknown=ФИО клиента", headers)
+
+
+def test_custom_field_mapping_supports_tab_delimited_headers():
+    data = "Full Name\tMobile\tMail\nИван Петров\t+79990000000\tivan@example.com\n".encode()
+    headers = get_client_file_headers("clients.csv", data)
+    assert headers == ["Full Name", "Mobile", "Mail"]
+    mapping = parse_field_mapping("name=Full Name; phone=Mobile; email=Mail", headers)
+    rows = parse_client_file("clients.csv", data, mapping)
+    assert rows[0]["name"] == "Иван Петров"
+    assert rows[0]["phone"] == "+79990000000"
+    assert rows[0]["email"] == "ivan@example.com"
