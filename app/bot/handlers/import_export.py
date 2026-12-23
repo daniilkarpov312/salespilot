@@ -93,7 +93,7 @@ async def cancel_import_handler(message: Message, state: FSMContext) -> None:
 
 
 @router.message(Command("export"))
-@router.message(F.text.in_({"⬇️ Экспорт клиентов", "📤 Экспорт"}))
+@router.message(F.text.in_({"⬇️ Экспорт клиентов", "📤 Экспорт", "📤 Экспорт CSV"}))
 async def export_clients_handler(message: Message) -> None:
     if message.from_user is None:
         return
@@ -132,7 +132,7 @@ async def export_clients_handler(message: Message) -> None:
     file = BufferedInputFile(output.getvalue().encode("utf-8-sig"), filename="salespilot_clients.csv")
     await message.answer_document(file, caption=f"Экспортировано клиентов: {len(clients)}")
 
-@router.message(Command("export_xlsx"))
+@router.message(F.text == "📄 Экспорт XLSX")
 async def export_clients_xlsx_handler(message: Message) -> None:
     if message.from_user is None:
         return
