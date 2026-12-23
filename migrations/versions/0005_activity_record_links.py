@@ -74,7 +74,16 @@ def downgrade() -> None:
     if "ix_activities_deal_id" in indexes:
         op.drop_index("ix_activities_deal_id", table_name="activities")
     columns = {item["name"] for item in sa.inspect(bind).get_columns("activities")}
-    if "task_id" in columns:
-        op.drop_column("activities", "task_id")
-    if "deal_id" in columns:
-        op.drop_column("activities", "deal_id")
+    drop_task = "task_id" in columns
+    drop_deal = "deal_id" in columns
+    if bind.dialect.name == "sqlite" and (drop_task or drop_deal):
+        with op.batch_alter_table("activities", recreate="always") as batch_op:
+            if drop_task:
+                batch_op.drop_column("task_id")
+            if drop_deal:
+                batch_op.drop_column("deal_id")
+    else:
+        if drop_task:
+            op.drop_column("activities", "task_id")
+        if drop_deal:
+            op.drop_column("activities", "deal_id")
