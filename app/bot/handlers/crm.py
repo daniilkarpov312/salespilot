@@ -258,7 +258,7 @@ def _client_card_keyboard(client_id: int, archived: bool = False) -> InlineKeybo
         ],
         [InlineKeyboardButton(text="📒 Заметки", callback_data=f"client:notes:{client_id}")],
         [archive_button],
-        [InlineKeyboardButton(text="📅 Запланировать контакт", callback_data=f"client:followup:{client_id}")],
+        *([] if archived else [[InlineKeyboardButton(text="📅 Запланировать контакт", callback_data=f"client:followup:{client_id}")]]),
         [InlineKeyboardButton(text="⬅️ К списку клиентов", callback_data="client:back:0")],
     ])
 
