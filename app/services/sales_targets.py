@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Deal, SalesTarget, User, Membership
+from app.database.models import Activity, Deal, SalesTarget, User, Membership
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
@@ -31,7 +31,7 @@ async def set_sales_target(
     context = await get_active_membership(session, telegram_id)
     if context is None:
         raise ValueError("Сначала выполни /start.")
-    _actor, membership, organization = context
+    actor, membership, organization = context
     if target_telegram_id is not None and (
         isinstance(target_telegram_id, bool)
         or not isinstance(target_telegram_id, int)
@@ -81,6 +81,15 @@ async def set_sales_target(
     else:
         target.period_end = end
         target.amount_target_minor = amount_minor
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=actor.id,
+        action="sales_target.set",
+        details=(
+            f"Установлен месячный план пользователю {target_user.telegram_id}: "
+            f"{amount_minor} копеек за период {start:%Y-%m-%d}–{end:%Y-%m-%d}"
+        ),
+    ))
     await session.commit()
     return target
 
