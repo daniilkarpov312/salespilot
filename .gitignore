@@ -27,3 +27,10 @@ Thumbs.db
 data/
 backups/
 salespilot.db
+
+# SQLite sidecar files and exports
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite3-*
