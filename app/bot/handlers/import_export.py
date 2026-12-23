@@ -7,7 +7,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import BufferedInputFile, Message
 
-from app.bot.keyboards.main import import_confirm_keyboard, more_menu_keyboard
+from app.bot.keyboards.main import import_confirm_keyboard, import_mapping_keyboard, more_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.import_export import (
@@ -69,13 +69,17 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
                 import_headers=headers,
             )
             await state.set_state(ImportState.mapping)
-            header_list = "\n".join(f"• {header}" for header in headers if header)
+            visible_headers = [header[:80] for header in headers[:50] if header]
+            header_list = "\n".join(f"• {header}" for header in visible_headers)
+            if len(headers) > 50:
+                header_list += "\n• … и другие столбцы"
             await send_screen(
                 message,
                 "Не удалось автоматически определить столбец с именем. "
                 "Сопоставь поля с заголовками файла. Формат: name=ФИО; phone=Мобильный; email=Почта. "
                 "Обязательно укажи name=... (или company=...).\n\n"
                 f"Заголовки файла:\n{header_list}",
+                reply_markup=import_mapping_keyboard(),
             )
             return
         await send_screen(message, str(exc))
