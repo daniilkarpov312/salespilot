@@ -490,6 +490,9 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
                 "client.archived": "Перемещение в архив",
                 "client.restored": "Восстановление из архива",
                 "client.transferred": "Передача клиента",
+                "client.reassigned_after_member_removal": "Переназначение после отключения сотрудника",
+                "deal.reassigned_after_member_removal": "Переназначение сделки после отключения сотрудника",
+                "task.reassigned_after_member_removal": "Переназначение задачи после отключения сотрудника",
             }
             lines = ["📚 История клиента:"]
             lines.extend(
