@@ -14,6 +14,14 @@ async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, t
     if row is None:
         raise ValueError("Сначала выполните /start.")
     user, membership, _ = row
+    clean_title = title.strip()
+    clean_currency = currency.strip().upper()
+    if not 2 <= len(clean_title) <= 200:
+        raise ValueError("Название сделки должно содержать от 2 до 200 символов.")
+    if amount_minor < 0:
+        raise ValueError("Сумма сделки не может быть отрицательной.")
+    if len(clean_currency) != 3 or not clean_currency.isalpha() or not clean_currency.isascii():
+        raise ValueError("Укажи трёхбуквенный код валюты, например RUB или EUR.")
     if not has_permission(membership, "deals.create"):
         raise PermissionError("У вашей роли нет права создавать сделки.")
     client = (await session.execute(
@@ -31,9 +39,9 @@ async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, t
         organization_id=membership.organization_id,
         client_id=client.id,
         owner_user_id=user.id,
-        title=title.strip(),
+        title=clean_title,
         amount_minor=amount_minor,
-        currency=currency,
+        currency=clean_currency,
     )
     session.add(deal)
     await session.flush()
