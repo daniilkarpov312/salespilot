@@ -86,7 +86,9 @@ def downgrade() -> None:
     drop_task = "task_id" in columns
     drop_deal = "deal_id" in columns
     if bind.dialect.name == "sqlite" and (drop_task or drop_deal):
-        with op.batch_alter_table("activities", recreate="always") as batch_op:
+        with op.batch_alter_table(
+            "activities", recreate="always", naming_convention=NAMING_CONVENTION
+        ) as batch_op:
             if drop_task:
                 batch_op.drop_column("task_id")
             if drop_deal:
