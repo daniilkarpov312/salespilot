@@ -16,6 +16,11 @@ async def deals_menu(message: Message) -> None:
     await send_screen(message, "💼 Сделки\nВыбери действие.", reply_markup=deals_menu_keyboard())
 
 
+@router.message(F.text == "📊 Аналитика")
+async def analytics_menu(message: Message) -> None:
+    await send_screen(message, "📊 Аналитика и цели продаж", reply_markup=analytics_menu_keyboard())
+
+
 @router.message(F.text == "📅 Задачи")
 async def tasks_menu(message: Message) -> None:
     await send_screen(message, "📅 Задачи и напоминания\nВыбери действие.", reply_markup=tasks_menu_keyboard())
