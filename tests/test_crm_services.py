@@ -12,7 +12,7 @@ from app.services.import_export import import_clients
 from app.services.analytics import get_dashboard_stats
 from app.services.clients import (
     add_client, add_client_note, get_client, list_client_notes, list_clients,
-    set_client_archived, update_client_field,
+    set_client_archived, set_client_followup, update_client_field,
 )
 from app.services.deals import create_deal, list_deals, update_deal_stage
 from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, remove_pipeline_stage
@@ -52,6 +52,14 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert await update_client_field(session, telegram_user.id, client.id, "email", "ivan@example.com") is True
         assert (await get_client(session, telegram_user.id, client.id)).email == "ivan@example.com"
         assert await add_client_note(session, telegram_user.id, client.id, "Позвонил, ждёт предложение.") is True
+        followup_at = datetime.now(timezone.utc) + timedelta(days=1)
+        assert await set_client_followup(session, telegram_user.id, client.id, followup_at) is True
+        scheduled_client = await get_client(session, telegram_user.id, client.id)
+        assert scheduled_client.next_contact_at == followup_at
+        assert scheduled_client.contact_reminded_at is None
+        assert await set_client_followup(session, telegram_user.id, client.id, None) is True
+        cleared_client = await get_client(session, telegram_user.id, client.id)
+        assert cleared_client.next_contact_at is None
         notes = await list_client_notes(session, telegram_user.id, client.id)
         assert len(notes) == 1 and notes[0].details == "Позвонил, ждёт предложение."
 
