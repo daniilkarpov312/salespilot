@@ -124,3 +124,17 @@ def pipeline_menu_keyboard() -> ReplyKeyboardMarkup:
         ["📋 Этапы воронки", "➕ Добавить этап"],
         ["➖ Удалить этап", "⬅️ К сделкам"],
     ], "Настройка воронки")
+
+
+def template_items_keyboard(items: list[tuple[int, str]], action: str = "open") -> ReplyKeyboardMarkup:
+    prefix = "📄" if action == "open" else "🗑"
+    rows = [[f"{prefix} {title} · #{item_id}"] for item_id, title in items]
+    rows.append(["⬅️ К шаблонам"])
+    return _keyboard(rows, "Выберите шаблон")
+
+
+def pipeline_items_keyboard(items: list[tuple[str, str]], action: str = "remove") -> ReplyKeyboardMarkup:
+    prefix = "➖" if action == "remove" else "📋"
+    rows = [[f"{prefix} {label} · {key}"] for key, label in items]
+    rows.append(["⬅️ К воронке"])
+    return _keyboard(rows, "Выберите этап")
