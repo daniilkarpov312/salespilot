@@ -31,7 +31,7 @@ async def set_sales_target(
     context = await get_active_membership(session, telegram_id)
     if context is None:
         raise ValueError("Сначала выполни /start.")
-    actor, membership, organization = context
+    _actor, membership, organization = context
     if target_telegram_id is not None and (
         isinstance(target_telegram_id, bool)
         or not isinstance(target_telegram_id, int)
