@@ -32,8 +32,22 @@ async def add_client(
     clean_name = name.strip()
     if not 2 <= len(clean_name) <= 200:
         raise ValueError("Имя или название клиента должно содержать от 2 до 200 символов.")
-    if phone and len(phone.strip()) > 40:
-        raise ValueError("Телефон не должен превышать 40 символов.")
+    field_values = {
+        "phone": phone, "company_name": company_name, "email": email,
+        "contact_name": contact_name, "tax_id": tax_id, "address": address,
+        "industry": industry, "source": source, "city": city,
+    }
+    field_limits = {
+        "phone": 40, "company_name": 200, "email": 254, "contact_name": 160,
+        "tax_id": 20, "address": 255, "industry": 120, "source": 80, "city": 100,
+    }
+    cleaned = {
+        field: value.strip() if value is not None else None
+        for field, value in field_values.items()
+    }
+    for field, value in cleaned.items():
+        if value is not None and len(value) > field_limits[field]:
+            raise ValueError(f"Поле {field} превышает допустимую длину.")
     if not has_permission(membership, "clients.create"):
         raise PermissionError("У вашей роли нет права создавать клиентов.")
     if client_type not in {"person", "company"}:
@@ -43,15 +57,15 @@ async def add_client(
         owner_user_id=user.id,
         client_type=client_type,
         name=clean_name,
-        phone=phone.strip() if phone else None,
-        company_name=company_name.strip() if company_name else None,
-        email=email.strip() if email else None,
-        contact_name=contact_name.strip() if contact_name else None,
-        tax_id=tax_id.strip() if tax_id else None,
-        address=address.strip() if address else None,
-        industry=industry.strip() if industry else None,
-        source=source.strip() if source else None,
-        city=city.strip() if city else None,
+        phone=cleaned["phone"],
+        company_name=cleaned["company_name"],
+        email=cleaned["email"],
+        contact_name=cleaned["contact_name"],
+        tax_id=cleaned["tax_id"],
+        address=cleaned["address"],
+        industry=cleaned["industry"],
+        source=cleaned["source"],
+        city=cleaned["city"],
     )
     session.add(client)
     await session.flush()
