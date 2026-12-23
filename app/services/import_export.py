@@ -17,7 +17,7 @@ HEADER_ALIASES = {
     "phone": {"phone", "телефон", "номер", "мобильный"},
     "email": {"email", "почта", "электронная почта"},
     "type": {"type", "тип", "тип клиента"},
-    "company": {"company", "компания", "организация"},
+    "company": {"company", "company name", "компания", "организация", "название компании"},
     "contact": {"contact", "контакт", "контактное лицо"},
     "tax_id": {"tax id", "inn", "инн"},
     "address": {"address", "адрес"},
@@ -192,9 +192,9 @@ def get_client_file_headers(filename: str, content: bytes) -> list[str]:
 
 def parse_field_mapping(value: str, headers: list[str]) -> dict[str, str]:
     field_aliases = {
-        "name": {"name", "имя", "фио", "название", "клиент"},
-        "phone": {"phone", "телефон"},
-        "email": {"email", "почта"},
+        "name": {"name", "full name", "имя", "фио", "название", "клиент", "полное имя"},
+        "phone": {"phone", "mobile", "mobile phone", "телефон", "номер телефона", "мобильный"},
+        "email": {"email", "e-mail", "почта", "электронная почта"},
         "type": {"type", "тип", "тип клиента"},
         "company": {"company", "компания", "организация"},
         "contact": {"contact", "контакт", "контактное лицо"},
