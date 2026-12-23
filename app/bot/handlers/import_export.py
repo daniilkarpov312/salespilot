@@ -87,6 +87,16 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
     except Exception:
         await send_screen(message, "Не удалось загрузить файл. Попробуй ещё раз.")
         return
+    try:
+        headers = get_client_file_headers(filename, buffer.getvalue())
+    except ValueError as exc:
+        await send_screen(message, str(exc))
+        return
+    await state.update_data(
+        import_file_id=document.file_id,
+        import_filename=filename,
+        import_headers=headers,
+    )
     await _show_import_preview(message, state, rows)
 
 
@@ -97,6 +107,24 @@ async def _show_import_preview(message: Message, state: FSMContext, rows: list[d
     lines.extend(f"• {item['name']} · {item.get('phone') or 'без телефона'}" for item in rows[:5])
     lines.append("\nПроверь данные и подтверди импорт кнопкой ниже.")
     await send_screen(message, "\n".join(lines), reply_markup=import_confirm_keyboard())
+
+
+@router.message(ImportState.confirm, F.text == "🗂 Сопоставить поля")
+async def start_import_mapping_handler(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    headers = data.get("import_headers", [])
+    visible_headers = [header[:80] for header in headers[:50] if header]
+    header_list = "\\n".join(f"• {header}" for header in visible_headers)
+    if len(headers) > 50:
+        header_list += "\\n• … и другие столбцы"
+    await state.set_state(ImportState.mapping)
+    await send_screen(
+        message,
+        "Сопоставь поля с заголовками файла. Формат: name=ФИО; phone=Мобильный; email=Почта. "
+        "Обязательно укажи name=... (или company=...).\\n\\n"
+        f"Заголовки файла:\\n{header_list}",
+        reply_markup=import_mapping_keyboard(),
+    )
 
 
 @router.message(ImportState.mapping, F.text == "❌ Отмена")
