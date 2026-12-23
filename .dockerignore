@@ -10,7 +10,7 @@ __pycache__
 .env
 .env.*
 !.env.example
-salespilot.db
+*.db
 *.log
 
 # Local databases, SQLite sidecars and backups
