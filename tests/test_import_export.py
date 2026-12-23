@@ -74,7 +74,8 @@ def test_build_clients_xlsx_preserves_company_fields_as_text():
     client = SimpleNamespace(
         id=7,
         client_type="company",
-        name="ООО Ромашка",
+        name="Клиентский профиль",
+        company_name="ООО Ромашка",
         phone="+79990000000",
         email="sales@example.com",
         contact_name="Иванов Иван",
@@ -89,9 +90,23 @@ def test_build_clients_xlsx_preserves_company_fields_as_text():
     workbook = load_workbook(BytesIO(content), data_only=False)
     worksheet = workbook.active
     assert worksheet["A2"].value == 7
-    assert worksheet["C2"].value == "ООО Ромашка"
-    assert worksheet["G2"].value == "7700000000"
-    assert worksheet["L2"].data_type == "s"
-    assert worksheet["L2"].value.startswith("=")
+    assert worksheet["C2"].value == "Клиентский профиль"
+    assert worksheet["D2"].value == "ООО Ромашка"
+    assert worksheet["H2"].value == "7700000000"
+    assert worksheet["M2"].data_type == "s"
+    assert worksheet["M2"].value.startswith("=")
     assert worksheet.freeze_panes == "A2"
     workbook.close()
+
+
+
+def test_company_name_column_round_trips_through_csv_parser():
+    data = (
+        "Имя;Компания;Тип;Телефон;Контактное лицо\n"
+        "Профиль клиента;ООО Ромашка;Компания;+79990000000;Иванов Иван\n"
+    ).encode()
+    rows = parse_client_file("clients.csv", data)
+
+    assert rows[0]["name"] == "Профиль клиента"
+    assert rows[0]["company"] == "ООО Ромашка"
+    assert rows[0]["type"] == "company"
