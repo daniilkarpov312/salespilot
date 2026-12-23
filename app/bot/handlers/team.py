@@ -199,7 +199,7 @@ async def confirm_member_removal(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(
         message,
-        f"✅ Участник {target_id} отключён. Активные клиенты, сделки и открытые задачи переданы владельцу; аккаунт и история CRM сохранены. Неиспользованные приглашения отозваны.",
+        f"✅ Участник {target_id} отключён. Клиенты, активные сделки и открытые задачи переданы владельцу; аккаунт и история CRM сохранены. Неиспользованные приглашения отозваны.",
         reply_markup=team_menu_keyboard(),
     )
 
