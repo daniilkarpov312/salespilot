@@ -20,8 +20,8 @@ async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, t
         raise ValueError("Название сделки должно содержать от 2 до 200 символов.")
     if amount_minor < 0:
         raise ValueError("Сумма сделки не может быть отрицательной.")
-    if len(clean_currency) != 3 or not clean_currency.isalpha() or not clean_currency.isascii():
-        raise ValueError("Укажи трёхбуквенный код валюты, например RUB или EUR.")
+    if clean_currency != "RUB":
+        raise ValueError("В первой версии SalesPilot сделки учитываются в рублях (RUB).")
     if not has_permission(membership, "deals.create"):
         raise PermissionError("У вашей роли нет права создавать сделки.")
     client = (await session.execute(
