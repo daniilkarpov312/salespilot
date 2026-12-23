@@ -6,7 +6,7 @@ import pytest
 from aiogram.types import ReplyKeyboardMarkup
 
 from app.bot.keyboards.main import clients_menu_keyboard, import_confirm_keyboard, main_menu_keyboard
-from app.bot.ui import NAVIGATION_BUTTONS, DeleteIncomingMessageMiddleware, _screen_messages, _screen_reply_markups, send_screen
+from app.bot.ui import NAVIGATION_BUTTONS, DeleteIncomingMessageMiddleware, PrivateCallbackMiddleware, _screen_messages, _screen_reply_markups, send_screen
 
 
 @pytest.mark.asyncio
@@ -44,6 +44,38 @@ async def test_group_messages_are_not_processed_for_privacy():
     assert result is None
     handler.assert_not_awaited()
     event.delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_group_inline_callbacks_are_rejected_for_privacy():
+    event = SimpleNamespace(
+        message=SimpleNamespace(chat=SimpleNamespace(type="group")),
+        answer=AsyncMock(),
+    )
+    handler = AsyncMock(return_value="must not run")
+    middleware = PrivateCallbackMiddleware()
+
+    result = await middleware(handler, event, {})
+
+    assert result is None
+    handler.assert_not_awaited()
+    event.answer.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_private_inline_callbacks_are_processed():
+    event = SimpleNamespace(
+        message=SimpleNamespace(chat=SimpleNamespace(type="private")),
+        answer=AsyncMock(),
+    )
+    handler = AsyncMock(return_value="handled")
+    middleware = PrivateCallbackMiddleware()
+
+    result = await middleware(handler, event, {})
+
+    assert result == "handled"
+    handler.assert_awaited_once_with(event, {})
+    event.answer.assert_not_awaited()
 
 
 @pytest.mark.asyncio
