@@ -112,12 +112,14 @@ async def create_invite_from_button(message: Message, state: FSMContext) -> None
         await state.clear()
         await send_screen(message, str(exc), reply_markup=team_menu_keyboard())
         return
+    data = await state.get_data()
+    is_owner = bool(data.get("team_is_owner"))
     await state.clear()
     link = f"https://t.me/{bot_user.username}?start=invite_{invitation.token}"
     await send_screen(
         message,
         f"✅ Приглашение создано на 7 дней. Роль: {role}.\nОтправь ссылку сотруднику:\n{link}",
-        reply_markup=team_menu_keyboard(),
+        reply_markup=team_menu_keyboard(is_owner=is_owner),
     )
 
 
