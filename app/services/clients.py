@@ -29,6 +29,11 @@ async def add_client(
     if context is None:
         raise ValueError("Сначала выполните /start.")
     user, membership, organization = context
+    clean_name = name.strip()
+    if not 2 <= len(clean_name) <= 200:
+        raise ValueError("Имя или название клиента должно содержать от 2 до 200 символов.")
+    if phone and len(phone.strip()) > 40:
+        raise ValueError("Телефон не должен превышать 40 символов.")
     if not has_permission(membership, "clients.create"):
         raise PermissionError("У вашей роли нет права создавать клиентов.")
     if client_type not in {"person", "company"}:
@@ -37,7 +42,7 @@ async def add_client(
         organization_id=organization.id,
         owner_user_id=user.id,
         client_type=client_type,
-        name=name.strip(),
+        name=clean_name,
         phone=phone.strip() if phone else None,
         company_name=company_name.strip() if company_name else None,
         email=email.strip() if email else None,
