@@ -69,8 +69,12 @@ def _records_from_rows(
             )
         mapping[key] = matches[0]
     if "name" not in mapping and "company" in mapping:
-        # Accept common B2B spreadsheets where the company column is named simply
-        # "Компания" or "Company", without a separate name column.
+        known_headers = set().union(*HEADER_ALIASES.values())
+        unknown_headers = [header for header in headers if header and header not in known_headers]
+        if unknown_headers:
+            raise ValueError("Не найден обязательный столбец «Имя» или «Название компании».")
+        # Accept simple B2B spreadsheets where every header is recognized and
+        # the company column is the only possible name field.
         mapping["name"] = mapping["company"]
     if "name" not in mapping:
         raise ValueError("Не найден обязательный столбец «Имя» или «Название компании».")
