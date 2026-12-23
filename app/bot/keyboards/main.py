@@ -115,9 +115,17 @@ def import_mapping_keyboard() -> ReplyKeyboardMarkup:
 def analytics_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📊 Общая аналитика", "🎯 Мой план"],
+        ["👥 Планы команды", "➕ План сотруднику"],
         ["⚙️ Настроить план", "🧾 Журнал действий"],
         ["⬅️ Главное меню"],
     ], "Аналитика и цели")
+
+
+def team_target_member_keyboard(items: list[tuple[int, str]], action: str = "view") -> ReplyKeyboardMarkup:
+    prefix = "👤" if action == "view" else "🎯"
+    rows = [[f"{prefix} {name[:20]} · ID {telegram_id}"] for telegram_id, name in items]
+    rows.append(["⬅️ К аналитике"])
+    return _keyboard(rows, "Выберите сотрудника")
 
 
 def organization_menu_keyboard() -> ReplyKeyboardMarkup:
