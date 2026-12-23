@@ -66,5 +66,14 @@ async def list_audit_events(
         else:
             query = query.where(~task_actions)
 
+    target_actions = Activity.action.like("sales_target.%")
+    if not has_permission(membership, "targets.view_all"):
+        if has_permission(membership, "targets.view_own"):
+            query = query.where(or_(
+                ~target_actions,
+                and_(target_actions, Activity.target_user_id == user.id),
+            ))
+        else:
+            query = query.where(~target_actions)
     result = await session.execute(query.order_by(Activity.id.desc()).limit(limit))
     return list(result.all())
