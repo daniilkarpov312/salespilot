@@ -8,7 +8,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 from sqlalchemy import select
 
-from app.bot.keyboards.main import tasks_menu_keyboard
+from app.bot.keyboards.main import tasks_menu_keyboard, task_list_keyboard, digest_settings_keyboard
 from app.database.models import User
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
@@ -21,6 +21,11 @@ router = Router(name="tasks")
 
 class NewTaskForm(StatesGroup):
     title = State()
+
+
+class TaskSettingsForm(StatesGroup):
+    digest_time = State()
+    timezone = State()
 
 
 @router.message(Command("digest"))
@@ -191,7 +196,7 @@ async def tasks_handler(message: Message) -> None:
         repeat_text = f" · {repeat_label} до {task.recurrence_until.strftime('%d.%m.%Y')}" if repeat_label and task.recurrence_until else ""
         lines.append(f"#{task.id} · {task.title} · {due}{repeat_text}")
     lines.append("")
-    await send_screen(message, "\n".join(lines), reply_markup=tasks_menu_keyboard())
+    await send_screen(message, "\n".join(lines), reply_markup=task_list_keyboard([(task.id, task.title) for task in tasks]))
 
 
 @router.message(Command("done"))
@@ -298,3 +303,110 @@ async def add_recurring_task_handler(message: Message) -> None:
         f"🔁 Повторяющаяся задача #{task.id} создана: {task.title}\n"
         f"Период: {recurrence_rule}; до {recurrence_until.strftime('%d.%m.%Y')}."
     )
+
+
+@router.message(F.text == "🔔 Настройки сводки")
+async def open_digest_settings(message: Message) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
+        if user is None:
+            await send_screen(message, "Сначала открой главное меню.")
+            return
+        enabled = user.daily_digest_enabled
+        digest_time = user.daily_digest_time
+    await send_screen(message, f"Ежедневная сводка: {'включена' if enabled else 'выключена'}. Время: {digest_time}.", reply_markup=digest_settings_keyboard(enabled))
+
+
+@router.message(F.text.in_({"🔔 Включить сводку", "🔕 Выключить сводку"}))
+async def toggle_digest_button(message: Message) -> None:
+    if message.from_user is None:
+        return
+    enabled = message.text == "🔔 Включить сводку"
+    async with SessionFactory() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
+        if user is None:
+            await send_screen(message, "Сначала открой главное меню.")
+            return
+        user.daily_digest_enabled = enabled
+        digest_time = user.daily_digest_time
+        await session.commit()
+    await send_screen(message, f"Ежедневная сводка {'включена' if enabled else 'выключена'}. Время: {digest_time}.", reply_markup=digest_settings_keyboard(enabled))
+
+
+@router.message(F.text == "🕘 Время сводки")
+async def start_digest_time_button(message: Message, state: FSMContext) -> None:
+    await state.set_state(TaskSettingsForm.digest_time)
+    await send_screen(message, "Введи время ежедневной сводки в формате HH:MM, например 09:00.")
+
+
+@router.message(TaskSettingsForm.digest_time)
+async def save_digest_time_button(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    time_text = (message.text or "").strip()
+    try:
+        datetime.strptime(time_text, "%H:%M")
+    except ValueError:
+        await send_screen(message, "Время должно быть в формате HH:MM, например 09:00.")
+        return
+    async with SessionFactory() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
+        if user is None:
+            await state.clear()
+            await send_screen(message, "Сначала открой главное меню.")
+            return
+        user.daily_digest_time = time_text
+        await session.commit()
+        enabled = user.daily_digest_enabled
+    await state.clear()
+    await send_screen(message, f"Время ежедневной сводки установлено: {time_text}.", reply_markup=digest_settings_keyboard(enabled))
+
+
+@router.message(F.text == "🌍 Часовой пояс")
+async def start_timezone_button(message: Message, state: FSMContext) -> None:
+    await state.set_state(TaskSettingsForm.timezone)
+    await send_screen(message, "Введи часовой пояс из базы IANA, например Europe/Moscow.")
+
+
+@router.message(TaskSettingsForm.timezone)
+async def save_timezone_button(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    zone_name = (message.text or "").strip()
+    try:
+        ZoneInfo(zone_name)
+    except ZoneInfoNotFoundError:
+        await send_screen(message, "Неизвестный часовой пояс. Например: Europe/Moscow.")
+        return
+    async with SessionFactory() as session:
+        user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
+        if user is None:
+            await state.clear()
+            await send_screen(message, "Сначала открой главное меню.")
+            return
+        user.timezone = zone_name
+        await session.commit()
+    await state.clear()
+    await send_screen(message, f"Часовой пояс установлен: {zone_name}.", reply_markup=tasks_menu_keyboard())
+
+
+@router.message(F.text.startswith("✅ Выполнить #"))
+async def complete_task_button(message: Message) -> None:
+    if message.from_user is None:
+        return
+    import re
+    match = re.search(r"#(\d+)", message.text or "")
+    if not match:
+        await send_screen(message, "Не удалось определить задачу.")
+        return
+    async with SessionFactory() as session:
+        completed = await complete_task(session, message.from_user.id, int(match.group(1)))
+    await send_screen(message, "✅ Задача выполнена." if completed else "Задача не найдена или нет доступа.", reply_markup=tasks_menu_keyboard())
+
+
+@router.message(F.text == "⬅️ В задачи")
+async def back_to_tasks(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "📅 Задачи и напоминания.", reply_markup=tasks_menu_keyboard())
