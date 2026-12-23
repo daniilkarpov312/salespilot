@@ -75,6 +75,7 @@ def team_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["👤 Список сотрудников"],
         ["➕ Пригласить сотрудника", "➖ Удалить сотрудника"],
+        ["🔧 Изменить роль"],
         ["⬅️ Главное меню"],
     ], "Управление командой")
 
@@ -179,3 +180,18 @@ def client_filter_fields_keyboard() -> ReplyKeyboardMarkup:
         ["Сфера деятельности"],
         ["⬅️ К клиентам"],
     ], "Выберите поле фильтра")
+
+
+def team_member_select_keyboard(items: list[tuple[int, str]], action: str = "role") -> ReplyKeyboardMarkup:
+    prefix = "👤" if action == "role" else "🔐"
+    rows = [[f"{prefix} {name} · ID {telegram_id}"] for telegram_id, name in items]
+    rows.append(["⬅️ В команду"])
+    return _keyboard(rows, "Выберите сотрудника")
+
+
+def team_role_select_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["👔 Менеджер", "👀 Наблюдатель"],
+        ["🛡 Администратор"],
+        ["⬅️ В команду"],
+    ], "Выберите новую роль")
