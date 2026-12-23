@@ -27,6 +27,7 @@ class TaskSettingsForm(StatesGroup):
     digest_time = State()
     timezone = State()
     edit_title = State()
+    edit_due = State()
 
 
 class RecurringTaskForm(StatesGroup):
@@ -434,19 +435,66 @@ async def start_edit_task_button(message: Message, state: FSMContext) -> None:
 
 @router.message(TaskSettingsForm.edit_title)
 async def save_task_title_button(message: Message, state: FSMContext) -> None:
+    title = (message.text or "").strip()
+    if not 2 <= len(title) <= 200:
+        await send_screen(message, "Название должно содержать от 2 до 200 символов.")
+        return
+    await state.update_data(edit_task_title=title)
+    await state.set_state(TaskSettingsForm.edit_due)
+    await send_screen(
+        message,
+        "Теперь срок: введи YYYY-MM-DD HH:MM, оставь прежний срок или убери его.",
+        reply_markup=task_edit_due_keyboard(),
+    )
+
+
+async def _finish_task_edit(message: Message, state: FSMContext, due_at: datetime | None = None, clear_due: bool = False) -> None:
     if message.from_user is None:
         return
-    title = (message.text or "").strip()
     data = await state.get_data()
     try:
         async with SessionFactory() as session:
-            changed = await update_task(session, message.from_user.id, int(data["edit_task_id"]), title=title)
+            changed = await update_task(
+                session,
+                message.from_user.id,
+                int(data["edit_task_id"]),
+                title=data["edit_task_title"],
+                due_at=due_at,
+                clear_due=clear_due,
+            )
     except (ValueError, PermissionError) as exc:
         await state.clear()
         await send_screen(message, str(exc), reply_markup=tasks_menu_keyboard())
         return
     await state.clear()
     await send_screen(message, "Задача обновлена." if changed else "Задача не найдена или нет доступа.", reply_markup=tasks_menu_keyboard())
+
+
+@router.message(TaskSettingsForm.edit_due, F.text == "⏭ Оставить срок")
+async def keep_task_due(message: Message, state: FSMContext) -> None:
+    await _finish_task_edit(message, state)
+
+
+@router.message(TaskSettingsForm.edit_due, F.text == "🚫 Без срока")
+async def clear_task_due(message: Message, state: FSMContext) -> None:
+    await _finish_task_edit(message, state, clear_due=True)
+
+
+@router.message(TaskSettingsForm.edit_due)
+async def set_task_due(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    raw = (message.text or "").strip()
+    try:
+        async with SessionFactory() as session:
+            user = (await session.execute(select(User).where(User.telegram_id == message.from_user.id))).scalar_one_or_none()
+            zone_name = user.timezone if user else "UTC"
+        local_time = datetime.strptime(raw, "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo(zone_name))
+        due_at = local_time.astimezone(timezone.utc)
+    except (ValueError, ZoneInfoNotFoundError):
+        await send_screen(message, "Срок должен быть в формате YYYY-MM-DD HH:MM.")
+        return
+    await _finish_task_edit(message, state, due_at=due_at)
 
 
 @router.message(F.text == "🔁 Повторяющаяся задача")
