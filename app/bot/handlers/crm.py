@@ -400,7 +400,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
     if client is None:
         await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
         return
-    if action in {"edit", "followup", "note"}:
+    if action in {"edit", "field", "followup", "note"}:
         async with SessionFactory() as session:
             context = await get_active_membership(session, callback.from_user.id)
         if context is None:
