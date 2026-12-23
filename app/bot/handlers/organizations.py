@@ -1,5 +1,6 @@
 from aiogram import F, Router
 from aiogram.filters import Command
+from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
 from app.bot.keyboards.main import more_menu_keyboard
@@ -12,7 +13,7 @@ router = Router(name="organizations")
 
 
 @router.message(Command("orgcreate"))
-async def create_org_handler(message: Message) -> None:
+async def create_org_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
     name = (message.text or "").partition(" ")[2].strip()
@@ -22,7 +23,7 @@ async def create_org_handler(message: Message) -> None:
     except ValueError as exc:
         await send_screen(message, str(exc))
         return
-    await send_screen(message, f"🏢 Организация «{organization.name}» создана и выбрана активной.", reply_markup=more_menu_keyboard())
+    await state.clear()\n    await send_screen(message, f"🏢 Организация «{organization.name}» создана и выбрана активной.", reply_markup=more_menu_keyboard())
 
 
 @router.message(Command("orgs"))
@@ -44,7 +45,7 @@ async def list_orgs_handler(message: Message) -> None:
 
 
 @router.message(Command("switch"))
-async def switch_org_handler(message: Message) -> None:
+async def switch_org_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
     raw_id = (message.text or "").partition(" ")[2].strip()
@@ -53,7 +54,7 @@ async def switch_org_handler(message: Message) -> None:
         return
     async with SessionFactory() as session:
         changed = await switch_organization(session, message.from_user.id, int(raw_id))
-    await send_screen(message, "Рабочее пространство переключено." if changed else "Организация не найдена или нет доступа.", reply_markup=more_menu_keyboard())
+    if changed:\n        await state.clear()\n    await send_screen(message, "Рабочее пространство переключено." if changed else "Организация не найдена или нет доступа.", reply_markup=more_menu_keyboard())
 
 
 @router.message(Command("invite"))
