@@ -158,6 +158,23 @@ async def test_personal_workspace_client_deal_and_task_flow():
                 session, telegram_user.id, recurring.id,
                 due_at=datetime.now(timezone.utc) + timedelta(days=5),
             )
+
+        user.timezone = "America/Los_Angeles"
+        await session.commit()
+        local_day_end_task = await create_task(
+            session,
+            telegram_user.id,
+            "Задача в конце местного дня",
+            datetime(2026, 12, 24, 7, 0, tzinfo=timezone.utc),
+            recurrence_rule="daily",
+            recurrence_until=date(2026, 12, 23),
+        )
+        assert await update_task(
+            session,
+            telegram_user.id,
+            local_day_end_task.id,
+            due_at=datetime(2026, 12, 24, 7, 30, tzinfo=timezone.utc),
+        ) is True
         assert await complete_task(session, telegram_user.id, recurring.id) is True
         next_occurrence = (await list_tasks(session, telegram_user.id))[0]
         assert next_occurrence.title == recurring.title
