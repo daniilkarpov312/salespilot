@@ -127,6 +127,8 @@ async def import_clients(session: AsyncSession, telegram_id: int,
     user, membership, organization = context
     if not has_permission(membership, "clients.import"):
         raise PermissionError("У вашей роли нет права импортировать клиентов.")
+    if len(rows) > MAX_IMPORT_ROWS:
+        raise ValueError(f"За один импорт можно загрузить не более {MAX_IMPORT_ROWS} строк.")
     existing_result = await session.execute(
         select(Client.phone, Client.tax_id).where(
             Client.organization_id == organization.id,
@@ -144,9 +146,25 @@ async def import_clients(session: AsyncSession, telegram_id: int,
     seen_tax_ids: set[str] = set()
     imported = 0
     skipped = 0
-    for item in rows:
-        phone = item.get("phone", "").strip()
-        tax_id = item.get("tax_id", "").strip()
+    field_limits = {
+        "name": 200, "phone": 40, "email": 254, "company": 200,
+        "contact": 160, "tax_id": 20, "address": 255, "industry": 120,
+        "source": 80, "city": 100, "comment": 4000,
+    }
+    for row_number, item in enumerate(rows, start=2):
+        if not isinstance(item, dict):
+            raise ValueError(f"Строка {row_number}: некорректный формат записи.")
+        clean = {
+            key: str(item.get(key) or "").strip()
+            for key in field_limits
+        }
+        if not 2 <= len(clean["name"]) <= field_limits["name"]:
+            raise ValueError(f"Строка {row_number}: имя или название компании должно содержать от 2 до 200 символов.")
+        for field, limit in field_limits.items():
+            if len(clean[field]) > limit:
+                raise ValueError(f"Строка {row_number}: поле «{field}» превышает лимит {limit} символов.")
+        phone = clean["phone"]
+        tax_id = clean["tax_id"]
         normalized_phone = _normalize_phone(phone)
         normalized_tax_id = _normalize_tax_id(tax_id)
         if (
@@ -155,22 +173,22 @@ async def import_clients(session: AsyncSession, telegram_id: int,
         ):
             skipped += 1
             continue
-        client_type = item.get("type", "person")
+        client_type = str(item.get("type") or "person").strip().lower()
         client = Client(
             organization_id=organization.id,
             owner_user_id=user.id,
             client_type=client_type if client_type in {"person", "company"} else "person",
-            name=item["name"][:200],
-            phone=phone[:40] or None,
-            email=item.get("email", "")[:254] or None,
-            company_name=(item.get("company") or (item["name"] if client_type == "company" else ""))[:200] or None,
-            contact_name=item.get("contact", "")[:160] or None,
-            tax_id=item.get("tax_id", "")[:20] or None,
-            address=item.get("address", "")[:255] or None,
-            industry=item.get("industry", "")[:120] or None,
-            source=item.get("source", "")[:80] or None,
-            city=item.get("city", "")[:100] or None,
-            comment=item.get("comment", "") or None,
+            name=clean["name"],
+            phone=phone or None,
+            email=clean["email"] or None,
+            company_name=(clean["company"] or (clean["name"] if client_type == "company" else "")) or None,
+            contact_name=clean["contact"] or None,
+            tax_id=tax_id or None,
+            address=clean["address"] or None,
+            industry=clean["industry"] or None,
+            source=clean["source"] or None,
+            city=clean["city"] or None,
+            comment=clean["comment"] or None,
         )
         session.add(client)
         if normalized_phone:
