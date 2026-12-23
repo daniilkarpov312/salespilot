@@ -7,7 +7,7 @@ from sqlalchemy import select
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard, more_menu_keyboard
+from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard, more_menu_keyboard, client_filter_fields_keyboard
 from app.database.models import Client
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
@@ -34,6 +34,11 @@ class NotesLookup(StatesGroup):
 
 class ClientSearchForm(StatesGroup):
     query = State()
+
+
+class ClientFilterForm(StatesGroup):
+    field = State()
+    value = State()
 
 
 class CompanyForm(StatesGroup):
@@ -880,3 +885,70 @@ async def client_followup_value_handler(message: Message, state: FSMContext) -> 
         zone_name = await _user_timezone_name(message.from_user.id)
         status = "Напоминание о контакте отменено." if due_at is None else f"Контакт запланирован на {raw_value} ({zone_name})."
         await send_screen(message, status + "\n\n" + _client_card_text(client, zone_name), reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived))
+
+
+@router.message(F.text == "⚙️ Фильтр клиентов")
+async def start_client_filter(message: Message, state: FSMContext) -> None:
+    await state.set_state(ClientFilterForm.field)
+    await send_screen(message, "Выбери поле, по которому нужно отфильтровать клиентов:", reply_markup=client_filter_fields_keyboard())
+
+
+@router.message(ClientFilterForm.field, F.text.in_({"Тип клиента", "Статус", "Источник", "Город", "Сфера деятельности"}))
+async def choose_client_filter_field(message: Message, state: FSMContext) -> None:
+    field = {
+        "Тип клиента": "type",
+        "Статус": "status",
+        "Источник": "source",
+        "Город": "city",
+        "Сфера деятельности": "industry",
+    }[message.text]
+    await state.update_data(filter_field=field)
+    await state.set_state(ClientFilterForm.value)
+    await send_screen(message, "Введи значение фильтра. Можно указать часть слова.")
+
+
+@router.message(ClientFilterForm.value)
+async def apply_client_filter(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    value = (message.text or "").strip()
+    if not value:
+        await send_screen(message, "Значение фильтра не должно быть пустым.")
+        return
+    data = await state.get_data()
+    field = data.get("filter_field")
+    try:
+        async with SessionFactory() as session:
+            context = await get_active_membership(session, message.from_user.id)
+            if context is None:
+                raise ValueError("Сначала открой SalesPilot.")
+            user, membership, organization = context
+            if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
+                raise PermissionError("У тебя нет права просматривать клиентов.")
+            column = {
+                "type": Client.client_type,
+                "status": Client.status,
+                "source": Client.source,
+                "city": Client.city,
+                "industry": Client.industry,
+            }[field]
+            query = select(Client).where(
+                Client.organization_id == organization.id,
+                Client.is_archived.is_(False),
+                column.ilike(value) if field == "type" else column.ilike(f"%{value}%"),
+            )
+            if not has_permission(membership, "clients.view_all"):
+                query = query.where(Client.owner_user_id == user.id)
+            result = await session.execute(query.order_by(Client.id.desc()).limit(20))
+            found = list(result.scalars().all())
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await send_screen(message, str(exc), reply_markup=clients_menu_keyboard())
+        return
+    await state.clear()
+    if not found:
+        await send_screen(message, "По этому фильтру клиентов не найдено.", reply_markup=clients_menu_keyboard())
+        return
+    lines = [f"🔎 Клиенты · {field}: {value}"]
+    lines.extend(f"#{item.id} · {item.name}" + (f" · {item.phone}" if item.phone else "") for item in found)
+    await send_screen(message, "\n".join(lines), reply_markup=clients_menu_keyboard())
