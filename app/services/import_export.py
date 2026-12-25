@@ -6,7 +6,7 @@ from openpyxl import load_workbook
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Client
+from app.database.models import Activity, Client, ImportMappingProfile
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
@@ -384,3 +384,92 @@ async def list_exportable_clients(session: AsyncSession, telegram_id: int) -> li
         query = query.where(Client.owner_user_id == user.id)
     result = await session.execute(query.order_by(Client.id))
     return list(result.scalars().all())
+
+
+async def _import_profile_context(session: AsyncSession, telegram_id: int):
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
+        raise ValueError("Сначала открой главное меню.")
+    user, membership, organization = context
+    if not has_permission(membership, "clients.import"):
+        raise PermissionError("У вашей роли нет права использовать профили импорта.")
+    return user, membership, organization
+
+
+async def list_import_mapping_profiles(session: AsyncSession, telegram_id: int) -> list[ImportMappingProfile]:
+    _user, _membership, organization = await _import_profile_context(session, telegram_id)
+    result = await session.execute(
+        select(ImportMappingProfile).where(
+            ImportMappingProfile.organization_id == organization.id
+        ).order_by(ImportMappingProfile.name, ImportMappingProfile.id)
+    )
+    return list(result.scalars().all())
+
+
+async def find_matching_import_mapping_profile(
+    session: AsyncSession, telegram_id: int, headers: list[str]
+) -> ImportMappingProfile | None:
+    profiles = await list_import_mapping_profiles(session, telegram_id)
+    normalized_headers = {_normalize_header(header) for header in headers}
+    matches = [
+        profile for profile in profiles
+        if isinstance(profile.mapping, dict) and profile.mapping
+        and all(_normalize_header(source) in normalized_headers for source in profile.mapping.values())
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+async def save_import_mapping_profile(
+    session: AsyncSession, telegram_id: int, name: str, mapping: dict[str, str]
+) -> ImportMappingProfile:
+    user, membership, organization = await _import_profile_context(session, telegram_id)
+    if membership.role not in {"owner", "admin"}:
+        raise PermissionError("Сохранять и управлять профилями импорта может только владелец или администратор.")
+    clean_name = name.strip()
+    if not 2 <= len(clean_name) <= 80:
+        raise ValueError("Название профиля должно содержать от 2 до 80 символов.")
+    if not isinstance(mapping, dict) or not mapping or not ({"name", "company"} & set(mapping)):
+        raise ValueError("В профиле должно быть сопоставление имени или названия компании.")
+    if set(mapping) - set(HEADER_ALIASES):
+        raise ValueError("В сопоставлении есть неизвестные поля.")
+    clean_mapping = {str(key): str(value).strip() for key, value in mapping.items()}
+    if any(not value for value in clean_mapping.values()):
+        raise ValueError("В сопоставлении обнаружен пустой заголовок.")
+    existing = await session.execute(select(ImportMappingProfile).where(
+        ImportMappingProfile.organization_id == organization.id,
+        ImportMappingProfile.name == clean_name,
+    ))
+    if existing.scalar_one_or_none() is not None:
+        raise ValueError("Профиль с таким названием уже существует. Выбери другое название.")
+    profile = ImportMappingProfile(
+        organization_id=organization.id, created_by_user_id=user.id,
+        name=clean_name, mapping=clean_mapping,
+    )
+    session.add(profile)
+    session.add(Activity(
+        organization_id=organization.id, actor_user_id=user.id,
+        action="import.profile_created", details=f"Создан профиль импорта «{clean_name}»",
+    ))
+    await session.commit()
+    await session.refresh(profile)
+    return profile
+
+
+async def delete_import_mapping_profile(session: AsyncSession, telegram_id: int, profile_id: int) -> bool:
+    user, membership, organization = await _import_profile_context(session, telegram_id)
+    if membership.role not in {"owner", "admin"}:
+        raise PermissionError("Удалять профили импорта может только владелец или администратор.")
+    profile = (await session.execute(select(ImportMappingProfile).where(
+        ImportMappingProfile.id == profile_id,
+        ImportMappingProfile.organization_id == organization.id,
+    ))).scalar_one_or_none()
+    if profile is None:
+        raise ValueError("Профиль не найден в активной организации.")
+    name = profile.name
+    await session.delete(profile)
+    session.add(Activity(
+        organization_id=organization.id, actor_user_id=user.id,
+        action="import.profile_deleted", details=f"Удалён профиль импорта «{name}»",
+    ))
+    await session.commit()
+    return True

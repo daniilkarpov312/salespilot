@@ -7,12 +7,17 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import BufferedInputFile, Message
 
-from app.bot.keyboards.main import import_confirm_keyboard, import_mapping_keyboard, more_menu_keyboard
+from app.bot.keyboards.main import (
+    import_confirm_keyboard, import_mapping_keyboard, import_menu_keyboard,
+    import_profiles_keyboard, more_menu_keyboard,
+)
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.import_export import (
     build_clients_xlsx, get_client_file_headers, import_clients, list_exportable_clients,
     parse_client_file, parse_field_mapping, safe_csv_cell,
+    list_import_mapping_profiles, find_matching_import_mapping_profile,
+    save_import_mapping_profile, delete_import_mapping_profile,
 )
 from app.services.permissions import has_permission
 
@@ -24,11 +29,12 @@ router = Router(name="import_export")
 class ImportState(StatesGroup):
     mapping = State()
     confirm = State()
+    profile_name = State()
 
 
 @router.message(F.text == "📥 Импорт")
 async def import_help_handler(message: Message) -> None:
-    await send_screen(message, "Для импорта отправь сюда файл .xlsx или .csv (до 5 МБ). Перед загрузкой будет предпросмотр.", reply_markup=more_menu_keyboard())
+    await send_screen(message, "Для импорта отправь сюда файл .xlsx или .csv (до 5 МБ). Перед загрузкой будет предпросмотр. Сопоставления можно сохранить как общие профили организации.", reply_markup=import_menu_keyboard())
 
 
 @router.message(F.document)
@@ -63,10 +69,24 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
             except ValueError as header_error:
                 await send_screen(message, str(header_error))
                 return
+            async with SessionFactory() as session:
+                profile = await find_matching_import_mapping_profile(session, message.from_user.id, headers)
+            if profile is not None:
+                try:
+                    rows = parse_client_file(filename, buffer.getvalue(), profile.mapping)
+                except ValueError:
+                    profile = None
+                else:
+                    await state.update_data(
+                        import_file_id=document.file_id, import_filename=filename,
+                        import_headers=headers, import_mapping=profile.mapping,
+                        import_profile_id=profile.id,
+                    )
+                    await _show_import_preview(message, state, rows)
+                    return
             await state.update_data(
-                import_file_id=document.file_id,
-                import_filename=filename,
-                import_headers=headers,
+                import_file_id=document.file_id, import_filename=filename,
+                import_headers=headers, import_mapping=None, import_profile_id=None,
             )
             await state.set_state(ImportState.mapping)
             visible_headers = [header[:100] for header in headers[:30] if header]
@@ -93,9 +113,8 @@ async def import_document_handler(message: Message, state: FSMContext) -> None:
         await send_screen(message, str(exc))
         return
     await state.update_data(
-        import_file_id=document.file_id,
-        import_filename=filename,
-        import_headers=headers,
+        import_file_id=document.file_id, import_filename=filename,
+        import_headers=headers, import_mapping=None, import_profile_id=None,
     )
     await _show_import_preview(message, state, rows)
 
@@ -106,7 +125,19 @@ async def _show_import_preview(message: Message, state: FSMContext, rows: list[d
     lines = [f"📥 Найдено записей: {len(rows)}", "Предварительный просмотр:"]
     lines.extend(f"• {item['name']} · {item.get('phone') or 'без телефона'}" for item in rows[:5])
     lines.append("\nПроверь данные и подтверди импорт кнопкой ниже.")
-    await send_screen(message, "\n".join(lines), reply_markup=import_confirm_keyboard())
+    data = await state.get_data()
+    can_save_mapping = bool(data.get("import_mapping")) and not data.get("import_profile_id")
+    if can_save_mapping and message.from_user is not None:
+        async with SessionFactory() as session:
+            context = await get_active_membership(session, message.from_user.id)
+            can_save_mapping = bool(context and context[1].role in {"owner", "admin"})
+    if data.get("import_profile_saved_name"):
+        lines.append(f"Профиль «{data['import_profile_saved_name']}» сохранён для этой организации.")
+    await send_screen(
+        message, "
+".join(lines),
+        reply_markup=import_confirm_keyboard(save_mapping=can_save_mapping),
+    )
 
 
 @router.message(ImportState.confirm, F.text == "🗂 Сопоставить поля")
@@ -157,7 +188,96 @@ async def import_mapping_handler(message: Message, state: FSMContext) -> None:
         await state.clear()
         await send_screen(message, "Не удалось повторно загрузить файл. Пришли его ещё раз.", reply_markup=more_menu_keyboard())
         return
+    await state.update_data(import_mapping=mapping, import_profile_id=None)
+    await state.update_data(import_mapping=mapping, import_profile_id=None)
     await _show_import_preview(message, state, rows)
+
+
+@router.message(ImportState.confirm, F.text == "💾 Сохранить профиль")
+async def start_save_import_profile_handler(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    if not data.get("import_mapping"):
+        await send_screen(message, "Сначала выполни ручное сопоставление полей.")
+        return
+    await state.set_state(ImportState.profile_name)
+    await send_screen(message, "Введи название профиля (2–80 символов).")
+
+
+@router.message(ImportState.profile_name)
+async def save_import_profile_name_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    try:
+        async with SessionFactory() as session:
+            profile = await save_import_mapping_profile(
+                session, message.from_user.id, message.text or "", data.get("import_mapping") or {}
+            )
+    except (ValueError, PermissionError) as exc:
+        await state.set_state(ImportState.confirm)
+        await send_screen(message, f"{exc} Попробуй другое название или отмени импорт.")
+        return
+    await state.update_data(import_profile_id=profile.id, import_profile_saved_name=profile.name)
+    await state.set_state(ImportState.confirm)
+    await _show_import_preview(message, state, data.get("import_rows", []))
+
+
+@router.message(F.text == "📚 Профили импорта")
+async def import_profiles_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    try:
+        async with SessionFactory() as session:
+            profiles = await list_import_mapping_profiles(session, message.from_user.id)
+            context = await get_active_membership(session, message.from_user.id)
+            can_manage = bool(context and context[1].role in {"owner", "admin"})
+    except (ValueError, PermissionError) as exc:
+        await send_screen(message, str(exc), reply_markup=import_menu_keyboard())
+        return
+    if not profiles:
+        await send_screen(message, "В этой организации пока нет сохранённых профилей. Сопоставь столбцы при первой загрузке и сохрани профиль.", reply_markup=import_menu_keyboard())
+        return
+    lines = ["📚 Общие профили активной организации:"]
+    lines.extend(f"• {p.name} — поля: {', '.join(p.mapping.keys())}" for p in profiles)
+    lines.append("Профили автоматически применяются, когда заголовки файла совпадают с сохранёнными.")
+    if can_manage:
+        lines.append("Удалить профиль можно кнопкой ниже.")
+    await send_screen(message, "
+".join(lines), reply_markup=import_profiles_keyboard([(p.id, p.name) for p in profiles], can_manage))
+
+
+@router.message(F.text.startswith("🗑 Удалить профиль · #"))
+async def delete_import_profile_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    import re
+    match = re.match(r"🗑 Удалить профиль · #(\d+)", message.text or "")
+    if not match:
+        await send_screen(message, "Не удалось определить профиль.")
+        return
+    try:
+        async with SessionFactory() as session:
+            await delete_import_mapping_profile(session, message.from_user.id, int(match.group(1)))
+            profiles = await list_import_mapping_profiles(session, message.from_user.id)
+            context = await get_active_membership(session, message.from_user.id)
+            can_manage = bool(context and context[1].role in {"owner", "admin"})
+    except (ValueError, PermissionError) as exc:
+        await send_screen(message, str(exc), reply_markup=import_menu_keyboard())
+        return
+    lines = ["Профиль удалён."]
+    lines.extend(f"• {p.name} — поля: {', '.join(p.mapping.keys())}" for p in profiles)
+    await send_screen(message, "
+".join(lines), reply_markup=import_profiles_keyboard([(p.id, p.name) for p in profiles], can_manage))
+
+
+@router.message(F.text == "⬅️ К импорту")
+async def back_to_import_handler(message: Message) -> None:
+    await send_screen(message, "Раздел импорта клиентской базы.", reply_markup=import_menu_keyboard())
+
+
+@router.message(F.text == "⬅️ К дополнительным функциям")
+async def back_to_more_from_import_handler(message: Message) -> None:
+    await send_screen(message, "Дополнительные функции SalesPilot.", reply_markup=more_menu_keyboard())
 
 
 @router.message(ImportState.confirm, F.text == "✅ Подтвердить импорт")

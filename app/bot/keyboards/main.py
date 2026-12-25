@@ -67,6 +67,7 @@ def more_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["👤 Профиль", "🏢 Организация"],
         ["📥 Импорт", "📤 Экспорт"],
+        ["📚 Профили импорта"],
         ["📄 Экспорт XLSX"],
         ["❓ Помощь", "⬅️ Главное меню"],
     ], "Дополнительные функции")
@@ -98,12 +99,22 @@ def team_confirm_keyboard() -> ReplyKeyboardMarkup:
     ], "Подтвердите действие")
 
 
-def import_confirm_keyboard() -> ReplyKeyboardMarkup:
-    return _keyboard([
-        ["✅ Подтвердить импорт"],
-        ["🗂 Сопоставить поля"],
-        ["❌ Отмена"],
-    ], "Проверьте и подтвердите импорт")
+def import_confirm_keyboard(save_mapping: bool = False) -> ReplyKeyboardMarkup:
+    rows = [["✅ Подтвердить импорт"], ["🗂 Сопоставить поля"]]
+    if save_mapping:
+        rows.append(["💾 Сохранить профиль"])
+    rows.append(["❌ Отмена"])
+    return _keyboard(rows, "Проверьте и подтвердите импорт")
+
+
+def import_menu_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([["📚 Профили импорта"], ["⬅️ К дополнительным функциям"]], "Импорт клиентской базы")
+
+
+def import_profiles_keyboard(items: list[tuple[int, str]], can_manage: bool) -> ReplyKeyboardMarkup:
+    rows = [[f"🗑 Удалить профиль · #{profile_id} · {name[:24]}"] for profile_id, name in items] if can_manage else []
+    rows.append(["⬅️ К импорту"])
+    return _keyboard(rows, "Общие профили организации")
 
 
 def import_mapping_keyboard() -> ReplyKeyboardMarkup:
