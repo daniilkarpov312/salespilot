@@ -149,8 +149,9 @@ def test_client_list_keyboard_opens_individual_cards():
     ])
     buttons = [button for row in keyboard.inline_keyboard for button in row]
     assert [button.callback_data for button in buttons] == [
-        "client:open:7", "client:open:8", "client:home:0",
+        "client:open:7", "client:open:8", "client:add:0", "client:home:0",
     ]
+    assert buttons[-2].text == "➕ Добавить клиента"
     assert buttons[-1].text == "⬅️ Главное меню"
 
 
