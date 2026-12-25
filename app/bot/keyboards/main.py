@@ -178,9 +178,11 @@ def pipeline_menu_keyboard() -> ReplyKeyboardMarkup:
     ], "Настройка воронки")
 
 
-def pipeline_list_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
+def pipeline_list_keyboard(items: list[tuple[int, str]], can_manage: bool = True) -> ReplyKeyboardMarkup:
     rows = [[f"🧭 {name[:32]} · #{pipeline_id}"] for pipeline_id, name in items]
-    rows.extend([["➕ Создать воронку"], ["⬅️ К сделкам"]])
+    if can_manage:
+        rows.append(["➕ Создать воронку"])
+    rows.append(["⬅️ К сделкам"])
     return _keyboard(rows, "Выберите воронку")
 
 
