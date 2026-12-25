@@ -101,7 +101,9 @@ def downgrade() -> None:
         if "pipeline_id" in columns:
             # SQLite cannot DROP COLUMN when the column participates in a
             # foreign-key constraint. Batch mode recreates the table safely.
-            with op.batch_alter_table("deals", recreate="auto") as batch:
+            with op.batch_alter_table(
+                "deals", recreate="always" if bind.dialect.name == "sqlite" else "auto"
+            ) as batch:
                 batch.drop_column("pipeline_id")
     if "pipelines" in sa.inspect(bind).get_table_names():
         indexes = {item["name"] for item in sa.inspect(bind).get_indexes("pipelines")}
