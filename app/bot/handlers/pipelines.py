@@ -41,6 +41,7 @@ async def _show_selected_pipeline(message: Message, state: FSMContext) -> None:
     pipeline_id = await _selected_pipeline_id(state)
     async with SessionFactory() as session:
         pipelines = await list_pipelines(session, message.from_user.id)
+        context = await get_active_membership(session, message.from_user.id)
         pipeline = next((item for item in pipelines if item.id == pipeline_id), None)
         if pipeline is None:
             pipeline = next((item for item in pipelines if item.is_default), None)

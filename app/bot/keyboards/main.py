@@ -168,14 +168,12 @@ def template_menu_keyboard() -> ReplyKeyboardMarkup:
     ], "Шаблоны сообщений")
 
 
-def pipeline_menu_keyboard() -> ReplyKeyboardMarkup:
-    return _keyboard([
-        ["🗂 Мои воронки", "📋 Этапы воронки"],
-        ["➕ Добавить этап"],
-        ["↕️ Порядок этапов", "➖ Удалить этап"],
-        ["⬅️ К списку воронок"],
-        ["⬅️ К сделкам"],
-    ], "Настройка воронки")
+def pipeline_menu_keyboard(can_manage: bool = True) -> ReplyKeyboardMarkup:
+    rows = [["🗂 Мои воронки", "📋 Этапы воронки"]]
+    if can_manage:
+        rows.extend([["➕ Добавить этап"], ["↕️ Порядок этапов", "➖ Удалить этап"]])
+    rows.extend([["⬅️ К списку воронок"], ["⬅️ К сделкам"]])
+    return _keyboard(rows, "Настройка воронки")
 
 
 def pipeline_list_keyboard(items: list[tuple[int, str]], can_manage: bool = True) -> ReplyKeyboardMarkup:

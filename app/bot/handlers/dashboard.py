@@ -84,3 +84,9 @@ async def pipeline_analytics_handler(message: Message) -> None:
         f"📈 Конверсия: {stats['conversion']}%\n" + "\n".join(funnel_lines),
         reply_markup=analytics_menu_keyboard(),
     )
+
+
+
+@router.message(F.text == "⬅️ К аналитике")
+async def back_to_analytics(message: Message) -> None:
+    await send_screen(message, "📊 Аналитика", reply_markup=analytics_menu_keyboard())
