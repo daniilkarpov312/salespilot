@@ -3,12 +3,13 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 
 from aiogram.types import Message
-from app.bot.keyboards.main import deal_select_keyboard, deal_stage_keyboard
+from app.bot.keyboards.main import deal_select_keyboard, deal_stage_keyboard, pipeline_select_keyboard
 
 from app.bot.keyboards.main import deals_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.deals import create_deal, list_deals, update_deal_stage
+from app.services.pipelines import list_pipelines, list_pipeline_stages
 
 from app.bot.ui import send_screen
 
@@ -16,6 +17,7 @@ router = Router(name="deals")
 
 
 class NewDealForm(StatesGroup):
+    pipeline = State()
     client_id = State()
     title = State()
     amount = State()
@@ -32,8 +34,13 @@ async def add_deal_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
     if (message.text or "").strip() == "➕ Новая сделка":
-        await state.set_state(NewDealForm.client_id)
-        await send_screen(message, "Укажи номер клиента, для которого создаём сделку.")
+        async with SessionFactory() as session:
+            pipelines = await list_pipelines(session, message.from_user.id)
+        if not pipelines:
+            await send_screen(message, "Нет доступных воронок. Проверь права доступа.", reply_markup=deals_menu_keyboard())
+            return
+        await state.set_state(NewDealForm.pipeline)
+        await send_screen(message, "Выбери воронку для новой сделки:", reply_markup=pipeline_select_keyboard([(item.id, item.name) for item in pipelines]))
         return
     raw = (message.text or "").partition(" ")[2]
     parts = [part.strip() for part in raw.split("|")]
@@ -54,6 +61,25 @@ async def add_deal_handler(message: Message, state: FSMContext) -> None:
         await send_screen(message, str(exc))
         return
     await send_screen(message, f"💼 Сделка #{deal.id} создана: {deal.title} · {amount:,} ₽".replace(",", " "))
+
+
+@router.message(NewDealForm.pipeline, F.text.startswith("🧭 "))
+async def choose_pipeline_for_new_deal(message: Message, state: FSMContext) -> None:
+    import re
+    match = re.search(r"#(\\d+)$", message.text or "")
+    if not match or message.from_user is None:
+        await send_screen(message, "Выбери воронку из списка.")
+        return
+    pipeline_id = int(match.group(1))
+    async with SessionFactory() as session:
+        pipelines = await list_pipelines(session, message.from_user.id)
+    if pipeline_id not in {item.id for item in pipelines}:
+        await state.clear()
+        await send_screen(message, "Воронка не найдена в твоём рабочем пространстве.", reply_markup=deals_menu_keyboard())
+        return
+    await state.update_data(pipeline_id=pipeline_id)
+    await state.set_state(NewDealForm.client_id)
+    await send_screen(message, "Укажи номер клиента, для которого создаём сделку.", reply_markup=deals_menu_keyboard())
 
 
 @router.message(NewDealForm.client_id, F.text != "/cancel")
@@ -91,7 +117,7 @@ async def new_deal_amount_handler(message: Message, state: FSMContext) -> None:
         async with SessionFactory() as session:
             deal = await create_deal(
                 session, message.from_user.id, int(data["client_id"]),
-                data["title"], int(raw) * 100,
+                data["title"], int(raw) * 100, pipeline_id=int(data["pipeline_id"]),
             )
     except (ValueError, PermissionError) as exc:
         await state.clear()
@@ -107,16 +133,17 @@ async def deals_handler(message: Message) -> None:
         return
     async with SessionFactory() as session:
         deals = await list_deals(session, message.from_user.id)
-        context = await get_active_membership(session, message.from_user.id)
+        pipelines = await list_pipelines(session, message.from_user.id)
     if not deals:
         await send_screen(message, "Сделок пока нет. Нажми «Новая сделка», чтобы создать первую.", reply_markup=deals_menu_keyboard())
         return
-    stage_labels = {item["key"]: item["label"] for item in (context[2].pipeline_stages or [])} if context else {}
+    pipeline_map = {item.id: item for item in pipelines}
     lines = ["💼 Последние сделки:"]
-    lines.extend(
-        f"#{deal.id} · {deal.title} · {deal.amount_minor / 100:,.2f} {deal.currency} · {stage_labels.get(deal.stage, deal.stage)}"
-        for deal in deals
-    )
+    for deal in deals:
+        pipeline = pipeline_map.get(deal.pipeline_id)
+        stage_labels = {item["key"]: item["label"] for item in (pipeline.stages or [])} if pipeline else {}
+        pipeline_name = pipeline.name if pipeline else "Основная"
+        lines.append(f"#{deal.id} · {deal.title} · {deal.amount_minor / 100:,.2f} {deal.currency} · {stage_labels.get(deal.stage, deal.stage)} · {pipeline_name}")
     lines.append("")
     await send_screen(message, "\n".join(lines), reply_markup=deals_menu_keyboard())
 
@@ -166,12 +193,13 @@ async def choose_deal_for_stage(message: Message, state: FSMContext) -> None:
         return
     deal_id = int(match.group(1))
     async with SessionFactory() as session:
-        context = await get_active_membership(session, message.from_user.id)
-    if context is None:
+        deals = await list_deals(session, message.from_user.id)
+        selected_deal = next((item for item in deals if item.id == deal_id), None)
+        stages = await list_pipeline_stages(session, message.from_user.id, selected_deal.pipeline_id if selected_deal else None)
+    if selected_deal is None:
         await state.clear()
-        await send_screen(message, "Рабочее пространство не найдено.")
+        await send_screen(message, "Сделка не найдена или нет доступа.", reply_markup=deals_menu_keyboard())
         return
-    stages = context[2].pipeline_stages or []
     await state.update_data(deal_id=deal_id)
     await state.set_state(DealStageForm.stage)
     await send_screen(

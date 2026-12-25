@@ -17,7 +17,7 @@ from app.services.clients import (
     list_client_activity, set_client_archived, set_client_followup, update_client_field,
 )
 from app.services.deals import create_deal, list_deals, update_deal_stage
-from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, remove_pipeline_stage
+from app.services.pipelines import add_pipeline_stage, create_pipeline, list_pipelines, list_pipeline_stages, remove_pipeline_stage
 from app.services.sales_targets import get_sales_target_progress, set_sales_target
 from app.services.tasks import complete_task, create_task, list_tasks, update_task
 from app.services.templates import create_template, delete_template, get_template, list_templates
@@ -309,5 +309,59 @@ async def test_import_service_rejects_oversized_and_malformed_rows():
         with pytest.raises(ValueError, match="некорректный формат"):
             await import_clients(session, telegram_user.id, ["not a record"])
         assert await list_clients(session, telegram_user.id) == []
+
+    await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_independent_pipelines_keep_deals_and_stages_isolated():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    telegram_user = SimpleNamespace(id=778001, username="pipeline_tester", first_name="Воронки")
+
+    async with factory() as session:
+        await get_or_create_user(session, telegram_user)
+        client = await add_client(session, telegram_user.id, "Клиент для воронок")
+        pipelines = await list_pipelines(session, telegram_user.id)
+        assert len(pipelines) == 1
+        default_pipeline = pipelines[0]
+        custom_pipeline = await create_pipeline(session, telegram_user.id, "Корпоративные продажи")
+        assert custom_pipeline.id != default_pipeline.id
+
+        default_deal = await create_deal(
+            session, telegram_user.id, client.id, "Сделка основная", 10000,
+            pipeline_id=default_pipeline.id,
+        )
+        custom_deal = await create_deal(
+            session, telegram_user.id, client.id, "Сделка корпоративная", 20000,
+            pipeline_id=custom_pipeline.id,
+        )
+        assert default_deal.pipeline_id == default_pipeline.id
+        assert custom_deal.pipeline_id == custom_pipeline.id
+
+        await add_pipeline_stage(
+            session, telegram_user.id, "legal_review", "Юридическая проверка",
+            pipeline_id=custom_pipeline.id,
+        )
+        assert "legal_review" in {
+            item["key"] for item in await list_pipeline_stages(
+                session, telegram_user.id, custom_pipeline.id
+            )
+        }
+        assert "legal_review" not in {
+            item["key"] for item in await list_pipeline_stages(
+                session, telegram_user.id, default_pipeline.id
+            )
+        }
+        assert await update_deal_stage(
+            session, telegram_user.id, custom_deal.id, "legal_review"
+        ) is True
+        with pytest.raises(ValueError, match="этапы её воронки"):
+            await update_deal_stage(
+                session, telegram_user.id, default_deal.id, "legal_review"
+            )
 
     await engine.dispose()
