@@ -56,7 +56,6 @@ async def _show_selected_pipeline(message: Message, state: FSMContext) -> None:
     can_manage = bool(context and has_permission(context[1], "pipelines.manage"))
     lines = [f"📊 Воронка: {pipeline.name}"]
     lines.extend(f"• {item['label']} · {item['key']}" for item in stages)
-    can_manage = bool(context and has_permission(context[1], "pipelines.manage"))
     await send_screen(message, "\n".join(lines), reply_markup=pipeline_menu_keyboard(can_manage=can_manage))
 
 
@@ -155,6 +154,9 @@ async def stage_label_input(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
     data = await state.get_data()
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, message.from_user.id)
+    can_manage = bool(context and has_permission(context[1], "pipelines.manage"))
     try:
         async with SessionFactory() as session:
             stages = await add_pipeline_stage(
