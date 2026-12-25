@@ -4,7 +4,7 @@ import secrets
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Client, Deal, Invitation, Membership, Organization, Task, User
+from app.database.models import Activity, Client, Deal, Invitation, Membership, Organization, Pipeline, Task, User
 from app.services.permissions import has_permission
 
 
@@ -41,6 +41,12 @@ async def get_or_create_user(session: AsyncSession, telegram_user) -> tuple[User
         organization = Organization(name=f"{user.first_name or 'Моё'} — личное пространство")
         session.add(organization)
         await session.flush()
+        session.add(Pipeline(
+            organization_id=organization.id,
+            name="Основная",
+            stages=list(organization.pipeline_stages or []),
+            is_default=True,
+        ))
         user.active_organization_id = organization.id
         session.add(Membership(
             user_id=user.id,
@@ -71,6 +77,12 @@ async def create_organization(session: AsyncSession, telegram_id: int, name: str
     organization = Organization(name=clean_name, kind="team")
     session.add(organization)
     await session.flush()
+    session.add(Pipeline(
+        organization_id=organization.id,
+        name="Основная",
+        stages=list(organization.pipeline_stages or []),
+        is_default=True,
+    ))
     session.add(Membership(
         user_id=user.id,
         organization_id=organization.id,
