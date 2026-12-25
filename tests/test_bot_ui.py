@@ -299,3 +299,18 @@ async def test_deal_stage_back_returns_to_deal_selection(monkeypatch):
 def test_import_mapping_keyboard_has_cancel_but_no_confirm_action():
     labels = [button.text for row in import_mapping_keyboard().keyboard for button in row]
     assert labels == ["❌ Отмена"]
+
+
+@pytest.mark.asyncio
+async def test_back_to_deals_works_after_pipeline_selection(monkeypatch):
+    from app.bot.handlers import pipelines
+
+    state = SimpleNamespace(set_state=AsyncMock())
+    message = SimpleNamespace()
+    send = AsyncMock()
+    monkeypatch.setattr(pipelines, "send_screen", send)
+
+    await pipelines.cancel_pipeline_selection(message, state)
+
+    state.set_state.assert_awaited_once_with(None)
+    send.assert_awaited_once_with(message, "💼 Сделки", reply_markup=pipelines.deals_menu_keyboard())

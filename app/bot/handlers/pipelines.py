@@ -264,7 +264,7 @@ async def back_to_pipeline_list(message: Message, state: FSMContext) -> None:
 
 
 
-@router.message(PipelineForm.pipeline_choice, F.text == "⬅️ К сделкам")
+@router.message(F.text == "⬅️ К сделкам")
 async def cancel_pipeline_selection(message: Message, state: FSMContext) -> None:
     await state.set_state(None)
     await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
