@@ -9,6 +9,8 @@ from app.bot.keyboards.main import (
     pipeline_reorder_keyboard, pipeline_list_keyboard,
 )
 from app.database.session import SessionFactory
+from app.services.accounts import get_active_membership
+from app.services.permissions import has_permission
 from app.services.pipelines import (
     add_pipeline_stage, create_pipeline, list_pipelines, list_pipeline_stages,
     move_pipeline_stage, remove_pipeline_stage,
@@ -61,13 +63,15 @@ async def pipeline_list_handler(message: Message, state: FSMContext) -> None:
         return
     async with SessionFactory() as session:
         pipelines = await list_pipelines(session, message.from_user.id)
+        context = await get_active_membership(session, message.from_user.id)
+    can_manage = bool(context and has_permission(context[1], "pipelines.manage"))
     if not pipelines:
         await send_screen(message, "Воронки недоступны или нет прав доступа.", reply_markup=deals_menu_keyboard())
         return
     await state.set_state(PipelineForm.pipeline_choice)
     await send_screen(
         message, "Выбери воронку для настройки или создай новую:",
-        reply_markup=pipeline_list_keyboard([(item.id, item.name) for item in pipelines]),
+        reply_markup=pipeline_list_keyboard([(item.id, item.name) for item in pipelines], can_manage=can_manage),
     )
 
 
@@ -252,3 +256,10 @@ async def back_to_pipeline(message: Message, state: FSMContext) -> None:
 async def back_to_pipeline_list(message: Message, state: FSMContext) -> None:
     await state.set_state(None)
     await pipeline_list_handler(message, state)
+
+
+
+@router.message(PipelineForm.pipeline_choice, F.text == "⬅️ К сделкам")
+async def cancel_pipeline_selection(message: Message, state: FSMContext) -> None:
+    await state.set_state(None)
+    await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
