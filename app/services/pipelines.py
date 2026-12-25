@@ -190,6 +190,8 @@ async def remove_pipeline_stage(
     if used is not None:
         raise ValueError("Нельзя удалить этап, на котором есть сделки. Сначала переведи их на другой этап.")
     pipeline.stages = [item for item in stages if item.get("key") != key]
+    if pipeline.is_default:
+        organization.pipeline_stages = pipeline.stages
     session.add(Activity(
         organization_id=organization.id, actor_user_id=user.id,
         action="pipeline.stage_removed", details=f"Воронка {pipeline.name}: удалён этап {key}",
