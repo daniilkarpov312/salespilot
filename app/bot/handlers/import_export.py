@@ -219,7 +219,6 @@ async def save_import_profile_name_handler(message: Message, state: FSMContext) 
                 session, message.from_user.id, message.text or "", data.get("import_mapping") or {}
             )
     except (ValueError, PermissionError) as exc:
-        await state.set_state(ImportState.confirm)
         await send_screen(message, f"{exc} Попробуй другое название или нажми «❌ Отмена».", reply_markup=import_mapping_keyboard())
         return
     await state.update_data(import_profile_id=profile.id, import_profile_saved_name=profile.name)
