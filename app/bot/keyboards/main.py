@@ -125,11 +125,18 @@ def import_mapping_keyboard() -> ReplyKeyboardMarkup:
 
 def analytics_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
-        ["📊 Общая аналитика", "🎯 Мой план"],
+        ["📊 Общая аналитика", "📊 По воронкам"],
+        ["🎯 Мой план"],
         ["👥 Планы команды", "➕ План сотруднику"],
         ["⚙️ Настроить план", "🧾 Журнал действий"],
         ["⬅️ Главное меню"],
     ], "Аналитика и цели")
+
+
+def analytics_pipeline_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
+    rows = [[f"📊 Воронка · #{pipeline_id} · {name[:24]}"] for pipeline_id, name in items]
+    rows.append(["⬅️ К аналитике"])
+    return _keyboard(rows, "Выберите воронку")
 
 
 def team_target_member_keyboard(items: list[tuple[int, str]], action: str = "view") -> ReplyKeyboardMarkup:

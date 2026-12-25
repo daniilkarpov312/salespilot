@@ -66,10 +66,11 @@ async def add_deal_handler(message: Message, state: FSMContext) -> None:
 @router.message(NewDealForm.pipeline, F.text.startswith("🧭 "))
 async def choose_pipeline_for_new_deal(message: Message, state: FSMContext) -> None:
     import re
-    match = re.search(r"#(\\d+)$", message.text or "")
-    if not match or message.from_user is None:
+    tail = (message.text or "").rsplit("#", 1)
+    if len(tail) != 2 or not tail[1].isdigit() or message.from_user is None:
         await send_screen(message, "Выбери воронку из списка.")
         return
+    pipeline_id = int(tail[1])
     pipeline_id = int(match.group(1))
     async with SessionFactory() as session:
         pipelines = await list_pipelines(session, message.from_user.id)

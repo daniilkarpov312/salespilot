@@ -4,12 +4,14 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Client, Deal, Task
+from app.database.models import Client, Deal, Pipeline, Task
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
 
-async def get_dashboard_stats(session: AsyncSession, telegram_id: int) -> dict | None:
+async def get_dashboard_stats(
+    session: AsyncSession, telegram_id: int, pipeline_id: int | None = None
+) -> dict | None:
     context = await get_active_membership(session, telegram_id)
     if context is None:
         return None
@@ -31,7 +33,16 @@ async def get_dashboard_stats(session: AsyncSession, telegram_id: int) -> dict |
         select(func.count()).select_from(Client).where(*client_filter)
     )
 
+    selected_pipeline = None
+    if pipeline_id is not None:
+        selected_pipeline = (await session.execute(select(Pipeline).where(
+            Pipeline.id == pipeline_id, Pipeline.organization_id == organization.id
+        ))).scalar_one_or_none()
+        if selected_pipeline is None:
+            return None
     deal_filter = [Deal.organization_id == organization.id]
+    if pipeline_id is not None:
+        deal_filter.append(Deal.pipeline_id == pipeline_id)
     if has_permission(membership, "deals.view_all"):
         pass
     elif has_permission(membership, "deals.view_own"):
@@ -59,7 +70,7 @@ async def get_dashboard_stats(session: AsyncSession, telegram_id: int) -> dict |
             "count": funnel_totals.get(item["key"], {}).get("count", 0),
             "amount": (funnel_totals.get(item["key"], {}).get("amount", 0) or 0) / 100,
         }
-        for item in (organization.pipeline_stages or [])
+        for item in ((selected_pipeline.stages if selected_pipeline else organization.pipeline_stages) or [])
     ]
 
     won_filter = [*deal_filter, Deal.stage == "won"]
@@ -102,6 +113,7 @@ async def get_dashboard_stats(session: AsyncSession, telegram_id: int) -> dict |
     conversion = round((won_count or 0) * 100 / deals_count) if deals_count else 0
     return {
         "organization": organization.name,
+        "pipeline": selected_pipeline.name if selected_pipeline else None,
         "clients": clients_count or 0,
         "deals": deals_count or 0,
         "funnel": funnel,

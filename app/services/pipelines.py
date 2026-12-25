@@ -68,7 +68,7 @@ async def list_pipelines(session: AsyncSession, telegram_id: int) -> list[Pipeli
     _, membership, organization = context
     if not (has_permission(membership, "pipelines.view") or has_permission(membership, "pipelines.manage")):
         return []
-    default_pipeline = await get_default_pipeline(session, organization)
+    await get_default_pipeline(session, organization)
     await session.commit()
     result = await session.execute(
         select(Pipeline).where(Pipeline.organization_id == organization.id)
