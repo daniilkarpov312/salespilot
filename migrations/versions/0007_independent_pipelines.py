@@ -53,7 +53,7 @@ def upgrade() -> None:
     organizations = bind.execute(sa.text("SELECT id, pipeline_stages FROM organizations")).mappings().all()
     for organization in organizations:
         existing = bind.execute(
-            sa.text("SELECT id FROM pipelines WHERE organization_id = :org_id AND is_default = 1 LIMIT 1"),
+            sa.text("SELECT id FROM pipelines WHERE organization_id = :org_id AND is_default = true LIMIT 1"),
             {"org_id": organization["id"]},
         ).first()
         if existing:
@@ -99,11 +99,10 @@ def downgrade() -> None:
             op.drop_index("ix_deals_pipeline_id", table_name="deals")
         columns = {item["name"] for item in sa.inspect(bind).get_columns("deals")}
         if "pipeline_id" in columns:
-            if bind.dialect.name == "sqlite":
-                with op.batch_alter_table("deals", recreate="always") as batch_op:
-                    batch_op.drop_column("pipeline_id")
-            else:
-                op.drop_column("deals", "pipeline_id")
+            # SQLite cannot DROP COLUMN when the column participates in a
+            # foreign-key constraint. Batch mode recreates the table safely.
+            with op.batch_alter_table("deals", recreate="auto") as batch:
+                batch.drop_column("pipeline_id")
     if "pipelines" in sa.inspect(bind).get_table_names():
         indexes = {item["name"] for item in sa.inspect(bind).get_indexes("pipelines")}
         if "ix_pipelines_organization_id" in indexes:
