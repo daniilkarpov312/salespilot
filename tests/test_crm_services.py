@@ -364,4 +364,15 @@ async def test_independent_pipelines_keep_deals_and_stages_isolated():
                 session, telegram_user.id, default_deal.id, "legal_review"
             )
 
+        default_stats = await get_dashboard_stats(
+            session, telegram_user.id, pipeline_id=default_pipeline.id
+        )
+        custom_stats = await get_dashboard_stats(
+            session, telegram_user.id, pipeline_id=custom_pipeline.id
+        )
+        assert default_stats["deals"] == 1
+        assert custom_stats["deals"] == 1
+        assert custom_stats["pipeline"] == "Корпоративные продажи"
+
+
     await engine.dispose()

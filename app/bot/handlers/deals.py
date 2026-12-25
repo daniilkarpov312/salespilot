@@ -7,7 +7,6 @@ from app.bot.keyboards.main import deal_select_keyboard, deal_stage_keyboard, pi
 
 from app.bot.keyboards.main import deals_menu_keyboard
 from app.database.session import SessionFactory
-from app.services.accounts import get_active_membership
 from app.services.deals import create_deal, list_deals, update_deal_stage
 from app.services.pipelines import list_pipelines, list_pipeline_stages
 
