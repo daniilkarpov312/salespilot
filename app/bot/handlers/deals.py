@@ -70,7 +70,6 @@ async def choose_pipeline_for_new_deal(message: Message, state: FSMContext) -> N
         await send_screen(message, "Выбери воронку из списка.")
         return
     pipeline_id = int(tail[1])
-    pipeline_id = int(match.group(1))
     async with SessionFactory() as session:
         pipelines = await list_pipelines(session, message.from_user.id)
     if pipeline_id not in {item.id for item in pipelines}:

@@ -150,6 +150,8 @@ async def add_pipeline_stage(
     insert_at = next((i for i, item in enumerate(stages) if item.get("key") in {"won", "lost"}), len(stages))
     stages.insert(insert_at, {"key": key, "label": label})
     pipeline.stages = stages
+    if pipeline.is_default:
+        organization.pipeline_stages = stages
     session.add(Activity(
         organization_id=organization.id, actor_user_id=user.id,
         action="pipeline.stage_added", details=f"Воронка {pipeline.name}: добавлен этап {key}: {label}",
