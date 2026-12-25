@@ -232,6 +232,8 @@ async def move_pipeline_stage(
         raise ValueError("Этап уже находится на этой границе списка.")
     stages[index], stages[target] = stages[target], stages[index]
     pipeline.stages = stages
+    if pipeline.is_default:
+        organization.pipeline_stages = stages
     session.add(Activity(
         organization_id=organization.id, actor_user_id=user.id,
         action="pipeline.stage_reordered", details=f"Воронка {pipeline.name}: изменён порядок этапа {key}: {direction}",
