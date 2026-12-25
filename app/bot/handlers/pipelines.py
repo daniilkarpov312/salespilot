@@ -55,7 +55,8 @@ async def _show_selected_pipeline(message: Message, state: FSMContext) -> None:
         return
     lines = [f"📊 Воронка: {pipeline.name}"]
     lines.extend(f"• {item['label']} · {item['key']}" for item in stages)
-    await send_screen(message, "\n".join(lines), reply_markup=pipeline_menu_keyboard())
+    can_manage = bool(context and has_permission(context[1], "pipelines.manage"))
+    await send_screen(message, "\n".join(lines), reply_markup=pipeline_menu_keyboard(can_manage=can_manage))
 
 
 @router.message(F.text == "🗂 Мои воронки")
