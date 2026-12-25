@@ -53,6 +53,7 @@ async def _show_selected_pipeline(message: Message, state: FSMContext) -> None:
     if pipeline is None:
         await send_screen(message, "Воронки недоступны или нет прав доступа.", reply_markup=deals_menu_keyboard())
         return
+    can_manage = bool(context and has_permission(context[1], "pipelines.manage"))
     lines = [f"📊 Воронка: {pipeline.name}"]
     lines.extend(f"• {item['label']} · {item['key']}" for item in stages)
     can_manage = bool(context and has_permission(context[1], "pipelines.manage"))
@@ -162,7 +163,7 @@ async def stage_label_input(message: Message, state: FSMContext) -> None:
             )
     except (ValueError, PermissionError) as exc:
         await state.set_state(None)
-        await send_screen(message, str(exc), reply_markup=pipeline_menu_keyboard())
+        await send_screen(message, str(exc), reply_markup=pipeline_menu_keyboard(can_manage=can_manage))
         return
     await state.set_state(None)
     await send_screen(message, f"✅ Этап добавлен. Всего этапов: {len(stages)}.", reply_markup=pipeline_menu_keyboard())
