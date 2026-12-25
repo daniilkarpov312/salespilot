@@ -254,6 +254,7 @@ def _client_list_keyboard(clients: list[Client]) -> InlineKeyboardMarkup:
         )]
         for client in clients
     ]
+    rows.append([InlineKeyboardButton(text="➕ Добавить клиента", callback_data="client:add:0")])
     rows.append([InlineKeyboardButton(text="⬅️ Главное меню", callback_data="client:home:0")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -329,7 +330,7 @@ def _parse_client_callback(data: str) -> tuple[str, int, str | None] | None:
     if len(parts) not in {3, 4} or parts[0] != "client" or not parts[2].isdigit():
         return None
     action = parts[1]
-    if action in {"home", "back"} and len(parts) == 3 and parts[2] == "0":
+    if action in {"home", "back", "add"} and len(parts) == 3 and parts[2] == "0":
         return action, 0, None
     if action == "field":
         allowed = {
@@ -356,6 +357,16 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
     action, client_id, field = parsed
     if action in {"open", "edit", "field", "note", "notes", "history", "archive", "restore"}:
         await state.clear()
+    if action == "add":
+        await state.clear()
+        await state.set_state(ClientForm.name)
+        await callback.answer()
+        await send_screen(
+            callback.message,
+            "Как зовут клиента? Для добавления компании выбери «🏢 Добавить компанию».",
+            reply_markup=clients_menu_keyboard(),
+        )
+        return
     if action == "home":
         await state.clear()
         await callback.answer()
