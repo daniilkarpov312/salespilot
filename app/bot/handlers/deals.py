@@ -64,7 +64,6 @@ async def add_deal_handler(message: Message, state: FSMContext) -> None:
 
 @router.message(NewDealForm.pipeline, F.text.startswith("🧭 "))
 async def choose_pipeline_for_new_deal(message: Message, state: FSMContext) -> None:
-    import re
     tail = (message.text or "").rsplit("#", 1)
     if len(tail) != 2 or not tail[1].isdigit() or message.from_user is None:
         await send_screen(message, "Выбери воронку из списка.")
@@ -282,3 +281,10 @@ async def back_to_deal_selection(message: Message, state: FSMContext) -> None:
         "Выбери сделку:",
         reply_markup=deal_select_keyboard([(deal.id, deal.title) for deal in deals]),
     )
+
+
+
+@router.message(NewDealForm.pipeline, F.text == "⬅️ К сделкам")
+async def cancel_new_deal_pipeline(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
