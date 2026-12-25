@@ -153,8 +153,14 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert await complete_task(session, telegram_user.id, task.id) is True
         assert await list_tasks(session, telegram_user.id) == []
 
-        recurring_due = datetime.now(timezone.utc) + timedelta(days=1)
-        recurring_until = recurring_due.date() + timedelta(days=2)
+        user.timezone = "America/Los_Angeles"
+        await session.commit()
+        local_zone = ZoneInfo("America/Los_Angeles")
+        local_today = datetime.now(local_zone).date()
+        recurring_due = datetime.combine(
+            local_today + timedelta(days=1), time(12, 0), tzinfo=local_zone
+        ).astimezone(timezone.utc)
+        recurring_until = (local_today + timedelta(days=3))
         recurring = await create_task(
             session,
             telegram_user.id,
@@ -170,10 +176,6 @@ async def test_personal_workspace_client_deal_and_task_flow():
                 due_at=datetime.now(timezone.utc) + timedelta(days=5),
             )
 
-        user.timezone = "America/Los_Angeles"
-        await session.commit()
-        local_zone = ZoneInfo("America/Los_Angeles")
-        local_today = datetime.now(local_zone).date()
         local_day_end = datetime.combine(local_today, time(23, 0), tzinfo=local_zone)
         local_day_end_task = await create_task(
             session,
