@@ -42,10 +42,22 @@ def upgrade() -> None:
 
     columns = {item["name"] for item in sa.inspect(bind).get_columns("deals")}
     if "pipeline_id" not in columns:
-        op.add_column(
-            "deals",
-            sa.Column("pipeline_id", sa.Integer(), sa.ForeignKey("pipelines.id", ondelete="SET NULL"), nullable=True),
-        )
+        if bind.dialect.name == "sqlite":
+            with op.batch_alter_table("deals", recreate="always") as batch:
+                batch.add_column(sa.Column("pipeline_id", sa.Integer(), nullable=True))
+                batch.create_foreign_key(
+                    "fk_deals_pipeline_id_pipelines", "pipelines",
+                    ["pipeline_id"], ["id"], ondelete="SET NULL",
+                )
+        else:
+            op.add_column(
+                "deals",
+                sa.Column(
+                    "pipeline_id", sa.Integer(),
+                    sa.ForeignKey("pipelines.id", ondelete="SET NULL", name="fk_deals_pipeline_id_pipelines"),
+                    nullable=True,
+                ),
+            )
     deal_indexes = {item["name"] for item in sa.inspect(bind).get_indexes("deals")}
     if "ix_deals_pipeline_id" not in deal_indexes:
         op.create_index("ix_deals_pipeline_id", "deals", ["pipeline_id"])
@@ -104,6 +116,7 @@ def downgrade() -> None:
             with op.batch_alter_table(
                 "deals", recreate="always" if bind.dialect.name == "sqlite" else "auto"
             ) as batch:
+                batch.drop_constraint("fk_deals_pipeline_id_pipelines", type_="foreignkey")
                 batch.drop_column("pipeline_id")
     if "pipelines" in sa.inspect(bind).get_table_names():
         indexes = {item["name"] for item in sa.inspect(bind).get_indexes("pipelines")}
