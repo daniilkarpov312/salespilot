@@ -134,8 +134,7 @@ async def _show_import_preview(message: Message, state: FSMContext, rows: list[d
     if data.get("import_profile_saved_name"):
         lines.append(f"Профиль «{data['import_profile_saved_name']}» сохранён для этой организации.")
     await send_screen(
-        message, "
-".join(lines),
+        message, "\n".join(lines),
         reply_markup=import_confirm_keyboard(save_mapping=can_save_mapping),
     )
 
@@ -189,7 +188,6 @@ async def import_mapping_handler(message: Message, state: FSMContext) -> None:
         await send_screen(message, "Не удалось повторно загрузить файл. Пришли его ещё раз.", reply_markup=more_menu_keyboard())
         return
     await state.update_data(import_mapping=mapping, import_profile_id=None)
-    await state.update_data(import_mapping=mapping, import_profile_id=None)
     await _show_import_preview(message, state, rows)
 
 
@@ -200,7 +198,14 @@ async def start_save_import_profile_handler(message: Message, state: FSMContext)
         await send_screen(message, "Сначала выполни ручное сопоставление полей.")
         return
     await state.set_state(ImportState.profile_name)
-    await send_screen(message, "Введи название профиля (2–80 символов).")
+    await send_screen(message, "Введи название профиля (2–80 символов).", reply_markup=import_mapping_keyboard())
+
+
+@router.message(ImportState.profile_name, F.text == "❌ Отмена")
+async def cancel_save_import_profile_handler(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    await state.set_state(ImportState.confirm)
+    await _show_import_preview(message, state, data.get("import_rows", []))
 
 
 @router.message(ImportState.profile_name)
@@ -215,7 +220,7 @@ async def save_import_profile_name_handler(message: Message, state: FSMContext) 
             )
     except (ValueError, PermissionError) as exc:
         await state.set_state(ImportState.confirm)
-        await send_screen(message, f"{exc} Попробуй другое название или отмени импорт.")
+        await send_screen(message, f"{exc} Попробуй другое название или нажми «❌ Отмена».", reply_markup=import_mapping_keyboard())
         return
     await state.update_data(import_profile_id=profile.id, import_profile_saved_name=profile.name)
     await state.set_state(ImportState.confirm)
@@ -242,8 +247,7 @@ async def import_profiles_handler(message: Message) -> None:
     lines.append("Профили автоматически применяются, когда заголовки файла совпадают с сохранёнными.")
     if can_manage:
         lines.append("Удалить профиль можно кнопкой ниже.")
-    await send_screen(message, "
-".join(lines), reply_markup=import_profiles_keyboard([(p.id, p.name) for p in profiles], can_manage))
+    await send_screen(message, "\n".join(lines), reply_markup=import_profiles_keyboard([(p.id, p.name) for p in profiles], can_manage))
 
 
 @router.message(F.text.startswith("🗑 Удалить профиль · #"))
@@ -266,8 +270,7 @@ async def delete_import_profile_handler(message: Message) -> None:
         return
     lines = ["Профиль удалён."]
     lines.extend(f"• {p.name} — поля: {', '.join(p.mapping.keys())}" for p in profiles)
-    await send_screen(message, "
-".join(lines), reply_markup=import_profiles_keyboard([(p.id, p.name) for p in profiles], can_manage))
+    await send_screen(message, "\n".join(lines), reply_markup=import_profiles_keyboard([(p.id, p.name) for p in profiles], can_manage))
 
 
 @router.message(F.text == "⬅️ К импорту")

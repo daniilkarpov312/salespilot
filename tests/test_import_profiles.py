@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.database.base import Base
 from app.database import models  # noqa: F401
-from app.services.accounts import accept_invitation, create_invitation, create_organization, get_or_create_user
+from app.services.accounts import accept_invitation, create_invitation, create_organization, get_active_membership, get_or_create_user
 from app.services.import_export import (
     delete_import_mapping_profile, find_matching_import_mapping_profile,
     list_import_mapping_profiles, save_import_mapping_profile,
@@ -25,6 +25,9 @@ async def test_import_mapping_profiles_are_shared_with_import_enabled_members():
         await create_organization(session, owner.id, "Профили команды")
         invitation = await create_invitation(session, owner.id, "manager")
         await accept_invitation(session, manager, invitation.token)
+        manager_context = await get_active_membership(session, manager.id)
+        manager_context[1].permissions = {"clients.import": True}
+        await session.commit()
         profile = await save_import_mapping_profile(session, owner.id, "Основная база", mapping)
         assert [p.id for p in await list_import_mapping_profiles(session, manager.id)] == [profile.id]
         matched = await find_matching_import_mapping_profile(
