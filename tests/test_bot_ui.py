@@ -314,3 +314,14 @@ async def test_back_to_deals_works_after_pipeline_selection(monkeypatch):
 
     state.set_state.assert_awaited_once_with(None)
     send.assert_awaited_once_with(message, "💼 Сделки", reply_markup=pipelines.deals_menu_keyboard())
+
+
+def test_client_list_keyboard_exposes_add_client_action():
+    from app.bot.handlers.crm import _client_list_keyboard, _parse_client_callback
+
+    markup = _client_list_keyboard([])
+    buttons = [button for row in markup.inline_keyboard for button in row]
+
+    add_button = next(button for button in buttons if button.text == "➕ Добавить клиента")
+    assert add_button.callback_data == "client:add:0"
+    assert _parse_client_callback(add_button.callback_data) == ("add", 0, None)
