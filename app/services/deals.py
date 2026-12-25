@@ -3,17 +3,18 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Client, Deal
+from app.database.models import Activity, Client, Deal, Pipeline
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
+from app.services.pipelines import get_default_pipeline
 
 
 async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, title: str,
-                      amount_minor: int, currency: str = "RUB") -> Deal:
+                      amount_minor: int, currency: str = "RUB", pipeline_id: int | None = None) -> Deal:
     row = await get_active_membership(session, telegram_id)
     if row is None:
         raise ValueError("Сначала выполните /start.")
-    user, membership, _ = row
+    user, membership, organization = row
     clean_title = title.strip()
     clean_currency = currency.strip().upper()
     if not 2 <= len(clean_title) <= 200:
@@ -37,8 +38,17 @@ async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, t
         raise ValueError("Клиент не найден в вашем рабочем пространстве.")
     if not has_permission(membership, "clients.view_all") and client.owner_user_id != user.id:
         raise PermissionError("Нельзя создать сделку для чужого клиента.")
+    if pipeline_id is None:
+        pipeline = await get_default_pipeline(session, organization)
+    else:
+        pipeline = (await session.execute(select(Pipeline).where(
+            Pipeline.id == pipeline_id, Pipeline.organization_id == organization.id
+        ))).scalar_one_or_none()
+        if pipeline is None:
+            raise ValueError("Воронка не найдена в вашем рабочем пространстве.")
     deal = Deal(
         organization_id=membership.organization_id,
+        pipeline_id=pipeline.id,
         client_id=client.id,
         owner_user_id=user.id,
         title=clean_title,
@@ -79,9 +89,6 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
     if row is None:
         return False
     user, membership, organization = row
-    allowed_stages = {item["key"] for item in (organization.pipeline_stages or [])}
-    if stage not in allowed_stages:
-        raise ValueError("Неизвестный этап сделки. Посмотри доступные этапы в разделе «Воронка продаж».")
     query = select(Deal).where(
         Deal.id == deal_id,
         Deal.organization_id == membership.organization_id,
@@ -93,6 +100,12 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
     deal = (await session.execute(query)).scalar_one_or_none()
     if deal is None:
         return False
+    pipeline = (await session.execute(select(Pipeline).where(
+        Pipeline.id == deal.pipeline_id, Pipeline.organization_id == organization.id
+    ))).scalar_one_or_none() if deal.pipeline_id is not None else await get_default_pipeline(session, organization)
+    allowed_stages = {item["key"] for item in (pipeline.stages or [])}
+    if stage not in allowed_stages:
+        raise ValueError("Неизвестный этап сделки. Посмотри этапы её воронки.")
     clean_lost_reason = (lost_reason or "").strip()
     if stage == "lost" and not clean_lost_reason:
         raise ValueError("Для проигранной сделки укажи причину отказа.")
