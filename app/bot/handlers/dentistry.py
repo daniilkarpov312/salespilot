@@ -22,6 +22,11 @@ router = Router(name="dentistry")
 DENTAL_VISUALS = {
     "anatomy": ("Basic anatomy tooth.jpg", "Схема строения зуба · Time3000 / Ian Furst", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "implant": ("Dental-implant-illustration.jpg", "3D-иллюстрация импланта · Alexmit art", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "implant_parts": ("Implant parts.jpg", "Учебная фотография компонентов импланта · Michele Gardini", "https://creativecommons.org/licenses/by-sa/3.0/"),
+    "implant_placement": ("Basicimplant implantplacement.jpg", "Схема установки импланта · Coronation Dental Specialty Group", "https://creativecommons.org/licenses/by-sa/3.0/"),
+    "sinus_lift": ("Sinus lift.jpg", "3D-иллюстрация синус-лифтинга · Alex Mit", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "sinus_graft": ("Robert Gougaloff Sinus Augmentation 3.JPG", "Иллюстрация внесения костного материала при синус-лифтинге · Robert Gougaloff · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
+    "bone_graft": ("Blausen 0096 BoneGraft.png", "Иллюстрация костной пластики · BruceBlaus", "https://creativecommons.org/licenses/by/3.0/"),
     "root_canal": ("Root Canal Illustration.png", "Схема лечения корневых каналов · Jeremy Kemp · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
     "caries": ("Dental decay.jpg", "Клиническая фотография кариеса · Shaimaa Abdellatif", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "gingivitis": ("Gingivitis-before-and-after-3.jpg", "Фото дёсен до и после лечения · Onetimeuseaccount", "https://creativecommons.org/publicdomain/zero/1.0/"),
@@ -46,8 +51,8 @@ DENTAL_IMAGE_BY_ITEM = {
     "Виниры": "dental_model",
     "Вкладка E-max": "dental_model",
     "Имплантация": "implant",
-    "Костная пластика / НКР": "implant",
-    "Синус-лифтинг": "implant",
+    "Костная пластика / НКР": "bone_graft",
+    "Синус-лифтинг": "sinus_lift",
     "All-on-4 / All-on-6": "implant",
     "Мостовидный протез": "dental_model",
     "Частичный съёмный протез": "dental_model",
@@ -145,9 +150,9 @@ def _item_keyboard(kind: str, index: int | None = None) -> InlineKeyboardMarkup:
 def _service_stage_visuals(name: str) -> list[tuple[str, str]]:
     stages = {
         "Имплантация": [
-            ("anatomy", "Этап 1. Анатомия и предварительное планирование"),
-            ("implant", "Этап 2. Установка импланта — учебная схема"),
-            ("dental_model", "Этап 3. Ортопедическое восстановление — учебная модель"),
+            ("implant_parts", "Этап 1. Из чего состоит имплантационная система"),
+            ("implant_placement", "Этап 2. Установка импланта — схема"),
+            ("implant", "Этап 3. Имплант и восстановленная коронковая часть — 3D-иллюстрация"),
         ],
         "All-on-4 / All-on-6": [
             ("anatomy", "Этап 1. Оценка анатомии и планирование"),
@@ -155,12 +160,13 @@ def _service_stage_visuals(name: str) -> list[tuple[str, str]]:
             ("dental_model", "Этап 3. Восстановление зубного ряда — учебная модель"),
         ],
         "Костная пластика / НКР": [
-            ("anatomy", "Этап 1. Оценка области вмешательства"),
-            ("implant", "Этап 2. Учебная схема хирургического этапа"),
+            ("bone_graft", "Этап 1. Костный материал для восстановления объёма"),
+            ("implant_parts", "Этап 2. Компоненты имплантационной системы после подготовки кости"),
         ],
         "Синус-лифтинг": [
-            ("anatomy", "Этап 1. Анатомия верхней челюсти"),
-            ("implant", "Этап 2. Учебная схема хирургического этапа"),
+            ("sinus_lift", "Этап 1. 3D-схема поднятия дна верхнечелюстной пазухи"),
+            ("sinus_graft", "Этап 2. Внесение костного материала в область синуса"),
+            ("sinus_lift", "Этап 3. Итоговая анатомическая схема синус-лифтинга"),
         ],
         "Лечение корневых каналов": [
             ("anatomy", "Этап 1. Строение зуба"),
