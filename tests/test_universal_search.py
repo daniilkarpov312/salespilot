@@ -131,3 +131,11 @@ async def test_universal_search_includes_only_records_returned_by_scoped_crm_ser
     stored = state.update_data.await_args.kwargs["search_results"]
     assert stored[0]["kind"] == "client"
     assert "Телефон: +70000000000" in stored[0]["body"]
+
+
+def test_additional_dental_treatments_are_in_the_shared_catalog_and_search():
+    from app.services.dental_knowledge import ALL_SERVICES
+
+    assert "Мостовидный протез" in ALL_SERVICES
+    results = search_knowledge("мостовидный протез", limit=8)
+    assert any(item["title"] == "Мостовидный протез" for item in results)
