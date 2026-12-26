@@ -164,8 +164,8 @@ def test_all_reply_keyboard_labels_are_defined_in_section_menus():
 
     keyboards = [
         main_menu_keyboard(), clients_menu_keyboard(), deals_menu_keyboard(),
-        tasks_menu_keyboard(), sales_menu_keyboard(), sales_techniques_keyboard(),
-        more_menu_keyboard(), dentistry_menu_keyboard(),
+        dentistry_menu_keyboard(), tasks_menu_keyboard(), sales_menu_keyboard(),
+        sales_techniques_keyboard(), more_menu_keyboard(), dentistry_menu_keyboard(),
     ]
     labels = {
         button.text
