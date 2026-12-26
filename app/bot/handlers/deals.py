@@ -222,7 +222,7 @@ async def choose_deal_detail_field(message: Message, state: FSMContext) -> None:
     await send_screen(message, prompt)
 
 
-@router.message(DealDetailsForm.value)
+@router.message(DealDetailsForm.value, F.text != "⬅️ К сделкам")
 async def save_deal_detail_field(message: Message, state: FSMContext) -> None:
     from datetime import datetime
     if message.from_user is None:
@@ -294,6 +294,16 @@ async def cancel_deal_details(message: Message, state: FSMContext) -> None:
 async def back_from_deal_detail_fields(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
+
+
+@router.message(DealDetailsForm.value, F.text == "⬅️ К сделкам")
+async def cancel_deal_detail_input(message: Message, state: FSMContext) -> None:
+    await state.set_state(DealDetailsForm.field)
+    await send_screen(
+        message,
+        "Изменение данных сделки отменено. Можешь выбрать другое поле или завершить.",
+        reply_markup=deal_details_fields_keyboard(),
+    )
 
 
 @router.message(F.text == "📋 Список сделок")
