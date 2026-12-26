@@ -202,6 +202,9 @@ def search_knowledge(query: str, limit: int = 8) -> list[dict[str, str | int]]:
     dental_rank = {(kind, name): score for kind, name, score in dental_matches}
     for doc in _documents():
         score = max(rank_text(variant, doc["title"], doc["search"]) for variant in variants)
+        if doc.get("category") == "industry_scenario":
+            title_matches = set(_tokens(query)) & set(_tokens(doc["title"]))
+            score += 8 * len(title_matches)
         if doc["kind"] == "dental":
             score = max(score, dental_rank.get((doc["category"], doc["title"]), 0) * 2)
         if score:
