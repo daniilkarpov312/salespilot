@@ -125,3 +125,154 @@ async def get_dashboard_stats(
         "overdue": overdue or 0,
         "timezone": user.timezone or "UTC",
     }
+
+
+_RU_MONTHS = [
+    "янв", "фев", "мар", "апр", "май", "июн",
+    "июл", "авг", "сен", "окт", "ноя", "дек",
+]
+
+
+def _month_window(months: int) -> tuple[datetime, datetime, list[datetime]]:
+    count = max(3, min(months, 24))
+    now = datetime.now(timezone.utc)
+    current = datetime(now.year, now.month, 1, tzinfo=timezone.utc)
+    month_starts = []
+    for offset in range(count - 1, -1, -1):
+        index = current.year * 12 + current.month - 1 - offset
+        year, month_index = divmod(index, 12)
+        month_starts.append(datetime(year, month_index + 1, 1, tzinfo=timezone.utc))
+    end_index = current.year * 12 + current.month
+    end_year, end_month_index = divmod(end_index, 12)
+    end = datetime(end_year, end_month_index + 1, 1, tzinfo=timezone.utc)
+    return month_starts[0], end, month_starts
+
+
+async def _analytics_deal_scope(
+    session: AsyncSession, telegram_id: int, pipeline_id: int | None
+):
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
+        return None
+    user, membership, organization = context
+    if not (
+        has_permission(membership, "analytics.view")
+        or has_permission(membership, "analytics.view_own")
+    ):
+        return None
+    if pipeline_id is not None:
+        selected = await session.scalar(select(Pipeline.id).where(
+            Pipeline.id == pipeline_id,
+            Pipeline.organization_id == organization.id,
+        ))
+        if selected is None:
+            return None
+    filters = [Deal.organization_id == organization.id]
+    if pipeline_id is not None:
+        filters.append(Deal.pipeline_id == pipeline_id)
+    if has_permission(membership, "deals.view_all"):
+        pass
+    elif has_permission(membership, "deals.view_own"):
+        filters.append(Deal.owner_user_id == user.id)
+    else:
+        return None
+    return user, membership, organization, filters
+
+
+async def get_conversion_trend(
+    session: AsyncSession,
+    telegram_id: int,
+    months: int = 6,
+    pipeline_id: int | None = None,
+) -> list[dict] | None:
+    scope = await _analytics_deal_scope(session, telegram_id, pipeline_id)
+    if scope is None:
+        return None
+    _user, _membership, _organization, filters = scope
+    start, end, month_starts = _month_window(months)
+    result = await session.execute(
+        select(Deal.closed_at, Deal.stage, Deal.amount_minor).where(
+            *filters,
+            Deal.closed_at.is_not(None),
+            Deal.closed_at >= start,
+            Deal.closed_at < end,
+            Deal.stage.in_({"won", "lost"}),
+        )
+    )
+    totals = {
+        item.strftime("%Y-%m"): {"month": item, "won": 0, "lost": 0, "won_amount": 0}
+        for item in month_starts
+    }
+    for closed_at, stage, amount_minor in result.all():
+        key = closed_at.strftime("%Y-%m")
+        bucket = totals.get(key)
+        if bucket is None:
+            continue
+        bucket[stage] += 1
+        if stage == "won":
+            bucket["won_amount"] += amount_minor or 0
+    trend = []
+    for key, bucket in totals.items():
+        closed = bucket["won"] + bucket["lost"]
+        month = bucket["month"]
+        trend.append({
+            "month": f"{_RU_MONTHS[month.month - 1]} {month.year}",
+            "won": bucket["won"],
+            "lost": bucket["lost"],
+            "closed": closed,
+            "conversion": round(bucket["won"] * 100 / closed) if closed else 0,
+            "won_amount": bucket["won_amount"] / 100,
+        })
+    return trend
+
+
+async def get_team_sales_report(
+    session: AsyncSession,
+    telegram_id: int,
+    months: int = 6,
+    pipeline_id: int | None = None,
+) -> list[dict] | None:
+    scope = await _analytics_deal_scope(session, telegram_id, pipeline_id)
+    if scope is None:
+        return None
+    _user, _membership, organization, filters = scope
+    start, end, _month_starts = _month_window(months)
+    result = await session.execute(
+        select(
+            User.id,
+            User.first_name,
+            User.username,
+            Deal.stage,
+            Deal.amount_minor,
+        )
+        .join(User, User.id == Deal.owner_user_id)
+        .where(
+            *filters,
+            Deal.closed_at.is_not(None),
+            Deal.closed_at >= start,
+            Deal.closed_at < end,
+            Deal.stage.in_({"won", "lost"}),
+        )
+    )
+    totals: dict[int, dict] = {}
+    for user_id, first_name, username, stage, amount_minor in result.all():
+        row = totals.setdefault(user_id, {
+            "user_id": user_id,
+            "name": first_name or username or f"Сотрудник #{user_id}",
+            "won": 0,
+            "lost": 0,
+            "won_amount": 0,
+        })
+        row[stage] += 1
+        if stage == "won":
+            row["won_amount"] += amount_minor or 0
+    report = []
+    for row in totals.values():
+        closed = row["won"] + row["lost"]
+        report.append({
+            **row,
+            "closed": closed,
+            "conversion": round(row["won"] * 100 / closed) if closed else 0,
+            "won_amount": row["won_amount"] / 100,
+        })
+    return sorted(report, key=lambda item: (-item["won_amount"], item["name"].casefold()))
