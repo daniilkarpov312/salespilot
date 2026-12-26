@@ -333,3 +333,11 @@ def test_restoration_whitening_and_discoloration_use_matching_visuals():
     assert "Office%20Teeth%20Whitening.jpg" in whitening
     assert "Examples%20of%20tooth%20staining.jpg" in discoloration
 
+
+def test_halitosis_problem_uses_halitosis_specific_illustration():
+    from app.bot.handlers.dentistry import _dental_visual
+
+    photo, caption = _dental_visual("problem", "Неприятный запах изо рта")
+    assert "Halitosis-classification.jpg" in photo
+    assert "Aydinmur" in caption
+
