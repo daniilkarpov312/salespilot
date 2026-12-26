@@ -232,7 +232,7 @@ async def save_deal_detail_field(message: Message, state: FSMContext) -> None:
     field = data.get("details_field")
     kwargs = {}
     if field == "amount":
-        normalized = raw.replace(" ", "").replace(",", "").replace(".", "")
+        normalized = "".join(raw.split())
         if not normalized.isdigit() or int(normalized) > 2_000_000_000:
             await send_screen(message, "Укажи сумму целым числом от 0 до 2 000 000 000 рублей.")
             return
