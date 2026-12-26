@@ -51,8 +51,14 @@ def rank_text(query: str, title: str, content: str = "") -> int:
         if word in h_tokens:
             score += 6
             continue
+        title_match = max(
+            (_similarity(word, item) for item in title_tokens if abs(len(item) - len(word) <= 2),
+            default=0,
+        )
         best = max((_similarity(word, item) for item in h_tokens if abs(len(item) - len(word)) <= 2), default=0)
-        if best >= 0.78:
+        if title_match >= 0.78:
+            score += 14
+        elif best >= 0.78:
             score += 5
         elif any(item.startswith(word[:4]) or word.startswith(item[:4]) for item in h_tokens if len(item) >= 4):
             score += 3
