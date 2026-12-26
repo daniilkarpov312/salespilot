@@ -167,12 +167,23 @@ def team_target_member_keyboard(items: list[tuple[int, str]], action: str = "vie
     return _keyboard(rows, "Выберите сотрудника")
 
 
-def organization_menu_keyboard() -> ReplyKeyboardMarkup:
-    return _keyboard([
+def organization_menu_keyboard(is_owner: bool = False) -> ReplyKeyboardMarkup:
+    rows = [
         ["📋 Мои пространства", "➕ Создать пространство"],
         ["🔄 Сменить пространство"],
-        ["⬅️ Главное меню"],
-    ], "Рабочие пространства")
+    ]
+    if is_owner:
+        rows.append(["🔐 Безопасность"])
+    rows.append(["⬅️ Главное меню"])
+    return _keyboard(rows, "Рабочие пространства")
+
+
+def organization_security_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["🔁 Приглашения администраторам"],
+        ["🔁 Экспорт клиентской базы"],
+        ["⬅️ В организацию"],
+    ], "Настройки безопасности")
 
 
 def organization_switch_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
