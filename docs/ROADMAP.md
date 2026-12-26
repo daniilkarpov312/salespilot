@@ -51,7 +51,7 @@
 - [x] Per-pipeline required fields before stage transitions, with owner/admin button-based configuration, manager-friendly deal detail editing, client-card phone/email checks and audit events
 - [x] Audit coverage for client/deal/task changes, follow-ups, transfers, team membership and permission changes, invitations, imports, templates, targets and pipeline configuration, with record-level visibility checks
 - [x] Owner-controlled organization security settings for employee exports and administrator-issued invitations, enforced in services and rechecked when invitations are accepted
-- [ ] More advanced time-based conversion analytics and team-level reports (stage funnel and individual/team monthly targets are implemented)
+- [x] Monthly conversion trend based on won/lost closures, permission-scoped team sales reports, close timestamps for lost deals and historical backfill from audit events
 - [ ] Expanded industry-specific objection handling and sales helper library
 - [ ] Provider-specific scheduled backup automation and a restore drill on the actual production host
 - [ ] Expanded production monitoring and automated end-to-end acceptance tests
