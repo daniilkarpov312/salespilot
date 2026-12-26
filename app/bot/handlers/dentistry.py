@@ -27,6 +27,8 @@ DENTAL_VISUALS = {
     "sinus_lift": ("Sinus lift.jpg", "3D-иллюстрация синус-лифтинга · Alex Mit", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "sinus_graft": ("Robert Gougaloff Sinus Augmentation 3.JPG", "Иллюстрация внесения костного материала при синус-лифтинге · Robert Gougaloff · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
     "bone_graft": ("Blausen 0096 BoneGraft.png", "Иллюстрация костной пластики · BruceBlaus", "https://creativecommons.org/licenses/by/3.0/"),
+    "bone_graft_material": ("Alloplastic particulate graft.jpg", "Фотография костного материала для аугментации · Coronation Dental Specialty Group", "https://creativecommons.org/licenses/by-sa/3.0/"),
+    "sinus_lift_lateral": ("Lateral window sinus lift.jpg", "Схема латерального доступа при синус-лифтинге · DRosenbach", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "root_canal": ("Root Canal Illustration.png", "Схема лечения корневых каналов · Jeremy Kemp · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
     "caries": ("Dental decay.jpg", "Клиническая фотография кариеса · Shaimaa Abdellatif", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "gingivitis": ("Gingivitis-before-and-after-3.jpg", "Фото дёсен до и после лечения · Onetimeuseaccount", "https://creativecommons.org/publicdomain/zero/1.0/"),
@@ -160,13 +162,13 @@ def _service_stage_visuals(name: str) -> list[tuple[str, str]]:
             ("dental_model", "Этап 3. Восстановление зубного ряда — учебная модель"),
         ],
         "Костная пластика / НКР": [
-            ("bone_graft", "Этап 1. Костный материал для восстановления объёма"),
-            ("implant_parts", "Этап 2. Компоненты имплантационной системы после подготовки кости"),
+            ("bone_graft_material", "Этап 1. Костный материал для восстановления объёма"),
+            ("bone_graft", "Этап 2. Схема костной пластики"),
         ],
         "Синус-лифтинг": [
             ("sinus_lift", "Этап 1. 3D-схема поднятия дна верхнечелюстной пазухи"),
-            ("sinus_graft", "Этап 2. Внесение костного материала в область синуса"),
-            ("sinus_lift", "Этап 3. Итоговая анатомическая схема синус-лифтинга"),
+            ("sinus_lift_lateral", "Этап 2. Схема латерального доступа"),
+            ("sinus_graft", "Этап 3. Внесение костного материала в область синуса"),
         ],
         "Лечение корневых каналов": [
             ("anatomy", "Этап 1. Строение зуба"),
