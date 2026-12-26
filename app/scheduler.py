@@ -1,4 +1,8 @@
+import asyncio
 import logging
+import os
+import sys
+from pathlib import Path
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -6,8 +10,10 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import func, select
+from sqlalchemy.engine import make_url
 
 from app.database.models import Client, Deal, Membership, Task, User
+from app.config import get_settings
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 
@@ -166,6 +172,40 @@ async def send_client_followup_reminders(bot: Bot) -> None:
         await session.commit()
 
 
+
+
+async def create_daily_sqlite_backup() -> None:
+    settings = get_settings()
+    database_url = settings.database_url
+    parsed_url = make_url(database_url)
+    if parsed_url.get_backend_name() != "sqlite" or parsed_url.database in (None, ":memory:"):
+        logger.info("Daily local backup skipped: database is not a file-backed SQLite database")
+        return
+
+    env = os.environ.copy()
+    env["DATABASE_URL"] = database_url
+    if not env.get("BACKUP_DIR"):
+        env["BACKUP_DIR"] = str(Path(parsed_url.database).expanduser().parent / "backups")
+    env.setdefault("BACKUP_KEEP", "7")
+    script = Path(__file__).resolve().parents[1] / "scripts" / "backup_sqlite.py"
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        str(script),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        env=env,
+    )
+    stdout, stderr = await process.communicate()
+    if process.returncode != 0:
+        logger.error(
+            "Daily SQLite backup failed (exit %s): %s",
+            process.returncode,
+            (stderr or stdout).decode(errors="replace").strip(),
+        )
+        return
+    logger.info("Daily SQLite backup completed: %s", stdout.decode(errors="replace").strip())
+
+
 def create_scheduler(bot: Bot) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(timezone="UTC")
     scheduler.add_job(
@@ -198,4 +238,23 @@ def create_scheduler(bot: Bot) -> AsyncIOScheduler:
         max_instances=1,
         coalesce=True,
     )
+    settings = get_settings()
+    database_url = make_url(settings.database_url)
+    if settings.app_env.lower() == "production" and (
+        database_url.get_backend_name() == "sqlite"
+        and database_url.database not in (None, ":memory:")
+    ):
+        scheduler.add_job(
+            create_daily_sqlite_backup,
+            "cron",
+            hour=3,
+            minute=15,
+            timezone="UTC",
+            id="salespilot_sqlite_daily_backup",
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=3600,
+        )
+        logger.info("Scheduled daily SQLite backup for 03:15 UTC")
     return scheduler
