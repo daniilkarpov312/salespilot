@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import difflib
 import re
-from collections.abc import Iterable
 
 from app.services.dental_knowledge import (
     COMPARE, GLOSSARY, MESSAGE_TEMPLATES, PROBLEMS, SALES, SALES_FLOW,
