@@ -4,9 +4,10 @@ from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from urllib.parse import quote
 
 from app.bot.keyboards.main import dentistry_menu_keyboard, dentistry_tools_keyboard, main_menu_keyboard
-from app.bot.ui import send_screen
+from app.bot.ui import send_photo_screen, send_screen
 from app.services.dental_knowledge import (
     ALL_SERVICES, COMPARE, GLOSSARY, MESSAGE_TEMPLATES, PROBLEMS,
     QUESTIONS, QUIZ, SALES, SALES_FLOW, SCRIPTS, TRAINING_SCENARIOS,
@@ -14,6 +15,83 @@ from app.services.dental_knowledge import (
 )
 
 router = Router(name="dentistry")
+
+# Curated Wikimedia Commons illustrations and clinical reference photos.
+# Each caption includes the creator/source and the applicable reuse license.
+DENTAL_VISUALS = {
+    "anatomy": ("Basic anatomy tooth.jpg", "Схема строения зуба · Time3000 / Ian Furst · CC BY-SA 3.0"),
+    "implant": ("Dental-implant-illustration.jpg", "3D-иллюстрация импланта · Alexmit art · CC BY-SA 4.0"),
+    "root_canal": ("Root Canal Illustration.png", "Схема лечения корневых каналов · Jeremy Kemp · Public domain"),
+    "caries": ("Dental decay.jpg", "Клиническая фотография кариеса · Shaimaa Abdellatif · Wikimedia Commons"),
+    "gingivitis": ("Gingivitis-before-and-after-3.jpg", "Фото дёсен до и после лечения · Onetimeuseaccount · CC0"),
+    "calculus": ("Dental Calculus.jpg", "Клиническая фотография зубного камня · JonathanPulse · CC0"),
+    "braces": ("Dental braces.jpg", "Фотография брекет-системы · Wikimedia Commons"),
+    "aligners": ("DrSmile Aligner Behandlung.jpg", "Фотография лечения элайнерами · DrSmile Kommunikation · Wikimedia Commons"),
+    "consultation": ("Visita odontoiatrica.jpg", "Фотография осмотра стоматолога · Conor Lawless · CC BY 2.0"),
+    "pediatric": ("Dentistpatient.jpg", "Фотография детского стоматологического приёма · Jenlarrine · CC BY-SA 3.0"),
+    "dental_model": ("Dental model demonstrating oral anatomy with detailed teeth and gum structure in clear display.jpg", "Учебная модель зубов и дёсен · Shixart1985 · CC BY 2.0"),
+}
+
+DENTAL_IMAGE_BY_ITEM = {
+    "Профессиональная гигиена": "calculus",
+    "Лечение кариеса": "caries",
+    "Лечение корневых каналов": "root_canal",
+    "Лечение пульпита": "root_canal",
+    "Лечение периодонтита": "root_canal",
+    "Реставрация зуба": "anatomy",
+    "Лечение скола зуба": "anatomy",
+    "Коронка": "dental_model",
+    "Коронка из диоксида циркония": "dental_model",
+    "Виниры": "dental_model",
+    "Вкладка E-max": "dental_model",
+    "Имплантация": "implant",
+    "Костная пластика / НКР": "implant",
+    "Синус-лифтинг": "implant",
+    "All-on-4 / All-on-6": "implant",
+    "Мостовидный протез": "dental_model",
+    "Частичный съёмный протез": "dental_model",
+    "Полный съёмный протез": "dental_model",
+    "Бюгельный протез": "dental_model",
+    "Лечение заболеваний дёсен": "gingivitis",
+    "Кровоточат дёсны": "gingivitis",
+    "Неприятный запах изо рта": "calculus",
+    "Брекет-система": "braces",
+    "Элайнеры": "aligners",
+    "Детская стоматология": "pediatric",
+    "Лечение молочных зубов": "pediatric",
+    "Удаление зуба у ребёнка": "pediatric",
+    "Зуб мудрости беспокоит": "anatomy",
+    "Удаление зуба мудрости": "anatomy",
+    "Отбеливание зубов": "dental_model",
+    "Кариес": "caries",
+    "Пульпит": "root_canal",
+    "Периодонтит": "root_canal",
+    "Пульпа": "anatomy",
+    "Эмаль": "anatomy",
+    "Дентин": "anatomy",
+    "Имплант": "implant",
+    "Абатмент": "implant",
+}
+
+DENTAL_IMAGE_BY_KIND = {
+    "service": "dental_model",
+    "problem": "anatomy",
+    "glossary": "anatomy",
+    "compare": "implant",
+    "script": "consultation",
+    "sale": "consultation",
+    "salesflow": "consultation",
+    "template": "consultation",
+}
+
+
+def _dental_visual(kind: str, name: str | None = None) -> tuple[str, str]:
+    visual_key = DENTAL_IMAGE_BY_ITEM.get(name or "", DENTAL_IMAGE_BY_KIND.get(kind, "consultation"))
+    filename, credit = DENTAL_VISUALS[visual_key]
+    photo_url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + quote(filename)
+    return photo_url, f"Иллюстрация к справочнику. {credit}. Изображение носит учебный характер."
+
+
 
 
 class DentistrySearch(StatesGroup):
@@ -80,7 +158,8 @@ def _template_text(name: str) -> str:
 @router.message(F.text == "🦷 Стоматология")
 async def dentistry_menu(message: Message, state: FSMContext) -> None:
     await state.clear()
-    await send_screen(
+    photo, caption = _dental_visual("script", "Осмотр стоматолога")
+    await send_photo_screen(
         message,
         "🦷 СТОМАТОЛОГИЯ\n\n"
         "Здесь можно простыми словами разобраться в стоматологических услугах, "
@@ -90,6 +169,8 @@ async def dentistry_menu(message: Message, state: FSMContext) -> None:
         "Справочник помогает разобраться и подготовить объяснение. Диагноз и лечение "
         "определяет стоматолог после осмотра.",
         reply_markup=dentistry_menu_keyboard(),
+        photo=photo,
+        caption=caption,
     )
 
 
@@ -97,9 +178,12 @@ async def dentistry_menu(message: Message, state: FSMContext) -> None:
 async def dentistry_menu_callback(callback: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
     if callback.message is not None:
-        await send_screen(
+        photo, caption = _dental_visual("script", "Осмотр стоматолога")
+        await send_photo_screen(
             callback.message,
             "🦷 СТОМАТОЛОГИЯ\n\nВыбери раздел справочника.",
+            photo=photo,
+            caption=caption,
             reply_markup=dentistry_menu_keyboard(),
         )
     await callback.answer()
@@ -186,7 +270,11 @@ async def dentistry_item_callback(callback: CallbackQuery, state: FSMContext) ->
     await state.clear()
     body = _template_text(name) if kind == "template" else dental_item_text(kind, name)
     if callback.message is not None:
-        await send_screen(callback.message, body, reply_markup=_item_keyboard(kind))
+        photo, caption = _dental_visual(kind, name)
+        await send_photo_screen(
+            callback.message, body, photo=photo, caption=caption,
+            reply_markup=_item_keyboard(kind),
+        )
     await callback.answer()
 
 
