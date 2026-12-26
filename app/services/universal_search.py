@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import difflib
+import re
+from collections.abc import Iterable
+
+from app.services.dental_knowledge import (
+    COMPARE, GLOSSARY, MESSAGE_TEMPLATES, PROBLEMS, SALES, SALES_FLOW,
+    SCRIPTS, SERVICES, dental_item_text, search_dental_knowledge,
+)
+from app.services.sales_playbook import DETAILS, OBJECTIONS
+
+
+def _normalize(value: str) -> str:
+    return re.sub(r"\\s+", " ", str(value).lower().replace("ё", "е")).strip()
+
+
+def _tokens(value: str) -> list[str]:
+    return re.findall(r"[а-яa-z0-9]+", _normalize(value))
+
+
+def _similarity(left: str, right: str) -> float:
+    return difflib.SequenceMatcher(None, left, right).ratio()
+
+
+def _score(query: str, title: str, content: str) -> int:
+    q = _normalize(query)
+    title_n = _normalize(title)
+    haystack = _normalize(title + " " + content)
+    q_tokens = _tokens(q)
+    h_tokens = set(_tokens(haystack))
+    title_tokens = set(_tokens(title_n))
+    if not q_tokens:
+        return 0
+    score = 20 if q in haystack else 0
+    for word in q_tokens:
+        if word in title_tokens:
+            score += 12
+            continue
+        if word in h_tokens:
+            score += 6
+            continue
+        best = max((_similarity(word, item) for item in h_tokens if abs(len(item) - len(word)) <= 2), default=0)
+        if best >= 0.78:
+            score += 5
+        elif any(item.startswith(word[:4]) or word.startswith(item[:4]) for item in h_tokens if len(item) >= 4):
+            score += 3
+    return score
+
+
+def _flatten(value) -> str:
+    if isinstance(value, dict):
+        return " ".join(f"{_flatten(k)} {_flatten(v)}" for k, v in value.items())
+    if isinstance(value, (tuple, list, set)):
+        return " ".join(_flatten(item) for item in value)
+    return str(value)
+
+
+def _documents() -> list[dict[str, str]]:
+    docs: list[dict[str, str]] = []
+    dental_groups = (
+        ("service", SERVICES), ("problem", PROBLEMS), ("glossary", GLOSSARY),
+        ("script", SCRIPTS), ("compare", COMPARE), ("sale", SALES),
+        ("salesflow", SALES_FLOW), ("template", MESSAGE_TEMPLATES),
+    )
+    for kind, catalog in dental_groups:
+        for name, value in catalog.items():
+            docs.append({
+                "kind": "dental",
+                "title": name,
+                "body": dental_item_text(kind, name) if kind != "template" else str(value),
+                "search": _flatten(value),
+                "category": kind,
+            })
+    for key, item in OBJECTIONS.items():
+        details = DETAILS.get(key, {})
+        body = (
+            f"🛡 {item.get('title', key)}\\n\\n"
+            f"Как понять причину: {details.get('diagnosis', '')}\\n\\n"
+            f"Ответ: {item.get('response', '')}\\n\\n"
+            f"Пример фразы: {details.get('script', '')}\\n\\n"
+            f"Уточняющий вопрос: {item.get('question', '')}\\n\\n"
+            f"Следующий шаг: {item.get('next_step', '')}\\n\\n"
+            f"Что зафиксировать в CRM: {details.get('crm_action', '')}\\n\\n"
+            f"Чего избегать: {item.get('avoid', '')}"
+        )
+        docs.append({"kind": "sales", "title": item.get("title", key), "body": body,
+                     "search": _flatten(item) + " " + _flatten(details), "category": "objection"})
+    # Import lazily to keep the service layer independent during application startup.
+    from app.bot.handlers.menus import TECHNIQUES
+    for title, (description, steps, example, caution) in TECHNIQUES.items():
+        body = "\\n".join([description, *[f"{a}: {b}" for a, b in steps], example, caution])
+        docs.append({"kind": "sales", "title": title, "body": body,
+                     "search": body, "category": "technique"})
+    return docs
+
+
+def search_knowledge(query: str, limit: int = 8) -> list[dict[str, str | int]]:
+    """Offline typo-tolerant search across built-in reference material."""
+    query = _normalize(query)
+    if len(query) < 2:
+        return []
+    ranked = []
+    # Dental-specific aliases expand short, symptom-based and colloquial queries.
+    dental_matches = search_dental_knowledge(query, limit=30)
+    dental_rank = {(kind, name): score for kind, name, score in dental_matches}
+    for doc in _documents():
+        score = _score(query, doc["title"], doc["search"])
+        if doc["kind"] == "dental":
+            score = max(score, dental_rank.get((doc["category"], doc["title"]), 0) * 2)
+        if score:
+            ranked.append((score, doc))
+    ranked.sort(key=lambda pair: (-pair[0], pair[1]["kind"], pair[1]["title"]))
+    return [{**doc, "score": score} for score, doc in ranked[:limit]]
