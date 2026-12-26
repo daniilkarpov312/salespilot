@@ -281,3 +281,18 @@ def test_all_complex_service_stage_galleries_reference_existing_distinct_assets(
         assert stages, f"No stage illustrations configured for {service}"
         assert all("commons.wikimedia.org" in photo for photo, _caption in stages)
         assert all("Источник:" in caption and "Лицензия:" in caption for _photo, caption in stages)
+
+
+def test_comparison_cards_show_both_compared_treatment_options():
+    from app.bot.handlers.dentistry import _compare_stage_visuals
+
+    for topic in (
+        "Имплант или мост",
+        "Брекеты или элайнеры",
+        "Коронка или винир",
+        "Съёмный протез или импланты",
+    ):
+        visuals = _compare_stage_visuals(topic)
+        assert len(visuals) == 2
+        assert visuals[0][0] != visuals[1][0]
+        assert all("commons.wikimedia.org" in photo for photo, _caption in visuals)
