@@ -22,6 +22,7 @@ router = Router(name="dentistry")
 DENTAL_VISUALS = {
     "anatomy": ("Tooth Anatomy Part 1.png", "Анатомическая схема зуба · BruceBlaus", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "implant": ("Single tooth replacement.jpg", "Фотография импланта перед ортопедическим восстановлением · Coronation Dental Specialty Group", "https://creativecommons.org/licenses/by-sa/3.0/"),
+    "implant_parts": ("Implant parts.jpg", "Фотография компонентов импланта и абатмента · Michele Gardini", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "all_on_4": ("X Rays All on 4 and All on 6 Dental Implants Case.jpg", "Рентгеновский пример реабилитации All-on-4 и All-on-6 · Danjhon", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "full_arch": ("Types of Full Arch Dental Implants.png", "Схемы вариантов полной имплантационной реабилитации · MakaroniRoni", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "implant_overdenture": ("Implant supported overdenture.jpg", "Фотография протеза с опорой на импланты · Ian Furst", "https://creativecommons.org/licenses/by-sa/4.0/"),
@@ -208,7 +209,7 @@ def _service_stage_visuals(name: str) -> list[tuple[str, str]]:
         "Лечение корневых каналов": [
             ("anatomy", "Этап 1. Строение зуба"),
             ("root_canal", "Этап 2. Обработка корневых каналов — схема"),
-            ("dental_model", "Этап 3. Восстановление зуба — учебная модель"),
+            ("crown", "Этап 3. Восстановление зуба коронкой"),
         ],
         "Лечение пульпита": [
             ("anatomy", "Этап 1. Строение зуба"),
