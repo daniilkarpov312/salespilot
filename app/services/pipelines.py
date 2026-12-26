@@ -249,8 +249,8 @@ STAGE_REQUIREMENT_FIELDS = {
     "contact_person": "Контактное лицо",
     "next_step": "Следующий шаг",
     "proposal_sent_at": "Дата отправки предложения",
-    "client_phone": "Телефон клиента",
-    "client_email": "Email клиента",
+    "client_phone": "Телефон клиента (карточка клиента)",
+    "client_email": "Email клиента (карточка клиента)",
 }
 
 
