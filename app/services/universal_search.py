@@ -4,8 +4,9 @@ import difflib
 import re
 
 from app.services.dental_knowledge import (
-    COMPARE, GLOSSARY, MESSAGE_TEMPLATES, PROBLEMS, SALES, SALES_FLOW,
-    SCRIPTS, SERVICES, dental_item_text, search_dental_knowledge,
+    ALL_SERVICES, COMPARE, GLOSSARY, GLOSSARY_PATIENT, MESSAGE_TEMPLATES,
+    PROBLEMS, QUESTIONS, QUIZ, SALES, SALES_FLOW, SCRIPTS,
+    TRAINING_SCENARIOS, dental_item_text, search_dental_knowledge,
 )
 from app.services.sales_playbook import DETAILS, OBJECTIONS
 
@@ -85,17 +86,24 @@ def _flatten(value) -> str:
 def _documents() -> list[dict[str, str]]:
     docs: list[dict[str, str]] = []
     dental_groups = (
-        ("service", SERVICES), ("problem", PROBLEMS), ("glossary", GLOSSARY),
+        ("service", ALL_SERVICES), ("problem", PROBLEMS), ("glossary", GLOSSARY),
         ("script", SCRIPTS), ("compare", COMPARE), ("sale", SALES),
         ("salesflow", SALES_FLOW), ("template", MESSAGE_TEMPLATES),
     )
     for kind, catalog in dental_groups:
         for name, value in catalog.items():
+            if kind == "glossary":
+                patient_text = GLOSSARY_PATIENT.get(name, str(value))
+                body = f"📖 {name}\\n\\nТочное значение: {value}\\n\\nПростыми словами: {patient_text}"
+                searchable = f"{value} {patient_text}"
+            else:
+                body = dental_item_text(kind, name) if kind != "template" else str(value)
+                searchable = _flatten(value)
             docs.append({
                 "kind": "dental",
                 "title": name,
-                "body": dental_item_text(kind, name) if kind != "template" else str(value),
-                "search": _flatten(value),
+                "body": body,
+                "search": searchable,
                 "category": kind,
             })
     for key, item in OBJECTIONS.items():
@@ -112,6 +120,30 @@ def _documents() -> list[dict[str, str]]:
         )
         docs.append({"kind": "sales", "title": item.get("title", key), "body": body,
                      "search": _flatten(item) + " " + _flatten(details), "category": "objection"})
+    for title, scenario in TRAINING_SCENARIOS.items():
+        body = (
+            f"🎓 Тренировка менеджера · {title}\\n\\n"
+            f"Ситуация: {scenario['prompt']}\\n\\n"
+            f"Ключевые элементы ответа: {', '.join(scenario['keywords'])}\\n\\n"
+            f"Подсказка: {scenario['tip']}"
+        )
+        docs.append({"kind": "dental", "title": f"Тренировка · {title}", "body": body,
+                     "search": _flatten(scenario), "category": "training"})
+    for index, (question, options, correct, explanation) in enumerate(QUIZ, start=1):
+        body = (
+            f"📝 Самопроверка · вопрос {index}\\n\\n{question}\\n\\n"
+            f"Варианты: {', '.join(options)}\\n\\n"
+            f"Правильный ответ: {options[correct]}\\n\\n{explanation}"
+        )
+        docs.append({"kind": "dental", "title": question, "body": body,
+                     "search": _flatten((question, options, explanation)), "category": "quiz"})
+    docs.append({
+        "kind": "dental",
+        "title": "Вопросы для выявления потребности",
+        "body": "❓ Вопросы, которые менеджер может задать пациенту\\n\\n" + "\\n".join(QUESTIONS),
+        "search": _flatten(QUESTIONS),
+        "category": "questions",
+    })
     docs.append({
         "kind": "sales",
         "title": "Клиент не отвечает",
