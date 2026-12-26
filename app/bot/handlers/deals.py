@@ -294,7 +294,9 @@ async def cancel_deal_details(message: Message, state: FSMContext) -> None:
 async def back_from_deal_detail_fields(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
-\n\n@router.message(F.text == "📋 Список сделок")
+
+
+@router.message(F.text == "📋 Список сделок")
 async def deals_handler(message: Message) -> None:
     if message.from_user is None:
         return
