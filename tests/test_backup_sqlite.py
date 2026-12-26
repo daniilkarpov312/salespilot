@@ -58,3 +58,28 @@ def test_sqlite_backup_can_be_restored_and_used(tmp_path):
     with sqlite3.connect(restored) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("SELECT name FROM clients").fetchone()[0] == "ООО Ромашка"
+
+
+def test_sqlite_backup_defaults_to_folder_beside_database(tmp_path):
+    database_dir = tmp_path / "persistent"
+    database_dir.mkdir()
+    database = database_dir / "salespilot.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE sample (value TEXT)")
+        connection.execute("INSERT INTO sample (value) VALUES ('persistent')")
+    env = os.environ.copy()
+    env["DATABASE_URL"] = f"sqlite+aiosqlite:///{database}"
+    env.pop("BACKUP_DIR", None)
+    env["BACKUP_KEEP"] = "7"
+    result = subprocess.run(
+        [sys.executable, "scripts/backup_sqlite.py"],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    assert result.returncode == 0, result.stderr + result.stdout
+    backups = list((database_dir / "backups").glob("salespilot_*.sqlite3"))
+    assert len(backups) == 1
+    with sqlite3.connect(backups[0]) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
