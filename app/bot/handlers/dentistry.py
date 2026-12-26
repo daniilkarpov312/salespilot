@@ -115,6 +115,7 @@ async def dentistry_menu_callback(callback: CallbackQuery, state: FSMContext) ->
 }))
 async def dentistry_section(message: Message, state: FSMContext) -> None:
     text = message.text
+    await state.clear()
     if text in {"🔎 Поиск по стоматологии", "🔎 Найти по описанию"}:
         await state.set_state(DentistrySearch.query)
         await send_screen(
