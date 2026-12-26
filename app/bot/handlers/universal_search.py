@@ -108,7 +108,7 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
                 details.append(f"Комментарий: {client.comment}")
             results.append({
                 "kind": "client", "title": client.name,
-                "body": f"👤 Карточка клиента · #{client.id}\\n\\n" + "\\n".join(details),
+                "body": f"👤 Карточка клиента · #{client.id}\n\n" + "\n".join(details),
                 "score": score,
             })
 
@@ -119,10 +119,10 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
             results.append({
                 "kind": "deal", "title": deal.title,
                 "body": (
-                    f"💼 Сделка · #{deal.id}\\n\\nЭтап: {deal.stage}\\n"
-                    f"Сумма: {deal.amount_minor / 100:.2f} {deal.currency}\\n"
+                    f"💼 Сделка · #{deal.id}\n\nЭтап: {deal.stage}\n"
+                    f"Сумма: {deal.amount_minor / 100:.2f} {deal.currency}\n"
                     f"ID клиента: #{deal.client_id}"
-                    + (f"\\nПричина проигрыша: {deal.lost_reason}" if deal.lost_reason else "")
+                    + (f"\nПричина проигрыша: {deal.lost_reason}" if deal.lost_reason else "")
                 ),
                 "score": score,
             })
@@ -134,9 +134,9 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
             results.append({
                 "kind": "task", "title": task.title,
                 "body": (
-                    f"📅 Задача · #{task.id}\\n\\nСтатус: {task.status}\\n"
+                    f"📅 Задача · #{task.id}\n\nСтатус: {task.status}\n"
                     f"Срок: {task.due_at or 'не установлен'}"
-                    + (f"\\nID клиента: #{task.client_id}" if task.client_id else "")
+                    + (f"\nID клиента: #{task.client_id}" if task.client_id else "")
                 ),
                 "score": score,
             })
