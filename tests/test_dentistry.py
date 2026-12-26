@@ -81,7 +81,7 @@ async def test_dentistry_main_button_opens_dedicated_section(monkeypatch):
     state.clear.assert_awaited_once()
     send.assert_awaited_once()
     assert "СТОМАТОЛОГИЯ" in send.await_args.args[1]
-    assert "photo" not in send.await_args.kwargs
+    assert "commons.wikimedia.org" in send.await_args.kwargs["photo"]
     assert "Лицензия:" in send.await_args.kwargs["caption"]
     labels = [
         button.text
