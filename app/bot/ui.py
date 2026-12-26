@@ -45,7 +45,7 @@ STATEFUL_NAVIGATION_BUTTONS = {
 
 # One replaceable screen and the last section keyboard per private chat/user.
 _screen_messages: dict[int, int] = {}
-_screen_images: dict[int, int] = {}
+_screen_images: dict[int, list[int]] = {}
 _screen_reply_markups: dict[int, ReplyKeyboardMarkup] = {}
 
 
@@ -60,13 +60,14 @@ async def send_screen(message: Message, text: str, **kwargs):
     elif "reply_markup" not in kwargs:
         kwargs["reply_markup"] = _screen_reply_markups.setdefault(key, main_menu_keyboard())
     previous_id = _screen_messages.get(key)
-    previous_image_id = _screen_images.pop(key, None)
-    for message_id in (previous_id, previous_image_id):
-        if message_id is not None:
-            try:
-                await message.bot.delete_message(chat_id=message.chat.id, message_id=message_id)
-            except TelegramAPIError:
-                logger.debug("Could not remove previous screen %s", message_id, exc_info=True)
+    previous_image_ids = _screen_images.pop(key, [])
+    if isinstance(previous_image_ids, int):
+        previous_image_ids = [previous_image_ids]
+    for message_id in ([previous_id] if previous_id is not None else []) + previous_image_ids:
+        try:
+            await message.bot.delete_message(chat_id=message.chat.id, message_id=message_id)
+        except TelegramAPIError:
+            logger.debug("Could not remove previous screen %s", message_id, exc_info=True)
     sent = await message.answer(text, **kwargs)
     _screen_messages[key] = sent.message_id
     return sent
@@ -77,6 +78,7 @@ async def send_photo_screen(
     text: str,
     photo: str,
     caption: str,
+    extra_photos: list[tuple[str, str]] | None = None,
     **kwargs,
 ):
     """Replace the current screen with an image followed by its full text."""
@@ -90,13 +92,14 @@ async def send_photo_screen(
         kwargs["reply_markup"] = _screen_reply_markups.setdefault(key, main_menu_keyboard())
 
     previous_id = _screen_messages.get(key)
-    previous_image_id = _screen_images.pop(key, None)
-    for message_id in (previous_id, previous_image_id):
-        if message_id is not None:
-            try:
-                await message.bot.delete_message(chat_id=message.chat.id, message_id=message_id)
-            except TelegramAPIError:
-                logger.debug("Could not remove previous screen %s", message_id, exc_info=True)
+    previous_image_ids = _screen_images.pop(key, [])
+    if isinstance(previous_image_ids, int):
+        previous_image_ids = [previous_image_ids]
+    for message_id in ([previous_id] if previous_id is not None else []) + previous_image_ids:
+        try:
+            await message.bot.delete_message(chat_id=message.chat.id, message_id=message_id)
+        except TelegramAPIError:
+            logger.debug("Could not remove previous screen %s", message_id, exc_info=True)
 
     try:
         sent_photo = await message.answer_photo(photo=photo, caption=caption)
@@ -104,8 +107,16 @@ async def send_photo_screen(
         logger.warning("Could not send dentistry illustration", exc_info=True)
         return await send_screen(message, text, **kwargs)
 
+    image_ids = [sent_photo.message_id]
+    for extra_photo, extra_caption in extra_photos or []:
+        try:
+            sent_extra = await message.answer_photo(photo=extra_photo, caption=extra_caption)
+            image_ids.append(sent_extra.message_id)
+        except TelegramAPIError:
+            logger.warning("Could not send one of the dentistry stage illustrations", exc_info=True)
+
     sent_text = await message.answer(text, **kwargs)
-    _screen_images[key] = sent_photo.message_id
+    _screen_images[key] = image_ids
     _screen_messages[key] = sent_text.message_id
     return sent_text
 
