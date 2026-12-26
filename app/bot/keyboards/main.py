@@ -254,6 +254,12 @@ def deal_select_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
     return _keyboard(rows, "Выберите сделку")
 
 
+def deal_client_select_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
+    rows = [[f"👤 {name[:28]} · #{client_id}"] for client_id, name in items]
+    rows.append(["⬅️ К сделкам"])
+    return _keyboard(rows, "Выберите клиента для сделки")
+
+
 def deal_stage_keyboard(items: list[tuple[str, str]]) -> ReplyKeyboardMarkup:
     rows = [[f"➡️ {label} · {key}"] for key, label in items]
     rows.append(["⬅️ К выбору сделки"])
