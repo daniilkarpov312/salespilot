@@ -93,3 +93,39 @@ async def test_universal_search_detail_callback_opens_selected_result(monkeypatc
     send.assert_awaited_once()
     assert send.await_args.args[1] == body
     callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_universal_search_includes_only_records_returned_by_scoped_crm_services(monkeypatch):
+    from app.bot.handlers import universal_search
+
+    client = SimpleNamespace(
+        id=42, name="Алексей Петров", client_type="person", status="active",
+        company_name=None, contact_name=None, phone="+70000000000",
+        email=None, city="Екатеринбург", comment="Нужна консультация",
+    )
+    message = SimpleNamespace(text="Алексей", from_user=SimpleNamespace(id=777))
+    state = SimpleNamespace(update_data=AsyncMock(), set_state=AsyncMock())
+    class FakeSession:
+        async def __aenter__(self):
+            return SimpleNamespace()
+        async def __aexit__(self, *_args):
+            return None
+
+    monkeypatch.setattr(universal_search, "SessionFactory", lambda: FakeSession())
+    monkeypatch.setattr(universal_search, "search_knowledge", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(universal_search, "list_templates", AsyncMock(return_value=[]))
+    monkeypatch.setattr(universal_search, "list_clients", AsyncMock(return_value=[client]))
+    monkeypatch.setattr(universal_search, "list_deals", AsyncMock(return_value=[]))
+    monkeypatch.setattr(universal_search, "list_tasks", AsyncMock(return_value=[]))
+    send = AsyncMock()
+    monkeypatch.setattr(universal_search, "send_screen", send)
+
+    await universal_search.universal_search_query(message, state)
+
+    markup = send.await_args.kwargs["reply_markup"]
+    labels = [button.text for row in markup.inline_keyboard for button in row]
+    assert any("Алексей Петров" in label for label in labels)
+    stored = state.update_data.await_args.kwargs["search_results"]
+    assert stored[0]["kind"] == "client"
+    assert "Телефон: +70000000000" in stored[0]["body"]
