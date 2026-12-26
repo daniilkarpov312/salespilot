@@ -22,10 +22,17 @@ class UniversalSearchForm(StatesGroup):
     results = State()
 
 
+def _kind_icon(kind: str) -> str:
+    return {
+        "dental": "🦷", "sales": "🎯", "template": "✉️",
+        "client": "👤", "deal": "💼", "task": "📅",
+    }.get(kind, "🔎")
+
+
 def _results_keyboard(items: list[dict]) -> InlineKeyboardMarkup:
     rows = [
         [InlineKeyboardButton(
-            text=f"{ {'dental': '🦷', 'sales': '🎯', 'template': '✉️', 'client': '👤', 'deal': '💼', 'task': '📅'}.get(item['kind'], '🔎')} {item['title']}"[:60],
+            text=f"{_kind_icon(item['kind'])} {item['title']}"[:60],
             callback_data=f"universal_search:item:{index}",
         )]
         for index, item in enumerate(items)
