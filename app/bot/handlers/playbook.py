@@ -11,7 +11,10 @@ from aiogram.types import (
 
 from app.bot.keyboards.main import sales_menu_keyboard
 from app.bot.ui import send_screen
-from app.services.sales_playbook import find_objection, list_objections
+from app.services.sales_playbook import (
+    find_objection, list_objections, list_industry_packs,
+    list_industry_scenarios, get_industry_scenario,
+)
 
 router = Router(name="playbook")
 
@@ -144,3 +147,114 @@ async def objection_handler(message: Message) -> None:
         parse_mode="Markdown",
         reply_markup=_objection_detail_keyboard(),
     )
+
+
+def _industry_packs_keyboard() -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton(
+            text=f"{item['title']} · {item['count']} сценария",
+            callback_data=f"industry:pack:{item['key']}",
+        )]
+        for item in list_industry_packs()
+    ]
+    rows.append([InlineKeyboardButton(text="⬅️ К продажам", callback_data="industry:sales")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _industry_scenarios_keyboard(industry: str) -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton(
+            text=item["title"],
+            callback_data=f"industry:item:{industry}:{item['key']}",
+        )]
+        for item in list_industry_scenarios(industry)
+    ]
+    rows.append([InlineKeyboardButton(text="⬅️ К отраслям", callback_data="industry:list")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _industry_detail_keyboard(industry: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⬅️ К сценариям отрасли", callback_data=f"industry:pack:{industry}")],
+        [InlineKeyboardButton(text="⬅️ Ко всем отраслям", callback_data="industry:list")],
+    ])
+
+
+def _industry_scenario_text(item: dict[str, object]) -> str:
+    return (
+        f"🏭 **{item['industry_title']} · {item['title']}**\n\n"
+        f"**1. Как понять ситуацию**\n{item['diagnosis']}\n\n"
+        f"**2. Пример ответа**\n{item['response']}\n\n"
+        f"**3. Уточняющий вопрос**\n{item['question']}\n\n"
+        f"**4. Следующий шаг**\n{item['next_step']}\n\n"
+        f"**5. Что записать в CRM**\n{item['crm_action']}\n\n"
+        f"**Чего избегать**\n{item['avoid']}"
+    )
+
+
+@router.message(F.text == "🏭 Отраслевые сценарии")
+async def industry_playbook_handler(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(
+        message,
+        "🏭 Отраслевые сценарии продаж\\nВыбери сферу, чтобы открыть типовые ситуации и готовые фразы.",
+        reply_markup=_industry_packs_keyboard(),
+    )
+
+
+@router.callback_query(F.data == "industry:list")
+async def industry_list_callback(callback: CallbackQuery) -> None:
+    if callback.message is not None:
+        await send_screen(
+            callback.message,
+            "🏭 Выбери сферу продаж:",
+            reply_markup=_industry_packs_keyboard(),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("industry:pack:"))
+async def industry_pack_callback(callback: CallbackQuery) -> None:
+    industry = callback.data.rsplit(":", 1)[-1]
+    pack = next((item for item in list_industry_packs() if item["key"] == industry), None)
+    if pack is None:
+        await callback.answer("Не удалось найти отрасль.", show_alert=True)
+        return
+    if callback.message is not None:
+        await send_screen(
+            callback.message,
+            f"🏭 {pack['title']}\\nВыбери ситуацию клиента:",
+            reply_markup=_industry_scenarios_keyboard(industry),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("industry:item:"))
+async def industry_scenario_callback(callback: CallbackQuery) -> None:
+    parts = (callback.data or "").split(":")
+    if len(parts) != 4:
+        await callback.answer("Не удалось определить сценарий.", show_alert=True)
+        return
+    item = get_industry_scenario(parts[2], parts[3])
+    if item is None:
+        await callback.answer("Сценарий не найден.", show_alert=True)
+        return
+    if callback.message is not None:
+        await send_screen(
+            callback.message,
+            _industry_scenario_text(item),
+            parse_mode="Markdown",
+            reply_markup=_industry_detail_keyboard(parts[2]),
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "industry:sales")
+async def industry_sales_callback(callback: CallbackQuery) -> None:
+    if callback.message is not None:
+        await send_screen(
+            callback.message,
+            "🎯 Инструменты продаж",
+            reply_markup=sales_menu_keyboard(),
+        )
+    await callback.answer()
