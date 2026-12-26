@@ -142,6 +142,47 @@ def _item_keyboard(kind: str, index: int | None = None) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def _service_stage_visuals(name: str) -> list[tuple[str, str]]:
+    stages = {
+        "Имплантация": [
+            ("anatomy", "Этап 1. Анатомия и предварительное планирование"),
+            ("implant", "Этап 2. Установка импланта — учебная схема"),
+            ("dental_model", "Этап 3. Ортопедическое восстановление — учебная модель"),
+        ],
+        "All-on-4 / All-on-6": [
+            ("anatomy", "Этап 1. Оценка анатомии и планирование"),
+            ("implant", "Этап 2. Имплантационная опора — учебная схема"),
+            ("dental_model", "Этап 3. Восстановление зубного ряда — учебная модель"),
+        ],
+        "Костная пластика / НКР": [
+            ("anatomy", "Этап 1. Оценка области вмешательства"),
+            ("implant", "Этап 2. Учебная схема хирургического этапа"),
+        ],
+        "Синус-лифтинг": [
+            ("anatomy", "Этап 1. Анатомия верхней челюсти"),
+            ("implant", "Этап 2. Учебная схема хирургического этапа"),
+        ],
+        "Лечение корневых каналов": [
+            ("anatomy", "Этап 1. Строение зуба"),
+            ("root_canal", "Этап 2. Обработка корневых каналов — схема"),
+            ("dental_model", "Этап 3. Восстановление зуба — учебная модель"),
+        ],
+        "Лечение пульпита": [
+            ("anatomy", "Этап 1. Строение зуба"),
+            ("root_canal", "Этап 2. Лечение корневых каналов — схема"),
+            ("dental_model", "Этап 3. Восстановление зуба — учебная модель"),
+        ],
+    }
+    result = []
+    for visual_key, stage_title in stages.get(name, []):
+        filename, credit, license_url = DENTAL_VISUALS[visual_key]
+        photo_url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + quote(filename) + "?width=1100"
+        file_page = "https://commons.wikimedia.org/wiki/File:" + quote(filename.replace(" ", "_"))
+        caption = f"{stage_title}. {credit}. Лицензия: {license_url}. Источник: {file_page}. Учебная иллюстрация."
+        result.append((photo_url, caption))
+    return result
+
+
 def _service_detail_text(name: str, section: str) -> str:
     what, when, how, benefit, limits, ask = ALL_SERVICES[name]
     extra = SERVICE_EXTRA.get(name, ("", "", "", ""))
@@ -304,12 +345,18 @@ async def dentistry_service_detail_callback(callback: CallbackQuery, state: FSMC
         await callback.answer("Материал не найден.", show_alert=True)
         return
     if callback.message is not None:
-        photo, caption = _dental_visual("service", name)
+        stage_visuals = _service_stage_visuals(name) if section == "how" else []
+        if stage_visuals:
+            (photo, caption), *extra_photos = stage_visuals
+        else:
+            photo, caption = _dental_visual("service", name)
+            extra_photos = []
         await send_photo_screen(
             callback.message,
             _service_detail_text(name, section),
             photo=photo,
             caption=caption,
+            extra_photos=extra_photos,
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="⬅️ К карточке услуги", callback_data=f"dentistry:item:service:{index}")],
                 [InlineKeyboardButton(text="⬅️ К списку услуг", callback_data="dentistry:list:service")],
