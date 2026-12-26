@@ -6,7 +6,7 @@ Revises: 0008_pipeline_stage_requirements
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0009_organization_security_settings"
+revision = "0009_org_security_settings"
 down_revision = "0008_pipeline_stage_requirements"
 branch_labels = None
 depends_on = None
