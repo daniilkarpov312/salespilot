@@ -81,7 +81,7 @@ async def test_dentistry_main_button_opens_dedicated_section(monkeypatch):
     state.clear.assert_awaited_once()
     send.assert_awaited_once()
     assert "СТОМАТОЛОГИЯ" in send.await_args.args[1]
-    assert "commons.wikimedia.org" in send.await_args.kwargs["photo"]
+    assert "photo" not in send.await_args.kwargs
     assert "Лицензия:" in send.await_args.kwargs["caption"]
     labels = [
         button.text
@@ -147,7 +147,7 @@ async def test_manager_tools_have_clear_return_to_dentistry(monkeypatch):
     message = SimpleNamespace(text="🧑‍💼 Помощь менеджеру")
     state = SimpleNamespace(clear=AsyncMock())
     send = AsyncMock()
-    monkeypatch.setattr(dentistry, "send_photo_screen", send)
+    monkeypatch.setattr(dentistry, "send_screen", send)
 
     await dentistry.dentistry_manager_tools(message, state)
 
@@ -170,11 +170,11 @@ def test_dental_visuals_choose_relevant_illustrations_and_include_credits():
     caries_url, caries_caption = _dental_visual("service", "Лечение кариеса")
     term_url, term_caption = _dental_visual("glossary", "Эмаль")
 
-    assert "Dental-implant-illustration.jpg" in implant_url
-    assert "Dental%20decay.jpg" in caries_url
-    assert "Basic%20anatomy%20tooth.jpg" in term_url
-    assert "Alexmit art" in implant_caption
-    assert "Shaimaa Abdellatif" in caries_caption
+    assert "Single%20tooth%20replacement.jpg" in implant_url
+    assert "Dental%20Caries%20.jpg" in caries_url
+    assert "Tooth%20Smile.jpg" in term_url
+    assert "Coronation Dental Specialty Group" in implant_caption
+    assert "Ickyvickywiki" in caries_caption
     assert "Источник:" in term_caption
 
 
@@ -196,7 +196,7 @@ async def test_dentistry_item_sends_image_with_full_knowledge_card(monkeypatch):
     state.clear.assert_awaited_once()
     send.assert_awaited_once()
     assert "Что это" in send.await_args.args[1]
-    assert "Dental-implant-illustration.jpg" in send.await_args.kwargs["photo"]
+    assert "Single%20tooth%20replacement.jpg" in send.await_args.kwargs["photo"]
     assert "Назад" in str(send.await_args.kwargs["reply_markup"])
     callback.answer.assert_awaited_once()
 
@@ -241,10 +241,26 @@ def test_implant_sinus_lift_and_bone_graft_use_distinct_visual_assets():
     bone, _ = _dental_visual("service", "Костная пластика / НКР")
 
     assert len({implant, sinus, bone}) == 3
-    assert "Dental-implant-illustration.jpg" in implant
+    assert "Single%20tooth%20replacement.jpg" in implant
     assert "Sinus%20lift.jpg" in sinus
     assert "Blausen%200096%20BoneGraft.png" in bone
 
     sinus_stages = _service_stage_visuals("Синус-лифтинг")
     assert len(sinus_stages) == 3
     assert len({photo for photo, _caption in sinus_stages}) == 3
+
+
+def test_all_clinical_catalog_items_have_topic_specific_images():
+    from app.bot.handlers.dentistry import CATALOGS, DENTAL_IMAGE_BY_ITEM
+
+    for kind in ("service", "problem", "glossary", "compare", "script"):
+        missing = [name for name in CATALOGS[kind] if name not in DENTAL_IMAGE_BY_ITEM]
+        assert not missing, f"Missing topic-specific images for {kind}: {missing}"
+
+
+def test_sales_and_training_screens_do_not_attach_unrelated_clinical_photos():
+    from app.bot.handlers import dentistry
+
+    assert "sale" not in dentistry.DENTAL_IMAGE_BY_KIND
+    assert "salesflow" not in dentistry.DENTAL_IMAGE_BY_KIND
+    assert "template" not in dentistry.DENTAL_IMAGE_BY_KIND
