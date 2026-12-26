@@ -231,3 +231,20 @@ def test_complex_dental_services_have_ordered_educational_stage_images():
     assert "Этап 2" in stages[1][1]
     assert "Этап 3" in stages[2][1]
     assert all("commons.wikimedia.org" in photo for photo, _caption in stages)
+
+
+def test_implant_sinus_lift_and_bone_graft_use_distinct_visual_assets():
+    from app.bot.handlers.dentistry import _dental_visual, _service_stage_visuals
+
+    implant, _ = _dental_visual("service", "Имплантация")
+    sinus, _ = _dental_visual("service", "Синус-лифтинг")
+    bone, _ = _dental_visual("service", "Костная пластика / НКР")
+
+    assert len({implant, sinus, bone}) == 3
+    assert "Dental-implant-illustration.jpg" in implant
+    assert "Sinus%20lift.jpg" in sinus
+    assert "Blausen%200096%20BoneGraft.png" in bone
+
+    sinus_stages = _service_stage_visuals("Синус-лифтинг")
+    assert len(sinus_stages) == 3
+    assert len({photo for photo, _caption in sinus_stages}) == 3
