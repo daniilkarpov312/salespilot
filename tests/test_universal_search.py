@@ -14,7 +14,9 @@ from app.services.universal_search import search_knowledge
         ("пульпит", "Пульпит"),
         ("дорого", "«Дорого»"),
         ("я подумаю", "«Я подумаю»"),
+        ("клиент думает", "«Я подумаю»"),
         ("как объяснить коронку", "Коронка"),
+        ("клиент не отвечает", "Клиент не отвечает"),
     ],
 )
 def test_universal_search_finds_reference_material_and_common_typos(query, expected_title):
