@@ -325,3 +325,32 @@ def test_client_list_keyboard_exposes_add_client_action():
     add_button = next(button for button in buttons if button.text == "➕ Добавить клиента")
     assert add_button.callback_data == "client:add:0"
     assert _parse_client_callback(add_button.callback_data) == ("add", 0, None)
+
+
+@pytest.mark.asyncio
+async def test_clicking_add_client_button_starts_client_name_form(monkeypatch):
+    from app.bot.handlers import crm
+    from app.bot.handlers.crm import ClientForm
+
+    callback_message = SimpleNamespace()
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=12345),
+        data="client:add:0",
+        message=callback_message,
+        answer=AsyncMock(),
+    )
+    state = SimpleNamespace(clear=AsyncMock(), set_state=AsyncMock())
+    send = AsyncMock()
+    monkeypatch.setattr(crm, "send_screen", send)
+
+    await crm.client_card_actions(callback, state)
+
+    state.clear.assert_awaited_once()
+    state.set_state.assert_awaited_once_with(ClientForm.name)
+    callback.answer.assert_awaited_once()
+    send.assert_awaited_once()
+    assert send.await_args.args[0] is callback_message
+    assert "Как зовут клиента?" in send.await_args.args[1]
+    markup = send.await_args.kwargs["reply_markup"]
+    labels = [button.text for row in markup.keyboard for button in row]
+    assert "🏢 Добавить компанию" in labels
