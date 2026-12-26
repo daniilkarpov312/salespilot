@@ -168,3 +168,20 @@ async def test_universal_search_accepts_plain_text_without_opening_search_button
     monkeypatch.setattr(universal_search, "universal_search_query", AsyncMock())
     await universal_search.universal_search_any_text(message, state)
     universal_search.universal_search_query.assert_awaited_once_with(message, state)
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_title"),
+    [
+        ("комиссия агента", "Недвижимость: «Зачем платить комиссию?»"),
+        ("отсрочка платежа", "B2B и поставки: «Нужна отсрочка платежа»"),
+        ("внедрение услуги", "Услуги: «Нет времени на внедрение»"),
+        ("срок доставки", "Розница и e-commerce: «Доставка слишком долгая»"),
+    ],
+)
+def test_universal_search_includes_industry_specific_scenarios(query, expected_title):
+    results = search_knowledge(query, limit=12)
+    item = next((result for result in results if result["title"] == expected_title), None)
+    assert item is not None
+    assert "Следующий шаг" in item["body"]
+    assert len(item["body"]) > 150
