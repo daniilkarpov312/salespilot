@@ -136,7 +136,7 @@ def _item_keyboard(kind: str, index: int | None = None) -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="⚠️ Противопоказания и ограничения", callback_data=f"dentistry:detail:{kind}:{index}:contra")],
         ])
     rows.extend([
-        [InlineKeyboardButton(text="⬅️ К списку", callback_data=f"dentistry:list:{kind}")],
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data=f"dentistry:list:{kind}")],
         [InlineKeyboardButton(text="🦷 В меню стоматологии", callback_data="dentistry:menu")],
     ])
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -358,7 +358,7 @@ async def dentistry_service_detail_callback(callback: CallbackQuery, state: FSMC
             caption=caption,
             extra_photos=extra_photos,
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="⬅️ К карточке услуги", callback_data=f"dentistry:item:service:{index}")],
+                [InlineKeyboardButton(text="⬅️ Назад к карточке услуги", callback_data=f"dentistry:item:service:{index}")],
                 [InlineKeyboardButton(text="⬅️ К списку услуг", callback_data="dentistry:list:service")],
             ]),
         )
