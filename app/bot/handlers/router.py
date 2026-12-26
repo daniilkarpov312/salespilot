@@ -15,12 +15,14 @@ from app.bot.handlers.start import router as start_router
 from app.bot.handlers.tasks import router as tasks_router
 from app.bot.handlers.targets import router as targets_router
 from app.bot.handlers.team import router as team_router
+from app.bot.handlers.universal_search import router as universal_search_router
 from app.bot.handlers.templates import router as templates_router
 
 root_router = Router()
 root_router.include_router(start_router)
 root_router.include_router(help_router)
 root_router.include_router(menus_router)
+root_router.include_router(universal_search_router)
 root_router.include_router(dentistry_router)
 root_router.include_router(playbook_router)
 root_router.include_router(organizations_router)
