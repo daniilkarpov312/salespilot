@@ -180,7 +180,7 @@ async def test_universal_search_accepts_plain_text_without_opening_search_button
     ],
 )
 def test_universal_search_includes_industry_specific_scenarios(query, expected_title):
-    results = search_knowledge(query, limit=12)
+    results = search_knowledge(query, limit=8)
     item = next((result for result in results if result["title"] == expected_title), None)
     assert item is not None
     assert "Следующий шаг" in item["body"]
