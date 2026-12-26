@@ -82,3 +82,17 @@ async def test_owner_security_settings_control_admin_invites_and_member_exports(
         assert {event.actor_user_id for event in events}
 
     await engine.dispose()
+
+
+def test_organization_security_controls_are_owner_menu_only_and_button_driven():
+    from app.bot.keyboards.main import organization_menu_keyboard, organization_security_keyboard
+
+    owner_menu = [button.text for row in organization_menu_keyboard(is_owner=True).keyboard for button in row]
+    member_menu = [button.text for row in organization_menu_keyboard(is_owner=False).keyboard for button in row]
+    security_menu = [button.text for row in organization_security_keyboard().keyboard for button in row]
+
+    assert "🔐 Безопасность" in owner_menu
+    assert "🔐 Безопасность" not in member_menu
+    assert "🔁 Приглашения администраторам" in security_menu
+    assert "🔁 Экспорт клиентской базы" in security_menu
+    assert "⬅️ В организацию" in security_menu
