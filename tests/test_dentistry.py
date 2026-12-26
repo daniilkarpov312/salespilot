@@ -160,7 +160,7 @@ async def test_manager_tools_have_clear_return_to_dentistry(monkeypatch):
     assert "⚖️ Сравнение методов" in labels
     assert "🎓 Обучение менеджера" in labels
     assert "⬅️ К стоматологии" in labels
-    assert "commons.wikimedia.org" in send.await_args.kwargs["photo"]
+    assert "photo" not in send.await_args.kwargs
 
 
 def test_dental_visuals_choose_relevant_illustrations_and_include_credits():
