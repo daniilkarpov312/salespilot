@@ -46,7 +46,7 @@ DENTAL_VISUALS = {
     "inlay": ("Inlay dental modification.png", "Иллюстрация зубной вкладки · Emmashavrick", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "wisdom_xray": ("Dental X-rays.JPG", "Рентгеновский снимок ретинированных зубов мудрости · Dmitry G · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
     "extraction": ("DentalSurgicalExtraction.jpg", "Фотография хирургического удаления зуба · National Institute of Dental and Craniofacial Research · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
-    "periodontitis": ("Healthy gum, gingivitis and periodontitis around a lower front tooth.svg", "Сравнительная схема здоровой десны, гингивита и периодонтита · Wikimedia Commons", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "periodontitis": ("Healthy gum, gingivitis and periodontitis around a lower front tooth (ru).svg", "Сравнительная схема здоровой десны, гингивита и пародонтита на русском языке · Khalid Aletaibi", "https://creativecommons.org/licenses/by/4.0/"),
     "enamel": ("Tooth Smile.jpg", "Изображение эмали зуба под микроскопом · Pathologist without beard", "https://creativecommons.org/licenses/by/4.0/"),
     "consultation": ("Visita odontoiatrica.jpg", "Фотография стоматологического осмотра · Conor Lawless", "https://creativecommons.org/licenses/by/2.0/"),
     "frenectomy": ("Lingual Frenectomy - Before and After.jpg", "Фото пластики уздечки языка до и после · Seattlegg", "https://creativecommons.org/licenses/by-sa/4.0/"),
