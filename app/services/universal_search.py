@@ -11,7 +11,7 @@ from app.services.sales_playbook import DETAILS, OBJECTIONS
 
 
 def _normalize(value: str) -> str:
-    return re.sub(r"\\s+", " ", str(value).lower().replace("ё", "е")).strip()
+    return re.sub(r"\s+", " ", str(value).lower().replace("ё", "е")).strip()
 
 
 def _tokens(value: str) -> list[str]:
@@ -75,13 +75,13 @@ def _documents() -> list[dict[str, str]]:
     for key, item in OBJECTIONS.items():
         details = DETAILS.get(key, {})
         body = (
-            f"🛡 {item.get('title', key)}\\n\\n"
-            f"Как понять причину: {details.get('diagnosis', '')}\\n\\n"
-            f"Ответ: {item.get('response', '')}\\n\\n"
-            f"Пример фразы: {details.get('script', '')}\\n\\n"
-            f"Уточняющий вопрос: {item.get('question', '')}\\n\\n"
-            f"Следующий шаг: {item.get('next_step', '')}\\n\\n"
-            f"Что зафиксировать в CRM: {details.get('crm_action', '')}\\n\\n"
+            f"🛡 {item.get('title', key)}\n\n"
+            f"Как понять причину: {details.get('diagnosis', '')}\n\n"
+            f"Ответ: {item.get('response', '')}\n\n"
+            f"Пример фразы: {details.get('script', '')}\n\n"
+            f"Уточняющий вопрос: {item.get('question', '')}\n\n"
+            f"Следующий шаг: {item.get('next_step', '')}\n\n"
+            f"Что зафиксировать в CRM: {details.get('crm_action', '')}\n\n"
             f"Чего избегать: {item.get('avoid', '')}"
         )
         docs.append({"kind": "sales", "title": item.get("title", key), "body": body,
@@ -89,7 +89,7 @@ def _documents() -> list[dict[str, str]]:
     # Import lazily to keep the service layer independent during application startup.
     from app.bot.handlers.menus import TECHNIQUES
     for title, (description, steps, example, caution) in TECHNIQUES.items():
-        body = "\\n".join([description, *[f"{a}: {b}" for a, b in steps], example, caution])
+        body = "\n".join([description, *[f"{a}: {b}" for a, b in steps], example, caution])
         docs.append({"kind": "sales", "title": title, "body": body,
                      "search": body, "category": "technique"})
     return docs
