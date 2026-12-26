@@ -196,10 +196,10 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
     previous_stage = deal.stage
     deal.stage = stage
     deal.lost_reason = clean_lost_reason if stage == "lost" else None
-    if stage == "won":
-        if previous_stage != "won" or deal.closed_at is None:
+    if stage in {"won", "lost"}:
+        if previous_stage != stage or deal.closed_at is None:
             deal.closed_at = datetime.now(timezone.utc)
-    elif previous_stage == "won":
+    elif previous_stage in {"won", "lost"}:
         deal.closed_at = None
     session.add(Activity(
         organization_id=membership.organization_id,
