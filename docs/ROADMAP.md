@@ -17,7 +17,7 @@
 - [x] Archive and restore clients
 - [x] Transfer clients with active deals and open tasks while preserving closed-deal ownership
 - [x] Create and list deals linked to clients
-- [x] Organization-specific configurable pipeline stages and safe stage reordering
+- [x] Multiple independent pipelines per workspace, each with its own configurable stages, safe stage reordering, linked deals and pipeline-scoped analytics
 - [x] Update deal stage and require lost reason
 - [x] Track successful deal close timestamps
 - [x] Create, list, edit and complete tasks with editable deadlines and bounded daily/weekly/monthly recurrence
@@ -46,7 +46,7 @@
 
 ## Post-pilot enhancements (not blockers for an initial pilot)
 - [ ] Import mapping presets and saved column profiles (manual field mapping is implemented)
-- [ ] Multiple pipelines and required fields per stage (single pipeline per organization with stage reordering is implemented)
+- [ ] Required fields and validation rules per pipeline stage (multiple independent pipelines with separate stages, deals and analytics are implemented)
 - [ ] Further audit coverage and organization security settings (client/deal/task/team-target row-level audit visibility is implemented)
 - [ ] More advanced time-based conversion analytics and team-level reports (stage funnel and individual/team monthly targets are implemented)
 - [ ] Expanded industry-specific objection handling and sales helper library
