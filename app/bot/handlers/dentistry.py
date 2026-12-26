@@ -525,8 +525,6 @@ async def dentistry_training_answer(message: Message, state: FSMContext) -> None
         f"💡 Подсказка: {scenario['tip']}\n\n"
         "Оценка автоматическая и приблизительная: она проверяет отдельные слова, а не клиническую правильность или качество общения.",
         reply_markup=dentistry_menu_keyboard(),
-        photo=photo,
-        caption=caption,
     )
 
 
