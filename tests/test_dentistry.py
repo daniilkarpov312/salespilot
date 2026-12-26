@@ -28,6 +28,7 @@ def test_dental_service_card_is_detailed_and_has_clinical_boundary():
     assert "Что это" in text
     assert "Как проходит" in text
     assert "Частые опасения" in text
+    assert "Как объяснить пациенту простыми словами" in text
     assert "Что спросить" in text
     assert "план лечения определяет врач" in text
     assert "цены в справочнике не приводятся" in text.lower()
@@ -45,6 +46,7 @@ def test_dental_glossary_and_comparisons_are_searchable():
     glossary = dental_item_text("glossary", "Абатмент")
     compare = dental_item_text("compare", "Имплант или мост")
     assert "Соединительный элемент" in glossary
+    assert "Простыми словами:" in glossary
     assert "Решение принимает врач" in compare
     assert search_dental_knowledge("абатмент")[0][0:2] == ("glossary", "Абатмент")
 
