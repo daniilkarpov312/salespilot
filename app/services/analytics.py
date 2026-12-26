@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Client, Deal, Pipeline, Task
+from app.database.models import Client, Deal, Pipeline, Task, User
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
