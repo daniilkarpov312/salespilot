@@ -235,7 +235,7 @@ async def get_team_sales_report(
     scope = await _analytics_deal_scope(session, telegram_id, pipeline_id)
     if scope is None:
         return None
-    _user, _membership, organization, filters = scope
+    _user, _membership, _organization, filters = scope
     start, end, _month_starts = _month_window(months)
     result = await session.execute(
         select(
