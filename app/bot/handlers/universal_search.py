@@ -8,8 +8,11 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from app.bot.keyboards.main import main_menu_keyboard
 from app.bot.ui import send_screen
 from app.database.session import SessionFactory
+from app.services.clients import list_clients
+from app.services.deals import list_deals
+from app.services.tasks import list_tasks
 from app.services.templates import list_templates
-from app.services.universal_search import search_knowledge
+from app.services.universal_search import rank_text, search_knowledge
 
 router = Router(name="universal_search")
 
@@ -22,7 +25,7 @@ class UniversalSearchForm(StatesGroup):
 def _results_keyboard(items: list[dict]) -> InlineKeyboardMarkup:
     rows = [
         [InlineKeyboardButton(
-            text=f"{'🦷' if item['kind'] == 'dental' else '🎯'} {item['title']}"[:60],
+            text=f"{ {'dental': '🦷', 'sales': '🎯', 'template': '✉️', 'client': '👤', 'deal': '💼', 'task': '📅'}.get(item['kind'], '🔎')} {item['title']}"[:60],
             callback_data=f"universal_search:item:{index}",
         )]
         for index, item in enumerate(items)
@@ -62,18 +65,12 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
     # Include organization templates only through the existing permission-scoped service.
     async with SessionFactory() as session:
         templates = await list_templates(session, message.from_user.id)
-    import difflib
-    normalized = query.lower().replace("ё", "е")
+        clients = await list_clients(session, message.from_user.id, limit=100)
+        deals = await list_deals(session, message.from_user.id, limit=100)
+        tasks = await list_tasks(session, message.from_user.id, limit=100)
+
     for template in templates:
-        haystack = f"{template.title} {template.body}".lower().replace("ё", "е")
-        words = [word for word in normalized.split() if len(word) > 2]
-        score = 20 if normalized in haystack else 0
-        for word in words:
-            if word in haystack:
-                score += 8
-            elif any(difflib.SequenceMatcher(None, word, candidate).ratio() >= 0.8
-                     for candidate in haystack.split() if abs(len(candidate) - len(word)) <= 2):
-                score += 5
+        score = rank_text(query, template.title, template.body)
         if score:
             results.append({
                 "kind": "template",
@@ -81,6 +78,67 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
                 "body": template.body,
                 "score": score,
                 "template_id": str(template.id),
+            })
+
+    # These service functions enforce the active workspace and own/all visibility
+    # permissions before any CRM record is considered by the global search.
+    for client in clients:
+        searchable = " ".join(str(value or "") for value in (
+            client.name, client.phone, client.email, client.company_name,
+            client.contact_name, client.tax_id, client.industry, client.source,
+            client.city, client.comment, client.status,
+        ))
+        score = rank_text(query, client.name, searchable)
+        if score:
+            details = [
+                f"Тип: {'Компания' if client.client_type == 'company' else 'Частное лицо'}",
+                f"Статус: {client.status}",
+            ]
+            if client.company_name:
+                details.append(f"Компания: {client.company_name}")
+            if client.contact_name:
+                details.append(f"Контактное лицо: {client.contact_name}")
+            if client.phone:
+                details.append(f"Телефон: {client.phone}")
+            if client.email:
+                details.append(f"Email: {client.email}")
+            if client.city:
+                details.append(f"Город: {client.city}")
+            if client.comment:
+                details.append(f"Комментарий: {client.comment}")
+            results.append({
+                "kind": "client", "title": client.name,
+                "body": f"👤 Карточка клиента · #{client.id}\\n\\n" + "\\n".join(details),
+                "score": score,
+            })
+
+    for deal in deals:
+        searchable = f"{deal.title} {deal.stage} {deal.lost_reason or ''} {deal.client_id}"
+        score = rank_text(query, deal.title, searchable)
+        if score:
+            results.append({
+                "kind": "deal", "title": deal.title,
+                "body": (
+                    f"💼 Сделка · #{deal.id}\\n\\nЭтап: {deal.stage}\\n"
+                    f"Сумма: {deal.amount_minor / 100:.2f} {deal.currency}\\n"
+                    f"ID клиента: #{deal.client_id}"
+                    + (f"\\nПричина проигрыша: {deal.lost_reason}" if deal.lost_reason else "")
+                ),
+                "score": score,
+            })
+
+    for task in tasks:
+        searchable = f"{task.title} {task.status} {task.client_id or ''} {task.due_at or ''}"
+        score = rank_text(query, task.title, searchable)
+        if score:
+            results.append({
+                "kind": "task", "title": task.title,
+                "body": (
+                    f"📅 Задача · #{task.id}\\n\\nСтатус: {task.status}\\n"
+                    f"Срок: {task.due_at or 'не установлен'}"
+                    + (f"\\nID клиента: #{task.client_id}" if task.client_id else "")
+                ),
+                "score": score,
             })
     results.sort(key=lambda item: int(item.get("score", 0)), reverse=True)
     results = results[:8]
