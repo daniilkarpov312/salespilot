@@ -8,6 +8,12 @@ from app.database.models import Activity, Client, Deal, Invitation, Membership, 
 from app.services.permissions import has_permission
 
 
+ORGANIZATION_SECURITY_DEFAULTS = {
+    "admin_invites": True,
+    "member_exports": True,
+}
+
+
 async def get_active_membership(session: AsyncSession, telegram_id: int):
     result = await session.execute(
         select(User, Membership, Organization)
@@ -101,6 +107,48 @@ async def create_organization(session: AsyncSession, telegram_id: int, name: str
     return organization
 
 
+async def get_organization_security_settings(session: AsyncSession, telegram_id: int) -> dict[str, bool]:
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
+        raise ValueError("Сначала открой главное меню.")
+    _user, membership, organization = context
+    if membership.role != "owner":
+        raise PermissionError("Настраивать безопасность рабочего пространства может только владелец.")
+    return {
+        **ORGANIZATION_SECURITY_DEFAULTS,
+        **(organization.security_settings or {}),
+    }
+
+
+async def update_organization_security_setting(
+    session: AsyncSession, telegram_id: int, key: str, enabled: bool
+) -> dict[str, bool]:
+    if key not in ORGANIZATION_SECURITY_DEFAULTS or not isinstance(enabled, bool):
+        raise ValueError("Неизвестная настройка безопасности.")
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
+        raise ValueError("Сначала открой главное меню.")
+    user, membership, organization = context
+    if membership.role != "owner":
+        raise PermissionError("Менять настройки безопасности может только владелец.")
+    settings = {
+        **ORGANIZATION_SECURITY_DEFAULTS,
+        **(organization.security_settings or {}),
+    }
+    previous = settings[key]
+    settings[key] = enabled
+    organization.security_settings = settings
+    if previous != enabled:
+        session.add(Activity(
+            organization_id=organization.id,
+            actor_user_id=user.id,
+            action="organization.security_setting_changed",
+            details=f"Настройка {key}: {'включена' if enabled else 'выключена'}",
+        ))
+        await session.commit()
+    return settings
+
+
 async def list_user_organizations(session: AsyncSession, telegram_id: int):
     result = await session.execute(
         select(Organization, Membership, User.active_organization_id)
@@ -136,6 +184,9 @@ async def create_invitation(session: AsyncSession, telegram_id: int, role: str =
     user, membership, organization = context
     if not has_permission(membership, "team.manage"):
         raise PermissionError("У тебя нет права приглашать сотрудников.")
+    security = {**ORGANIZATION_SECURITY_DEFAULTS, **(organization.security_settings or {})}
+    if membership.role != "owner" and not security["admin_invites"]:
+        raise PermissionError("Владелец отключил возможность приглашать сотрудников администраторам.")
     allowed_roles = {"manager", "observer"} if membership.role != "owner" else {"admin", "manager", "observer"}
     if role not in allowed_roles:
         raise ValueError("Недопустимая роль для приглашения.")
@@ -372,6 +423,14 @@ async def accept_invitation(session: AsyncSession, telegram_user, token: str):
         invitation.is_active = False
         await session.commit()
         raise ValueError("Приглашение недействительно: эту роль может приглашать только владелец.")
+    organization = (await session.execute(
+        select(Organization).where(Organization.id == invitation.organization_id)
+    )).scalar_one()
+    security = {**ORGANIZATION_SECURITY_DEFAULTS, **(organization.security_settings or {})}
+    if inviter_membership.role != "owner" and not security["admin_invites"]:
+        invitation.is_active = False
+        await session.commit()
+        raise ValueError("Приглашение недействительно: владелец отключил приглашения от администраторов.")
     user = (await session.execute(
         select(User).where(User.telegram_id == telegram_user.id)
     )).scalar_one_or_none()
@@ -406,9 +465,6 @@ async def accept_invitation(session: AsyncSession, telegram_user, token: str):
         membership.role = invitation.role
         # A reactivated member must receive only the invited role defaults.
         membership.permissions = {}
-    organization = (await session.execute(
-        select(Organization).where(Organization.id == invitation.organization_id)
-    )).scalar_one()
     user.active_organization_id = organization.id
     invitation.accepted_by_user_id = user.id
     invitation.accepted_at = datetime.now(timezone.utc)
