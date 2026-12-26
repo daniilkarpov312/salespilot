@@ -99,7 +99,7 @@ async def choose_pipeline_for_new_deal(message: Message, state: FSMContext) -> N
 @router.message(NewDealForm.client_id, F.text.startswith("👤 "))
 async def new_deal_client_handler(message: Message, state: FSMContext) -> None:
     import re
-    match = re.search(r"#(\\d+)$", message.text or "")
+    match = re.search(r"#(\d+)$", message.text or "")
     if not match or message.from_user is None:
         await send_screen(message, "Выбери клиента из списка кнопками.")
         return
@@ -113,7 +113,7 @@ async def new_deal_client_handler(message: Message, state: FSMContext) -> None:
         return
     await state.update_data(client_id=client_id, client_name=selected.name)
     await state.set_state(NewDealForm.title)
-    await send_screen(message, f"Клиент: {selected.name}\\nТеперь введи название сделки.")
+    await send_screen(message, f"Клиент: {selected.name}\nТеперь введи название сделки.")
 
 
 @router.message(NewDealForm.client_id, F.text == "⬅️ К сделкам")
