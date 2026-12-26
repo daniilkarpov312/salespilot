@@ -359,3 +359,10 @@ async def test_clicking_add_client_button_starts_client_name_form(monkeypatch):
 def test_dentistry_menu_has_back_button():
     rows = [[button.text for button in row] for row in dentistry_menu_keyboard().keyboard]
     assert rows[-1] == ["⬅️ Главное меню"]
+
+
+def test_main_menu_exposes_dentistry_and_universal_search():
+    labels = [button.text for row in main_menu_keyboard().keyboard for button in row]
+    assert "🦷 Стоматология" in labels
+    assert "🔎 Умный поиск" in labels
+    assert "🔎 Умный поиск" in NAVIGATION_BUTTONS
