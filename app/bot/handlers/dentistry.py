@@ -252,7 +252,7 @@ async def dentistry_training_answer(message: Message, state: FSMContext) -> None
 async def dentistry_quiz_callback(callback: CallbackQuery, state: FSMContext) -> None:
     try:
         index = int(callback.data.rsplit(":", 1)[-1])
-        question, options, correct, explanation = QUIZ[index]
+        question, options, _correct, _explanation = QUIZ[index]
     except (ValueError, IndexError):
         await callback.answer("Вопрос не найден.", show_alert=True)
         return
@@ -282,8 +282,7 @@ async def dentistry_quiz_answer_callback(callback: CallbackQuery, state: FSMCont
     parts = callback.data.split(":")
     try:
         index, answer_index = int(parts[-2]), int(parts[-1])
-        question, options, correct, explanation = QUIZ[index]
-        selected = options[answer_index]
+        _question, options, correct, explanation = QUIZ[index]
     except (ValueError, IndexError):
         await callback.answer("Ответ не найден.", show_alert=True)
         return
