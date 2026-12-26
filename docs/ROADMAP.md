@@ -48,7 +48,7 @@
 
 ## Post-pilot enhancements (not blockers for an initial pilot)
 - [x] Import mapping presets and saved column profiles with organization scoping, role-checked management and safe handling of ambiguous matches
-- [ ] Required fields and validation rules per pipeline stage (multiple independent pipelines with separate stages, deals and analytics are implemented)
+- [x] Per-pipeline required fields before stage transitions, with owner/admin button-based configuration, manager-friendly deal detail editing, client-card phone/email checks and audit events
 - [ ] Further audit coverage and organization security settings (client/deal/task/team-target row-level audit visibility is implemented)
 - [ ] More advanced time-based conversion analytics and team-level reports (stage funnel and individual/team monthly targets are implemented)
 - [ ] Expanded industry-specific objection handling and sales helper library
