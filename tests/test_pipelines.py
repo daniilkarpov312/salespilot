@@ -60,3 +60,16 @@ async def test_custom_pipeline_stages_and_used_stage_protection():
             await remove_pipeline_stage(session, telegram_user.id, "won")
 
     await engine.dispose()
+
+
+def test_new_deal_client_picker_uses_clear_names_and_ids():
+    from app.bot.keyboards.main import deal_client_select_keyboard
+
+    markup = deal_client_select_keyboard([(17, "ООО Ромашка"), (18, "Иван Петров")])
+    labels = [button.text for row in markup.keyboard for button in row]
+
+    assert labels == [
+        "👤 ООО Ромашка · #17",
+        "👤 Иван Петров · #18",
+        "⬅️ К сделкам",
+    ]
