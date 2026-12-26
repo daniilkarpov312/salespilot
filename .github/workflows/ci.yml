@@ -90,6 +90,12 @@ jobs:
           assert {"timezone", "daily_digest_enabled", "daily_digest_time"} <= user_columns
           connection.close()
           PY
+      - name: Verify runtime healthcheck
+        env:
+          DATABASE_URL: sqlite+aiosqlite:///./ci_health.db
+        run: |
+          alembic upgrade head
+          python scripts/healthcheck.py
       - name: Verify PostgreSQL migrations
         env:
           DATABASE_URL: postgresql+asyncpg://salespilot:salespilot@localhost:5432/salespilot
