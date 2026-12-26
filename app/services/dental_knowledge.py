@@ -502,6 +502,11 @@ def search_dental_knowledge(query: str, limit: int = 10) -> list[tuple[str, str,
                     continue
                 if any(
                     difflib.SequenceMatcher(None, query_word, term).ratio() >= 0.82
+                    for term in title_tokens if abs(len(term) - len(query_word)) <= 1
+                ):
+                    score += 8
+                elif any(
+                    difflib.SequenceMatcher(None, query_word, term).ratio() >= 0.82
                     for term in searchable_tokens if abs(len(term) - len(query_word)) <= 1
                 ):
                     score += 3
