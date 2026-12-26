@@ -10,6 +10,15 @@ from app.services.dental_knowledge import (
 from app.services.sales_playbook import DETAILS, OBJECTIONS
 
 
+QUERY_ALIASES = {
+    "клиент думает": "я подумаю сомневаюсь нужно время обдумать",
+    "не отвечает": "молчит пропал не выходит на связь повторный контакт",
+    "клиент пропал": "не отвечает молчит реактивация повторный контакт",
+    "боюсь боли": "страх боли анестезия тревога",
+    "дорого": "цена стоимость бюджет дорого",
+}
+
+
 def _normalize(value: str) -> str:
     return re.sub(r"\s+", " ", str(value).lower().replace("ё", "е")).strip()
 
@@ -103,6 +112,22 @@ def _documents() -> list[dict[str, str]]:
         )
         docs.append({"kind": "sales", "title": item.get("title", key), "body": body,
                      "search": _flatten(item) + " " + _flatten(details), "category": "objection"})
+    docs.append({
+        "kind": "sales",
+        "title": "Клиент не отвечает",
+        "body": (
+            "📞 Повторный контакт с клиентом\\n\\n"
+            "Не отправляй серию одинаковых сообщений и не дави. Проверь историю контактов и договорённости. "
+            "Напиши коротко, напомни контекст обращения и задай один простой вопрос. "
+            "Если клиент не отвечает повторно, согласуй разумный интервал следующего контакта "
+            "или корректно закрой коммуникацию, если он попросил больше не писать.\\n\\n"
+            "Пример: «Здравствуйте! Возвращаюсь к нашему разговору о [тема]. "
+            "Подскажите, вопрос ещё актуален или лучше связаться позже?»\\n\\n"
+            "В CRM зафиксируй дату, канал, результат и следующий шаг."
+        ),
+        "search": "не отвечает молчит пропал не выходит на связь повторный звонок сообщение реактивация",
+        "category": "followup",
+    })
     # Import lazily to keep the service layer independent during application startup.
     from app.bot.handlers.menus import TECHNIQUES
     for title, (description, steps, example, caution) in TECHNIQUES.items():
@@ -118,11 +143,15 @@ def search_knowledge(query: str, limit: int = 8) -> list[dict[str, str | int]]:
     if len(query) < 2:
         return []
     ranked = []
+    variants = [query]
+    for phrase, aliases in QUERY_ALIASES.items():
+        if phrase in query:
+            variants.append(aliases)
     # Dental-specific aliases expand short, symptom-based and colloquial queries.
     dental_matches = search_dental_knowledge(query, limit=30)
     dental_rank = {(kind, name): score for kind, name, score in dental_matches}
     for doc in _documents():
-        score = rank_text(query, doc["title"], doc["search"])
+        score = max(rank_text(variant, doc["title"], doc["search"]) for variant in variants)
         if doc["kind"] == "dental":
             score = max(score, dental_rank.get((doc["category"], doc["title"]), 0) * 2)
         if score:
