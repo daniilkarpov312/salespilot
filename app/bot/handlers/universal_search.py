@@ -74,17 +74,21 @@ def _results_text(query: str, items: list[dict]) -> str:
 
 
 def _results_keyboard(items: list[dict]) -> InlineKeyboardMarkup:
-    rows = []
-    previous_group = None
-    for index, item in enumerate(items):
-        group = _category_label(item)
-        if group != previous_group:
-            rows.append([InlineKeyboardButton(text=group, callback_data="universal_search:noop")])
-            previous_group = group
-        rows.append([InlineKeyboardButton(
-            text=f"{_kind_icon(item['kind'])} {item['title']}"[:60],
+    category_icons = {
+        "service": "🦷", "problem": "🔎", "glossary": "📖",
+        "compare": "⚖️", "script": "💬", "sale": "🛡",
+        "salesflow": "🧭", "objection": "🛡", "training": "🎓",
+        "quiz": "📝", "questions": "❓", "followup": "📞",
+        "technique": "🎯", "client": "👤", "deal": "💼",
+        "task": "📅", "template": "✉️",
+    }
+    rows = [
+        [InlineKeyboardButton(
+            text=f"{category_icons.get(item.get('category'), _kind_icon(item['kind']))} {item['title']}"[:60],
             callback_data=f"universal_search:item:{index}",
-        )])
+        )]
+        for index, item in enumerate(items)
+    ]
     rows.append([InlineKeyboardButton(text="🔎 Новый поиск", callback_data="universal_search:new")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -259,11 +263,6 @@ async def universal_search_new(callback: CallbackQuery, state: FSMContext) -> No
             "🔎 Напиши новый запрос обычными словами. Опечатки допускаются.",
             reply_markup=main_menu_keyboard(),
         )
-    await callback.answer()
-
-
-@router.callback_query(F.data == "universal_search:noop")
-async def universal_search_noop(callback: CallbackQuery) -> None:
     await callback.answer()
 
 
