@@ -41,7 +41,6 @@ DENTAL_VISUALS = {
     "pediatric": ("Child during dental checkup in clinic with dentist examining teeth.jpg", "Фотография детского стоматологического осмотра · Shixart1985", "https://creativecommons.org/licenses/by/2.0/"),
     "crown": ("Coronas dentales 2.jpg", "Фотография зубной коронки · Peflasco", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "cracked": ("Cracked tooth.png", "Клиническая фотография трещины зуба · Coronation Dental Specialty Group", "https://creativecommons.org/licenses/by-sa/3.0/"),
-    "chipped_restore": ("Cracked tooth.png", "Клиническая фотография сколотого и треснувшего зуба · Coronation Dental Specialty Group", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "veneer": ("Dental veneer.jpg", "Фотография керамического винира · Clausgast", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "denture": ("Denture Example 1.jpg", "Фотография частичного съёмного протеза · DRosenbach · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
     "bridge": ("Zahnbrücke3.jpg", "Фотография мостовидного протеза · RosarioVanTulpe · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
