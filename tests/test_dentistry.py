@@ -86,9 +86,11 @@ async def test_dentistry_main_button_opens_dedicated_section(monkeypatch):
         for row in send.await_args.kwargs["reply_markup"].keyboard
         for button in row
     ]
-    assert "🦷 Виды лечения" in labels
-    assert "📖 Термины" in labels
-    assert "🎓 Обучение менеджера" in labels
+    assert "🔎 Найти по описанию" in labels
+    assert "😟 Жалобы и симптомы" in labels
+    assert "🦷 Услуги и лечение" in labels
+    assert "💬 Объяснения пациентам" in labels
+    assert "🧑‍💼 Помощь менеджеру" in labels
 
 
 @pytest.mark.asyncio
@@ -110,3 +112,48 @@ async def test_dentistry_search_handler_returns_relevant_clickable_results(monke
         for button in row
     ]
     assert any(value.startswith("dentistry:item:problem:") for value in callbacks)
+
+
+
+@pytest.mark.asyncio
+async def test_everyday_symptom_button_opens_symptom_catalog(monkeypatch):
+    from app.bot.handlers import dentistry
+
+    message = SimpleNamespace(text="😟 Жалобы и симптомы")
+    state = SimpleNamespace(clear=AsyncMock())
+    send = AsyncMock()
+    monkeypatch.setattr(dentistry, "send_screen", send)
+
+    await dentistry.dentistry_section(message, state)
+
+    state.clear.assert_awaited_once()
+    assert "Что может беспокоить пациента" in send.await_args.args[1]
+    callbacks = [
+        button.callback_data
+        for row in send.await_args.kwargs["reply_markup"].inline_keyboard
+        for button in row
+    ]
+    assert callbacks
+    assert all(value.startswith("dentistry:item:problem:") or value == "dentistry:menu" for value in callbacks)
+
+
+@pytest.mark.asyncio
+async def test_manager_tools_have_clear_return_to_dentistry(monkeypatch):
+    from app.bot.handlers import dentistry
+
+    message = SimpleNamespace(text="🧑‍💼 Помощь менеджеру")
+    state = SimpleNamespace(clear=AsyncMock())
+    send = AsyncMock()
+    monkeypatch.setattr(dentistry, "send_screen", send)
+
+    await dentistry.dentistry_manager_tools(message, state)
+
+    state.clear.assert_awaited_once()
+    labels = [
+        button.text
+        for row in send.await_args.kwargs["reply_markup"].keyboard
+        for button in row
+    ]
+    assert "⚖️ Сравнение методов" in labels
+    assert "🎓 Обучение менеджера" in labels
+    assert "⬅️ К стоматологии" in labels
