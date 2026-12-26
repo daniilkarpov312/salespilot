@@ -4,7 +4,9 @@ from aiogram.types import Message
 
 from app.bot.keyboards.main import analytics_menu_keyboard, analytics_pipeline_keyboard
 from app.database.session import SessionFactory
-from app.services.analytics import get_dashboard_stats
+from app.services.analytics import get_dashboard_stats, get_conversion_trend, get_team_sales_report
+from app.services.accounts import get_active_membership
+from app.services.permissions import has_permission
 from app.services.pipelines import list_pipelines
 
 from app.bot.ui import send_screen
@@ -90,3 +92,50 @@ async def pipeline_analytics_handler(message: Message) -> None:
 @router.message(F.text == "⬅️ К аналитике")
 async def back_to_analytics(message: Message) -> None:
     await send_screen(message, "📊 Аналитика", reply_markup=analytics_menu_keyboard())
+
+
+@router.message(F.text == "📈 Конверсия по месяцам")
+async def conversion_trend_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        trend = await get_conversion_trend(session, message.from_user.id, months=6)
+    if trend is None:
+        await send_screen(message, "У твоей роли нет доступа к аналитике.", reply_markup=analytics_menu_keyboard())
+        return
+    lines = ["📈 Конверсия по закрытым сделкам · последние 6 месяцев", ""]
+    for item in trend:
+        if item["closed"]:
+            lines.append(
+                f"• {item['month']}: {item['won']} выиграно / {item['lost']} проиграно · "
+                f"{item['conversion']}% · {item['won_amount']:,.0f} ₽".replace(",", " ")
+            )
+        else:
+            lines.append(f"• {item['month']}: закрытых сделок нет")
+    lines.extend(["", "Конверсия = выигранные сделки ÷ все закрытые сделки за месяц."])
+    await send_screen(message, "\n".join(lines), reply_markup=analytics_menu_keyboard())
+
+
+@router.message(F.text == "👥 Отчёт по команде")
+async def team_sales_report_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        report = await get_team_sales_report(session, message.from_user.id, months=6)
+        context = await get_active_membership(session, message.from_user.id)
+    if report is None:
+        await send_screen(message, "У твоей роли нет доступа к аналитике.", reply_markup=analytics_menu_keyboard())
+        return
+    can_view_team = bool(context and has_permission(context[1], "deals.view_all"))
+    title = "👥 Результаты команды" if can_view_team else "📊 Мои результаты"
+    lines = [f"{title} · последние 6 месяцев", ""]
+    if not report:
+        lines.append("За этот период закрытых сделок пока нет.")
+    else:
+        for item in report:
+            lines.append(
+                f"• {item['name']}: {item['won']} выиграно / {item['lost']} проиграно · "
+                f"{item['conversion']}% · {item['won_amount']:,.0f} ₽".replace(",", " ")
+            )
+    lines.extend(["", "Учитываются закрытые сделки: успешные и проигранные."])
+    await send_screen(message, "\n".join(lines), reply_markup=analytics_menu_keyboard())
