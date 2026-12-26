@@ -220,3 +220,14 @@ def test_service_detail_sections_are_separated_for_inline_buttons():
     assert "💬 Объяснить пациенту" in labels
     assert "✅ Показания" in labels
     assert "⚠️ Противопоказания и ограничения" in labels
+
+
+def test_complex_dental_services_have_ordered_educational_stage_images():
+    from app.bot.handlers.dentistry import _service_stage_visuals
+
+    stages = _service_stage_visuals("Имплантация")
+    assert len(stages) == 3
+    assert "Этап 1" in stages[0][1]
+    assert "Этап 2" in stages[1][1]
+    assert "Этап 3" in stages[2][1]
+    assert all("commons.wikimedia.org" in photo for photo, _caption in stages)
