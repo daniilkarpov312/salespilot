@@ -147,6 +147,7 @@ def import_mapping_keyboard() -> ReplyKeyboardMarkup:
 def analytics_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📊 Общая аналитика", "📊 По воронкам"],
+        ["📈 Конверсия по месяцам", "👥 Отчёт по команде"],
         ["🎯 Мой план"],
         ["👥 Планы команды", "➕ План сотруднику"],
         ["⚙️ Настроить план", "🧾 Журнал действий"],
