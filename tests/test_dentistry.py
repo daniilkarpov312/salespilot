@@ -199,3 +199,24 @@ async def test_dentistry_item_sends_image_with_full_knowledge_card(monkeypatch):
     assert "Dental-implant-illustration.jpg" in send.await_args.kwargs["photo"]
     assert "К списку" in str(send.await_args.kwargs["reply_markup"])
     callback.answer.assert_awaited_once()
+
+
+def test_service_detail_sections_are_separated_for_inline_buttons():
+    from app.bot.handlers.dentistry import _service_detail_text, _item_keyboard
+
+    name = "Имплантация"
+    assert "Как проходит" in _service_detail_text(name, "how")
+    assert "Как объяснить пациенту" in _service_detail_text(name, "patient")
+    assert "показания" in _service_detail_text(name, "indications").lower()
+    assert "Противопоказания и ограничения" in _service_detail_text(name, "contra")
+    labels = [
+        button.text
+        for row in _item_keyboard("service", list(__import__(
+            "app.bot.handlers.dentistry", fromlist=["ALL_SERVICES"]
+        ).ALL_SERVICES).index(name)).inline_keyboard
+        for button in row
+    ]
+    assert "🧭 Как проходит" in labels
+    assert "💬 Объяснить пациенту" in labels
+    assert "✅ Показания" in labels
+    assert "⚠️ Противопоказания и ограничения" in labels
