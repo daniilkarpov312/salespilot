@@ -114,12 +114,8 @@ DENTAL_IMAGE_BY_ITEM = {
     "Брекеты или элайнеры": "braces",
     "Коронка или винир": "crown",
     "Съёмный протез или импланты": "denture",
-    "Профессиональная гигиена": "calculus",
     "Лечение каналов": "root_canal",
-    "Виниры": "veneer",
     "Удаление зуба": "extraction",
-    "Съёмный протез": "denture",
-    "Отбеливание зубов": "enamel",
 }
 
 # Sections about communication, sales and templates are text-first. They intentionally
