@@ -104,7 +104,8 @@ async def test_universal_search_includes_only_records_returned_by_scoped_crm_ser
     client = SimpleNamespace(
         id=42, name="Алексей Петров", client_type="person", status="active",
         company_name=None, contact_name=None, phone="+70000000000",
-        email=None, city="Екатеринбург", comment="Нужна консультация",
+        email=None, tax_id=None, industry=None, source=None,
+        city="Екатеринбург", comment="Нужна консультация",
     )
     message = SimpleNamespace(text="Алексей", from_user=SimpleNamespace(id=777))
     state = SimpleNamespace(update_data=AsyncMock(), set_state=AsyncMock())
