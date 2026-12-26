@@ -52,7 +52,7 @@ def rank_text(query: str, title: str, content: str = "") -> int:
             score += 6
             continue
         title_match = max(
-            (_similarity(word, item) for item in title_tokens if abs(len(item) - len(word) <= 2),
+            (_similarity(word, item) for item in title_tokens if abs(len(item) - len(word)) <= 2),
             default=0,
         )
         best = max((_similarity(word, item) for item in h_tokens if abs(len(item) - len(word)) <= 2), default=0)
