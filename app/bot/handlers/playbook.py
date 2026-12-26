@@ -197,7 +197,7 @@ async def industry_playbook_handler(message: Message, state: FSMContext) -> None
     await state.clear()
     await send_screen(
         message,
-        "🏭 Отраслевые сценарии продаж\\nВыбери сферу, чтобы открыть типовые ситуации и готовые фразы.",
+        "🏭 Отраслевые сценарии продаж\nВыбери сферу, чтобы открыть типовые ситуации и готовые фразы.",
         reply_markup=_industry_packs_keyboard(),
     )
 
@@ -223,7 +223,7 @@ async def industry_pack_callback(callback: CallbackQuery) -> None:
     if callback.message is not None:
         await send_screen(
             callback.message,
-            f"🏭 {pack['title']}\\nВыбери ситуацию клиента:",
+            f"🏭 {pack['title']}\nВыбери ситуацию клиента:",
             reply_markup=_industry_scenarios_keyboard(industry),
         )
     await callback.answer()
