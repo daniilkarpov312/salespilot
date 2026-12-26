@@ -3,6 +3,7 @@ from __future__ import annotations
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
+from aiogram.filters import StateFilter
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from app.bot.keyboards.main import main_menu_keyboard
@@ -29,14 +30,61 @@ def _kind_icon(kind: str) -> str:
     }.get(kind, "🔎")
 
 
+def _category_label(item: dict) -> str:
+    category = item.get("category", "")
+    kind = item.get("kind", "")
+    if kind == "client":
+        return "👤 КЛИЕНТЫ"
+    if kind == "deal":
+        return "💼 СДЕЛКИ"
+    if kind == "task":
+        return "📅 ЗАДАЧИ"
+    if kind == "template":
+        return "✉️ ШАБЛОНЫ"
+    return {
+        "service": "🦷 УСЛУГИ И ЛЕЧЕНИЕ",
+        "problem": "🔎 ОПИСАНИЯ И ЖАЛОБЫ",
+        "glossary": "📖 ТЕРМИНЫ",
+        "compare": "⚖️ СРАВНЕНИЕ МЕТОДОВ",
+        "script": "💬 ОБЪЯСНЕНИЯ ПАЦИЕНТУ",
+        "sale": "🛡 ВОЗРАЖЕНИЯ",
+        "salesflow": "🧭 ЭТАПЫ ОБЩЕНИЯ",
+        "template": "✉️ ШАБЛОНЫ",
+        "objection": "🛡 ВОЗРАЖЕНИЯ",
+        "training": "🎓 ОБУЧЕНИЕ",
+        "quiz": "📝 САМОПРОВЕРКА",
+        "questions": "❓ ВОПРОСЫ ПАЦИЕНТУ",
+        "followup": "📞 ПОВТОРНЫЙ КОНТАКТ",
+        "technique": "🎯 ТЕХНИКИ ПРОДАЖ",
+    }.get(category, "📚 ДРУГИЕ МАТЕРИАЛЫ")
+
+
+def _results_text(query: str, items: list[dict]) -> str:
+    groups: dict[str, list[str]] = {}
+    for item in items:
+        label = _category_label(item)
+        groups.setdefault(label, []).append(str(item["title"]))
+    lines = [f"🔎 РЕЗУЛЬТАТЫ ПО ЗАПРОСУ «{query[:80]}»", "",
+             "Разложил найденное по темам:"]
+    for label, titles in groups.items():
+        lines.extend(["", label])
+        lines.extend(f"• {title}" for title in titles[:5])
+    lines.extend(["", "Нажми кнопку нужного материала ниже."])
+    return "\\n".join(lines)
+
+
 def _results_keyboard(items: list[dict]) -> InlineKeyboardMarkup:
-    rows = [
-        [InlineKeyboardButton(
+    rows = []
+    previous_group = None
+    for index, item in enumerate(items):
+        group = _category_label(item)
+        if group != previous_group:
+            rows.append([InlineKeyboardButton(text=group, callback_data="universal_search:noop")])
+            previous_group = group
+        rows.append([InlineKeyboardButton(
             text=f"{_kind_icon(item['kind'])} {item['title']}"[:60],
             callback_data=f"universal_search:item:{index}",
-        )]
-        for index, item in enumerate(items)
-    ]
+        )])
     rows.append([InlineKeyboardButton(text="🔎 Новый поиск", callback_data="universal_search:new")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -81,7 +129,7 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
         score = rank_text(query, template.title, template.body)
         if score:
             results.append({
-                "kind": "template",
+                "kind": "template", "category": "template",
                 "title": template.title,
                 "body": template.body,
                 "score": score,
@@ -117,7 +165,7 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
             if client.comment:
                 details.append(f"Комментарий: {client.comment}")
             results.append({
-                "kind": "client", "title": client.name,
+                "kind": "client", "category": "client", "title": client.name,
                 "body": f"👤 Карточка клиента · #{client.id}\n\n" + "\n".join(details),
                 "score": score,
             })
@@ -127,7 +175,7 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
         score = rank_text(query, deal.title, searchable)
         if score:
             results.append({
-                "kind": "deal", "title": deal.title,
+                "kind": "deal", "category": "deal", "title": deal.title,
                 "body": (
                     f"💼 Сделка · #{deal.id}\n\nЭтап: {deal.stage}\n"
                     f"Сумма: {deal.amount_minor / 100:.2f} {deal.currency}\n"
@@ -142,7 +190,7 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
         score = rank_text(query, task.title, searchable)
         if score:
             results.append({
-                "kind": "task", "title": task.title,
+                "kind": "task", "category": "task", "title": task.title,
                 "body": (
                     f"📅 Задача · #{task.id}\n\nСтатус: {task.status}\n"
                     f"Срок: {task.due_at or 'не установлен'}"
@@ -196,7 +244,7 @@ async def universal_search_back_results(callback: CallbackQuery, state: FSMConte
         markup = main_menu_keyboard()
     else:
         await state.set_state(UniversalSearchForm.results)
-        text = f"🔎 Результаты по запросу «{str(query)[:80]}»"
+        text = _results_text(str(query), items)
         markup = _results_keyboard(items)
     if callback.message is not None:
         await send_screen(callback.message, text, reply_markup=markup)
@@ -213,3 +261,15 @@ async def universal_search_new(callback: CallbackQuery, state: FSMContext) -> No
             reply_markup=main_menu_keyboard(),
         )
     await callback.answer()
+
+
+@router.callback_query(F.data == "universal_search:noop")
+async def universal_search_noop(callback: CallbackQuery) -> None:
+    await callback.answer()
+
+
+@router.message(StateFilter(None), F.text, ~F.text.startswith("/"))
+async def universal_search_any_text(message: Message, state: FSMContext) -> None:
+    text = (message.text or "").strip()
+    if len(text) >= 2:
+        await universal_search_query(message, state)
