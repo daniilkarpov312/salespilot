@@ -165,7 +165,7 @@ def test_all_reply_keyboard_labels_are_defined_in_section_menus():
     keyboards = [
         main_menu_keyboard(), clients_menu_keyboard(), deals_menu_keyboard(),
         tasks_menu_keyboard(), sales_menu_keyboard(), sales_techniques_keyboard(),
-        more_menu_keyboard(),
+        more_menu_keyboard(), dentistry_menu_keyboard(),
     ]
     labels = {
         button.text
@@ -192,7 +192,7 @@ def test_all_reply_keyboard_labels_are_defined_in_section_menus():
 
 def test_section_menus_have_back_buttons_to_their_parent():
     from app.bot.keyboards.main import (
-        clients_menu_keyboard, deals_menu_keyboard, main_menu_keyboard,
+        clients_menu_keyboard, deals_menu_keyboard, dentistry_menu_keyboard, main_menu_keyboard,
         more_menu_keyboard, sales_menu_keyboard, sales_techniques_keyboard,
         tasks_menu_keyboard,
     )
@@ -201,6 +201,7 @@ def test_section_menus_have_back_buttons_to_their_parent():
         return [[button.text for button in row] for row in keyboard.keyboard]
 
     assert rows(clients_menu_keyboard())[-1] == ["⬅️ Главное меню"]
+    assert rows(dentistry_menu_keyboard())[-1] == ["⬅️ Главное меню"]
     assert rows(deals_menu_keyboard())[-1] == ["🧭 Воронка продаж", "⬅️ Главное меню"]
     assert rows(tasks_menu_keyboard())[-1] == ["⏰ Напоминания", "⬅️ Главное меню"]
     assert rows(sales_menu_keyboard())[-1] == ["💬 Шаблоны сообщений", "⬅️ Главное меню"]
