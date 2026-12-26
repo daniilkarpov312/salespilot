@@ -23,7 +23,7 @@ DENTAL_VISUALS = {
     "anatomy": ("Basic anatomy tooth.jpg", "Схема строения зуба · Time3000 / Ian Furst · CC BY-SA 3.0"),
     "implant": ("Dental-implant-illustration.jpg", "3D-иллюстрация импланта · Alexmit art · CC BY-SA 4.0"),
     "root_canal": ("Root Canal Illustration.png", "Схема лечения корневых каналов · Jeremy Kemp · Public domain"),
-    "caries": ("Dental decay.jpg", "Клиническая фотография кариеса · Shaimaa Abdellatif · Wikimedia Commons"),
+    "caries": ("Dental decay.jpg", "Клиническая фотография кариеса · Shaimaa Abdellatif · CC BY-SA 4.0"),
     "gingivitis": ("Gingivitis-before-and-after-3.jpg", "Фото дёсен до и после лечения · Onetimeuseaccount · CC0"),
     "calculus": ("Dental Calculus.jpg", "Клиническая фотография зубного камня · JonathanPulse · CC0"),
     "braces": ("Dentist adjusting braces to patient.jpg", "Фотография коррекции брекетов · Nenad Stojković · CC BY 2.0"),
@@ -367,7 +367,8 @@ async def dentistry_training_answer(message: Message, state: FSMContext) -> None
     missing = [word for word in scenario["keywords"] if word not in answer]
     await state.clear()
     score = round(len(matched) / max(len(scenario["keywords"]), 1) * 100)
-    await send_screen(
+    photo, caption = _dental_visual("script")
+    await send_photo_screen(
         message,
         f"📝 Разбор ответа: {name}\n\n"
         f"Ориентировочная полнота по ключевым элементам: {score}% "
@@ -377,6 +378,8 @@ async def dentistry_training_answer(message: Message, state: FSMContext) -> None
         f"💡 Подсказка: {scenario['tip']}\n\n"
         "Оценка автоматическая и приблизительная: она проверяет отдельные слова, а не клиническую правильность или качество общения.",
         reply_markup=dentistry_menu_keyboard(),
+        photo=photo,
+        caption=caption,
     )
 
 
@@ -392,7 +395,11 @@ async def dentistry_quiz_callback(callback: CallbackQuery, state: FSMContext) ->
             for i, option in enumerate(options)]
     rows.append([InlineKeyboardButton(text="⬅️ К обучению", callback_data="dentistry:training")])
     if callback.message is not None:
-        await send_screen(callback.message, f"📝 {question}", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+        photo, caption = _dental_visual("script")
+        await send_photo_screen(
+            callback.message, f"📝 {question}", photo=photo, caption=caption,
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+        )
     await callback.answer()
 
 
@@ -420,7 +427,8 @@ async def dentistry_quiz_answer_callback(callback: CallbackQuery, state: FSMCont
         return
     result = "✅ Верно!" if answer_index == correct else f"Не совсем. Правильный ответ: {options[correct]}."
     if callback.message is not None:
-        await send_screen(callback.message, f"{result}\n\n{explanation}", reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        photo, caption = _dental_visual("script")
+        await send_photo_screen(callback.message, f"{result}\n\n{explanation}", photo=photo, caption=caption, reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="⬅️ К обучению", callback_data="dentistry:training")],
             [InlineKeyboardButton(text="🦷 В меню стоматологии", callback_data="dentistry:menu")],
         ]))
