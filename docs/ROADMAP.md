@@ -53,7 +53,8 @@
 - [x] Owner-controlled organization security settings for employee exports and administrator-issued invitations, enforced in services and rechecked when invitations are accepted
 - [x] Monthly conversion trend based on won/lost closures, permission-scoped team sales reports, close timestamps for lost deals and historical backfill from audit events
 - [x] Expanded offline objection library with button-driven scenarios for real estate, B2B supply, services and retail/e-commerce, indexed by typo-tolerant universal search
-- [ ] Provider-specific scheduled backup automation and a restore drill on the actual production host
+- [x] Automatic daily file-backed SQLite backups in production with online backup API, integrity checks, rotation and freshness monitoring
+- [ ] Off-host/provider-managed backup integration and a restore drill on the actual FadeHost deployment
 - [x] Runtime database/migration/backup healthcheck, Docker health status, CI healthcheck verification and end-to-end team workflow acceptance test
 
 ## Later
