@@ -187,7 +187,7 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
             from app.services.pipelines import STAGE_REQUIREMENT_FIELDS
             missing = [STAGE_REQUIREMENT_FIELDS[key] for key in requirements if not values.get(key, False)]
             if missing:
-                raise ValueError("Перед переходом заполни обязательные поля: " + ", ".join(missing) + ".")
+                raise ValueError("Перед переходом заполни обязательные поля: " + ", ".join(missing) + ". Нажми «✏️ Данные сделки» в меню сделок. Для телефона и email открой карточку клиента.")
     clean_lost_reason = (lost_reason or "").strip()
     if stage == "lost" and not clean_lost_reason:
         raise ValueError("Для проигранной сделки укажи причину отказа.")
