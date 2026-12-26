@@ -39,7 +39,7 @@ DENTAL_VISUALS = {
     "braces": ("Dental braces.jpg", "Фотография брекет-системы · Sputnikcccp", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "aligners": ("Aligner on Table v2 (2).jpg", "Фотография прозрачного элайнера · ClearCorrect", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "pediatric": ("Child during dental checkup in clinic with dentist examining teeth.jpg", "Фотография детского стоматологического осмотра · Shixart1985", "https://creativecommons.org/licenses/by/2.0/"),
-    "crown": ("Detached-dental-crown-view-b.jpg", "Фотография зубной коронки · Wikimpan", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "crown": ("Crown on a root-filled molar in three stages (ru).svg", "Схема восстановления зуба коронкой после лечения каналов на русском языке · Khalid Aletaibi", "https://creativecommons.org/licenses/by/4.0/"),
     "veneer": ("Dental veneer.jpg", "Фотография керамического винира · Clausgast", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "denture": ("Denture Example 1.jpg", "Фотография частичного съёмного протеза · DRosenbach · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
     "bridge": ("Zahnbrücke3.jpg", "Фотография мостовидного протеза · RosarioVanTulpe · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
