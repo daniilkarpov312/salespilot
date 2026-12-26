@@ -1,0 +1,92 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.services.universal_search import search_knowledge
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_title"),
+    [
+        ("имплантацыя", "Имплантация"),
+        ("болит зуб", "Зубная боль"),
+        ("пульпит", "Пульпит"),
+        ("дорого", "«Дорого»"),
+        ("клиент думает", "«Я подумаю»"),
+        ("как объяснить коронку", "Коронка"),
+    ],
+)
+def test_universal_search_finds_reference_material_and_common_typos(query, expected_title):
+    results = search_knowledge(query, limit=8)
+    titles = [item["title"] for item in results]
+    assert expected_title in titles
+
+
+def test_universal_search_returns_useful_detail_not_only_topic_names():
+    results = search_knowledge("имплантация", limit=8)
+    item = next(result for result in results if result["title"] == "Имплантация")
+    assert "Что это" in item["body"] or "Имплант" in item["body"]
+    assert len(item["body"]) > 100
+
+
+def test_universal_search_handles_empty_and_too_short_queries():
+    assert search_knowledge("", limit=8) == []
+    assert search_knowledge("я", limit=8) == []
+
+
+@pytest.mark.asyncio
+async def test_universal_search_handler_stores_results_and_shows_inline_buttons(monkeypatch):
+    from app.bot.handlers import universal_search
+
+    message = SimpleNamespace(
+        text="имплантацыя",
+        from_user=SimpleNamespace(id=123),
+    )
+    state = SimpleNamespace(
+        update_data=AsyncMock(),
+        set_state=AsyncMock(),
+    )
+    session = SimpleNamespace()
+    class FakeSession:
+        async def __aenter__(self):
+            return session
+        async def __aexit__(self, *_args):
+            return None
+
+    monkeypatch.setattr(universal_search, "SessionFactory", lambda: FakeSession())
+    monkeypatch.setattr(universal_search, "list_templates", AsyncMock(return_value=[]))
+    send = AsyncMock()
+    monkeypatch.setattr(universal_search, "send_screen", send)
+
+    await universal_search.universal_search_query(message, state)
+
+    state.update_data.assert_awaited_once()
+    state.set_state.assert_awaited_once_with(universal_search.UniversalSearchForm.results)
+    send.assert_awaited_once()
+    markup = send.await_args.kwargs["reply_markup"]
+    labels = [button.text for row in markup.inline_keyboard for button in row]
+    assert any("Имплантация" in label for label in labels)
+
+
+@pytest.mark.asyncio
+async def test_universal_search_detail_callback_opens_selected_result(monkeypatch):
+    from app.bot.handlers import universal_search
+
+    body = "🦷 Имплантация\\n\\nПодробное объяснение для менеджера."
+    state = SimpleNamespace(get_data=AsyncMock(return_value={
+        "search_results": [{"title": "Имплантация", "body": body, "kind": "dental"}],
+    }))
+    callback = SimpleNamespace(
+        data="universal_search:item:0",
+        message=SimpleNamespace(),
+        answer=AsyncMock(),
+    )
+    send = AsyncMock()
+    monkeypatch.setattr(universal_search, "send_screen", send)
+
+    await universal_search.universal_search_item(callback, state)
+
+    send.assert_awaited_once()
+    assert send.await_args.args[1] == body
+    callback.answer.assert_awaited_once()
