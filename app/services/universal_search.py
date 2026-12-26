@@ -135,7 +135,7 @@ def _documents() -> list[dict[str, str]]:
                 "kind": "sales",
                 "title": f"{pack['title']}: {scenario['title']}",
                 "body": body,
-                "search": _flatten((industry, pack, scenario)),
+                "search": _flatten((industry, pack["title"], scenario)),
                 "category": "industry_scenario",
             })
     for title, scenario in TRAINING_SCENARIOS.items():
