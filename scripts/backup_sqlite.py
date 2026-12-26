@@ -23,7 +23,8 @@ def main() -> int:
         print(f"Database file not found: {source}")
         return 1
 
-    backup_dir = Path(os.getenv("BACKUP_DIR", "backups"))
+    configured_backup_dir = os.getenv("BACKUP_DIR")
+    backup_dir = Path(configured_backup_dir) if configured_backup_dir else source.parent / "backups"
     backup_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     destination = backup_dir / f"salespilot_{stamp}.sqlite3"
