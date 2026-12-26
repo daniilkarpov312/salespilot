@@ -74,15 +74,15 @@ async def test_dentistry_main_button_opens_dedicated_section(monkeypatch):
     message = SimpleNamespace(text="🦷 Стоматология")
     state = SimpleNamespace(clear=AsyncMock())
     send = AsyncMock()
-    monkeypatch.setattr(dentistry, "send_photo_screen", send)
+    monkeypatch.setattr(dentistry, "send_screen", send)
 
     await dentistry.dentistry_menu(message, state)
 
     state.clear.assert_awaited_once()
     send.assert_awaited_once()
     assert "СТОМАТОЛОГИЯ" in send.await_args.args[1]
-    assert "commons.wikimedia.org" in send.await_args.kwargs["photo"]
-    assert "Лицензия:" in send.await_args.kwargs["caption"]
+    assert "photo" not in send.await_args.kwargs
+    assert "caption" not in send.await_args.kwargs
     labels = [
         button.text
         for row in send.await_args.kwargs["reply_markup"].keyboard
