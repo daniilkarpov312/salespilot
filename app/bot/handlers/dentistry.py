@@ -36,7 +36,7 @@ DENTAL_VISUALS = {
     "caries": ("Dental Caries .jpg", "Клиническая фотография кариозной полости · Ickyvickywiki", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "gingivitis": ("Line diagram of Gingivitis.png", "Схема воспаления дёсен · Ian Furst", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "calculus": ("Dental Calculus.jpg", "Клиническая фотография зубного камня · JonathanPulse", "https://creativecommons.org/publicdomain/zero/1.0/"),
-    "braces": ("Dental braces.jpg", "Фотография брекет-системы · Sputnikcccp", "https://creativecommons.org/licenses/by-sa/3.0/"),
+    "braces": ("Orthobraces - dental braces.jpg", "Фотография установленной брекет-системы · MAKY.OREL", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "aligners": ("Aligner on Table v2 (2).jpg", "Фотография прозрачного элайнера · ClearCorrect", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "pediatric": ("Child during dental checkup in clinic with dentist examining teeth.jpg", "Фотография детского стоматологического осмотра · Shixart1985", "https://creativecommons.org/licenses/by/2.0/"),
     "crown": ("Coronas dentales 2.jpg", "Фотография зубной коронки · Peflasco", "https://creativecommons.org/licenses/by-sa/3.0/"),
