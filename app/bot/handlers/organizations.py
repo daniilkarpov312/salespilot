@@ -29,8 +29,6 @@ class OrganizationForm(StatesGroup):
 async def create_org_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
-    async with SessionFactory() as session:
-        context = await get_active_membership(session, message.from_user.id)
     await state.set_state(OrganizationForm.create_name)
     await send_screen(
         message, "Напиши название нового рабочего пространства.",
