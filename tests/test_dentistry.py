@@ -147,7 +147,7 @@ async def test_manager_tools_have_clear_return_to_dentistry(monkeypatch):
     message = SimpleNamespace(text="🧑‍💼 Помощь менеджеру")
     state = SimpleNamespace(clear=AsyncMock())
     send = AsyncMock()
-    monkeypatch.setattr(dentistry, "send_screen", send)
+    monkeypatch.setattr(dentistry, "send_photo_screen", send)
 
     await dentistry.dentistry_manager_tools(message, state)
 
@@ -160,6 +160,7 @@ async def test_manager_tools_have_clear_return_to_dentistry(monkeypatch):
     assert "⚖️ Сравнение методов" in labels
     assert "🎓 Обучение менеджера" in labels
     assert "⬅️ К стоматологии" in labels
+    assert "commons.wikimedia.org" in send.await_args.kwargs["photo"]
 
 
 def test_dental_visuals_choose_relevant_illustrations_and_include_credits():
