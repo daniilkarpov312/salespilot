@@ -5,7 +5,7 @@ import pytest
 
 from aiogram.types import ReplyKeyboardMarkup
 
-from app.bot.keyboards.main import clients_menu_keyboard, import_confirm_keyboard, import_mapping_keyboard, main_menu_keyboard
+from app.bot.keyboards.main import clients_menu_keyboard, dentistry_menu_keyboard, import_confirm_keyboard, import_mapping_keyboard, main_menu_keyboard
 from app.bot.ui import NAVIGATION_BUTTONS, DeleteIncomingMessageMiddleware, PrivateCallbackMiddleware, _screen_messages, _screen_reply_markups, send_screen
 
 
@@ -354,3 +354,8 @@ async def test_clicking_add_client_button_starts_client_name_form(monkeypatch):
     markup = send.await_args.kwargs["reply_markup"]
     labels = [button.text for row in markup.keyboard for button in row]
     assert "🏢 Добавить компанию" in labels
+
+
+def test_dentistry_menu_has_back_button():
+    rows = [[button.text for button in row] for row in dentistry_menu_keyboard().keyboard]
+    assert rows[-1] == ["⬅️ Главное меню"]
