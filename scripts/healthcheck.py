@@ -58,7 +58,13 @@ async def check_health(
     url = database_url or os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./salespilot.db")
     parsed_url = make_url(url)
     expected = _expected_revision()
-    backup_path = Path(backup_dir or os.getenv("BACKUP_DIR", "backups"))
+    configured_backup_dir = backup_dir or os.getenv("BACKUP_DIR")
+    if configured_backup_dir:
+        backup_path = Path(configured_backup_dir)
+    elif parsed_url.get_backend_name() == "sqlite" and parsed_url.database not in (None, ":memory:"):
+        backup_path = Path(parsed_url.database).expanduser().parent / "backups"
+    else:
+        backup_path = Path("backups")
     max_age = backup_max_age_hours
     if max_age is None:
         try:
