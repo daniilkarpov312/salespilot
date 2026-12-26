@@ -41,6 +41,12 @@ async def test_monthly_conversion_and_team_report_respect_deal_visibility():
         assert owner_lost.closed_at is not None
         assert await update_deal_stage(session, manager_tg.id, manager_won.id, "won") is True
 
+        reopened = await create_deal(session, owner_tg.id, owner_client.id, "Возвращённая сделка", 30000)
+        assert await update_deal_stage(session, owner_tg.id, reopened.id, "lost", "Клиент отказался") is True
+        assert reopened.closed_at is not None
+        assert await update_deal_stage(session, owner_tg.id, reopened.id, "negotiation") is True
+        assert reopened.closed_at is None
+
         owner_won.closed_at = current_month
         owner_lost.closed_at = current_month
         manager_won.closed_at = current_month
@@ -71,3 +77,11 @@ async def test_monthly_conversion_and_team_report_respect_deal_visibility():
         assert personal_report[0]["name"] == "Manager"
 
     await engine.dispose()
+
+
+def test_analytics_menu_exposes_monthly_conversion_and_team_report():
+    from app.bot.keyboards.main import analytics_menu_keyboard
+
+    labels = [button.text for row in analytics_menu_keyboard().keyboard for button in row]
+    assert "📈 Конверсия по месяцам" in labels
+    assert "👥 Отчёт по команде" in labels
