@@ -90,6 +90,7 @@ async def test_dentistry_main_button_opens_dedicated_section(monkeypatch):
     assert "😟 Жалобы и симптомы" in labels
     assert "🦷 Услуги и лечение" in labels
     assert "💬 Объяснения пациентам" in labels
+    assert "📚 Термины" in labels
     assert "🧑‍💼 Помощь менеджеру" in labels
 
 
