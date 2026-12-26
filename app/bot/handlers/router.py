@@ -3,6 +3,7 @@ from aiogram import Router
 from app.bot.handlers.audit import router as audit_router
 from app.bot.handlers.crm import router as crm_router
 from app.bot.handlers.dashboard import router as dashboard_router
+from app.bot.handlers.dentistry import router as dentistry_router
 from app.bot.handlers.deals import router as deals_router
 from app.bot.handlers.help import router as help_router
 from app.bot.handlers.menus import router as menus_router
@@ -20,6 +21,7 @@ root_router = Router()
 root_router.include_router(start_router)
 root_router.include_router(help_router)
 root_router.include_router(menus_router)
+root_router.include_router(dentistry_router)
 root_router.include_router(playbook_router)
 root_router.include_router(organizations_router)
 root_router.include_router(team_router)
