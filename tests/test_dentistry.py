@@ -266,6 +266,24 @@ def test_sales_and_training_screens_do_not_attach_unrelated_clinical_photos():
     assert "template" not in dentistry.DENTAL_IMAGE_BY_KIND
 
 
+
+def test_every_service_stage_key_exists_in_visual_library():
+    from app.bot.handlers.dentistry import DENTAL_VISUALS, _service_stage_visuals
+
+    for service in (
+        "Имплантация",
+        "All-on-4 / All-on-6",
+        "Костная пластика / НКР",
+        "Синус-лифтинг",
+        "Лечение корневых каналов",
+        "Лечение пульпита",
+    ):
+        stages = _service_stage_visuals(service)
+        assert stages
+        assert all(photo.startswith("https://commons.wikimedia.org/wiki/Special:FilePath/") for photo, _ in stages)
+        assert all(caption for _, caption in stages)
+    assert "dental_model" not in DENTAL_VISUALS
+
 def test_all_complex_service_stage_galleries_reference_existing_distinct_assets():
     from app.bot.handlers.dentistry import DENTAL_VISUALS, _service_stage_visuals
 
