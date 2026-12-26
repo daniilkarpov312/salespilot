@@ -197,7 +197,7 @@ async def test_dentistry_item_sends_image_with_full_knowledge_card(monkeypatch):
     send.assert_awaited_once()
     assert "Что это" in send.await_args.args[1]
     assert "Dental-implant-illustration.jpg" in send.await_args.kwargs["photo"]
-    assert "К списку" in str(send.await_args.kwargs["reply_markup"])
+    assert "Назад" in str(send.await_args.kwargs["reply_markup"])
     callback.answer.assert_awaited_once()
 
 
