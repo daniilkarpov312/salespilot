@@ -433,17 +433,13 @@ async def dentistry_item_callback(callback: CallbackQuery, state: FSMContext) ->
 @router.message(F.text == "🧑‍💼 Помощь менеджеру")
 async def dentistry_manager_tools(message: Message, state: FSMContext) -> None:
     await state.clear()
-    photo, caption = _dental_visual("script")
-    await send_photo_screen(
+    await send_screen(
         message,
         "🧑‍💼 ПОМОЩЬ МЕНЕДЖЕРУ\n\n"
         "Здесь собраны подсказки для общения с пациентами: сравнение вариантов, "
         "ответы на сомнения, готовые сообщения и тренировка диалогов.",
         reply_markup=dentistry_tools_keyboard(),
-        photo=photo,
-        caption=caption,
     )
-
 
 @router.message(F.text == "⬅️ К стоматологии")
 async def back_to_dentistry(message: Message, state: FSMContext) -> None:
@@ -490,15 +486,13 @@ async def dentistry_scenario_callback(callback: CallbackQuery, state: FSMContext
     await state.update_data(scenario=name)
     await state.set_state(DentistryTraining.answer)
     if callback.message is not None:
-        photo, caption = _dental_visual("script")
-        await send_photo_screen(
+        await send_screen(
             callback.message,
             f"🎭 Тренировка: {name}\n\n{scenario['prompt']}\n\n"
             "Напиши свой вариант ответа пациенту. После этого покажу, что получилось и на что обратить внимание.",
             reply_markup=dentistry_menu_keyboard(),
         )
     await callback.answer()
-
 
 @router.message(DentistryTraining.answer)
 async def dentistry_training_answer(message: Message, state: FSMContext) -> None:
@@ -514,8 +508,7 @@ async def dentistry_training_answer(message: Message, state: FSMContext) -> None
     missing = [word for word in scenario["keywords"] if word not in answer]
     await state.clear()
     score = round(len(matched) / max(len(scenario["keywords"]), 1) * 100)
-    photo, caption = _dental_visual("script")
-    await send_photo_screen(
+    await send_screen(
         message,
         f"📝 Разбор ответа: {name}\n\n"
         f"Ориентировочная полнота по ключевым элементам: {score}% "
@@ -526,7 +519,6 @@ async def dentistry_training_answer(message: Message, state: FSMContext) -> None
         "Оценка автоматическая и приблизительная: она проверяет отдельные слова, а не клиническую правильность или качество общения.",
         reply_markup=dentistry_menu_keyboard(),
     )
-
 
 @router.callback_query(F.data.startswith("dentistry:quiz:"))
 async def dentistry_quiz_callback(callback: CallbackQuery, state: FSMContext) -> None:
@@ -571,13 +563,11 @@ async def dentistry_quiz_answer_callback(callback: CallbackQuery, state: FSMCont
         return
     result = "✅ Верно!" if answer_index == correct else f"Не совсем. Правильный ответ: {options[correct]}."
     if callback.message is not None:
-        photo, caption = _dental_visual("script")
-        await send_photo_screen(callback.message, f"{result}\n\n{explanation}", photo=photo, caption=caption, reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        await send_screen(callback.message, f"{result}\n\n{explanation}", reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="⬅️ К обучению", callback_data="dentistry:training")],
             [InlineKeyboardButton(text="🦷 В меню стоматологии", callback_data="dentistry:menu")],
         ]))
     await callback.answer()
-
 
 @router.message(F.text == "⬅️ Главное меню")
 async def dentistry_back_main(message: Message, state: FSMContext) -> None:
