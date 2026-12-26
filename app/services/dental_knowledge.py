@@ -353,6 +353,8 @@ ADDITIONAL_SERVICES = {
 }
 SERVICES.update(ADDITIONAL_SERVICES)
 
+ALL_SERVICES = {**SERVICES, **ADDITIONAL_SERVICES}
+
 SERVICE_DEEP = {
     "Профессиональная гигиена": "Перед процедурой специалист оценивает дёсны, отложения, чувствительность и имеющиеся конструкции. После процедуры могут дать индивидуальные рекомендации по щётке, межзубной гигиене и домашнему уходу. Возможна кратковременная чувствительность.",
     "Лечение кариеса": "Важно различать начальные изменения эмали и сформированную полость: подходы могут отличаться. После удаления поражённых тканей врач выбирает способ восстановления контактных пунктов и анатомии зуба. После лечения возможна временная чувствительность; при нарастающей или длительной боли нужно связаться с клиникой.",
@@ -472,7 +474,7 @@ def search_dental_knowledge(query: str, limit: int = 10) -> list[tuple[str, str,
     for word in query_tokens:
         expanded.update(tokens(SEARCH_ALIASES.get(word, "")))
     datasets = (
-        ("problem", PROBLEMS), ("service", SERVICES), ("script", SCRIPTS),
+        ("problem", PROBLEMS), ("service", ALL_SERVICES), ("script", SCRIPTS),
         ("sale", SALES), ("salesflow", SALES_FLOW), ("glossary", GLOSSARY),
         ("compare", COMPARE),
     )
@@ -543,8 +545,8 @@ def dental_item_text(kind: str, name: str) -> str:
             + (f"Для менеджера:\n{guide}\n\n" if guide else "")
             + "Важно: по симптомам нельзя надёжно поставить диагноз. Причину и лечение определяет врач после осмотра и диагностики."
         )
-    if kind == "service" and name in SERVICES:
-        what, when, how, benefit, limits, ask = SERVICES[name]
+    if kind == "service" and name in ALL_SERVICES:
+        what, when, how, benefit, limits, ask = ALL_SERVICES[name]
         extra = SERVICE_EXTRA.get(name, ("Подходящий вариант определяет врач после осмотра.", "План зависит от клинической ситуации.", "Не обещай результат, сроки или отсутствие дискомфорта.", "Предложи консультацию специалиста."))
         variants, factors, concerns, next_step = extra
         deep = SERVICE_DEEP.get(name, "Этапы, материалы и особенности восстановления определяются врачом индивидуально.")
