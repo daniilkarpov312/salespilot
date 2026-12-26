@@ -30,7 +30,7 @@
 - [x] Permission-protected organization audit log with client/deal/task and team-target record-level visibility
 - [x] Offline sales objection playbook for common objections
 - [x] Separate dentistry knowledge section migrated from DentalHelper (services, symptoms, glossary, patient-friendly explanations, comparisons, objections, message templates and manager training)
-- [x] Offline typo-tolerant universal knowledge search across dentistry, sales techniques, objections and permission-scoped organization templates
+- [x] Offline typo-tolerant universal search across dentistry, sales techniques, objections, permission-scoped organization templates and permission-scoped clients, deals and open tasks
 - [x] SQLite online backup utility with integrity check
 - [x] CSV/XLSX import parsing, preview, confirmation, manual field mapping and duplicate detection by normalized phone and tax ID
 - [x] CSV and XLSX client export with permission and row-level visibility checks
