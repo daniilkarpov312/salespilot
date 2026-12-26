@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _expected_revision() -> str:
     config = Config(str(ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(ROOT / "migrations"))
     return ScriptDirectory.from_config(config).get_current_head()
 
 
