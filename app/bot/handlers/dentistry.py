@@ -22,6 +22,9 @@ router = Router(name="dentistry")
 DENTAL_VISUALS = {
     "anatomy": ("Tooth Anatomy Part 1.png", "Анатомическая схема зуба · BruceBlaus", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "implant": ("Single tooth replacement.jpg", "Фотография импланта перед ортопедическим восстановлением · Coronation Dental Specialty Group", "https://creativecommons.org/licenses/by-sa/3.0/"),
+    "all_on_4": ("X Rays All on 4 and All on 6 Dental Implants Case.jpg", "Рентгеновский пример реабилитации All-on-4 и All-on-6 · Danjhon", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "full_arch": ("Types of Full Arch Dental Implants.png", "Схемы вариантов полной имплантационной реабилитации · MakaroniRoni", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "implant_overdenture": ("Implant supported overdenture.jpg", "Фотография протеза с опорой на импланты · Ian Furst", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "implant_placement": ("Basicimplant implantplacement.jpg", "Схема установки импланта · Coronation Dental Specialty Group", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "sinus_lift": ("Sinus lift.jpg", "3D-иллюстрация синус-лифтинга · Alex Mit", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "sinus_graft": ("Robert Gougaloff Sinus Augmentation 3.JPG", "Иллюстрация внесения костного материала при синус-лифтинге · Robert Gougaloff · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
@@ -66,7 +69,7 @@ DENTAL_IMAGE_BY_ITEM = {
     "Имплантация": "implant",
     "Костная пластика / НКР": "bone_graft",
     "Синус-лифтинг": "sinus_lift",
-    "All-on-4 / All-on-6": "implant",
+    "All-on-4 / All-on-6": "all_on_4",
     "Мостовидный протез": "bridge",
     "Частичный съёмный протез": "denture",
     "Полный съёмный протез": "denture",
@@ -189,9 +192,9 @@ def _service_stage_visuals(name: str) -> list[tuple[str, str]]:
             ("implant", "Этап 3. Имплант и восстановленная коронковая часть — 3D-иллюстрация"),
         ],
         "All-on-4 / All-on-6": [
-            ("anatomy", "Этап 1. Оценка анатомии и планирование"),
-            ("implant", "Этап 2. Имплантационная опора — учебная схема"),
-            ("dental_model", "Этап 3. Восстановление зубного ряда — учебная модель"),
+            ("full_arch", "Этап 1. Схема вариантов восстановления всей зубной дуги"),
+            ("all_on_4", "Этап 2. Рентгеновский пример установки четырёх и шести имплантов"),
+            ("implant_overdenture", "Этап 3. Протез с опорой на импланты"),
         ],
         "Костная пластика / НКР": [
             ("bone_graft_material", "Этап 1. Костный материал для восстановления объёма"),
@@ -220,6 +223,34 @@ def _service_stage_visuals(name: str) -> list[tuple[str, str]]:
         file_page = "https://commons.wikimedia.org/wiki/File:" + quote(filename.replace(" ", "_"))
         caption = f"{stage_title}. {credit}. Лицензия: {license_url}. Источник: {file_page}. Учебная иллюстрация."
         result.append((photo_url, caption))
+    return result
+
+
+def _compare_stage_visuals(name: str) -> list[tuple[str, str]]:
+    pairs = {
+        "Имплант или мост": [
+            ("implant", "Вариант 1. Имплант как отдельная опора"),
+            ("bridge", "Вариант 2. Мостовидный протез с опорой на соседние зубы"),
+        ],
+        "Брекеты или элайнеры": [
+            ("braces", "Вариант 1. Брекет-система"),
+            ("aligners", "Вариант 2. Прозрачные элайнеры"),
+        ],
+        "Коронка или винир": [
+            ("crown", "Вариант 1. Зубная коронка"),
+            ("veneer", "Вариант 2. Винир"),
+        ],
+        "Съёмный протез или импланты": [
+            ("denture", "Вариант 1. Съёмный протез"),
+            ("implant_overdenture", "Вариант 2. Конструкция с опорой на импланты"),
+        ],
+    }
+    result = []
+    for visual_key, title in pairs.get(name, []):
+        filename, credit, license_url = DENTAL_VISUALS[visual_key]
+        photo_url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + quote(filename) + "?width=1100"
+        file_page = "https://commons.wikimedia.org/wiki/File:" + quote(filename.replace(" ", "_"))
+        result.append((photo_url, f"{title}. {credit}. Лицензия: {license_url}. Источник: {file_page}. Учебная иллюстрация."))
     return result
 
 
@@ -424,6 +455,13 @@ async def dentistry_item_callback(callback: CallbackQuery, state: FSMContext) ->
         markup = _item_keyboard(kind, int(raw_index) if kind == "service" else None)
         if kind in {"sale", "salesflow", "template"}:
             await send_screen(callback.message, body, reply_markup=markup)
+        elif kind == "compare":
+            visuals = _compare_stage_visuals(name)
+            if visuals:
+                (photo, caption), *extra_photos = visuals
+                await send_photo_screen(callback.message, body, photo=photo, caption=caption, extra_photos=extra_photos, reply_markup=markup)
+            else:
+                await send_screen(callback.message, body, reply_markup=markup)
         else:
             photo, caption = _dental_visual(kind, name)
             await send_photo_screen(callback.message, body, photo=photo, caption=caption, reply_markup=markup)
