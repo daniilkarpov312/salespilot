@@ -56,6 +56,9 @@ async def test_universal_search_handler_stores_results_and_shows_inline_buttons(
 
     monkeypatch.setattr(universal_search, "SessionFactory", lambda: FakeSession())
     monkeypatch.setattr(universal_search, "list_templates", AsyncMock(return_value=[]))
+    monkeypatch.setattr(universal_search, "list_clients", AsyncMock(return_value=[]))
+    monkeypatch.setattr(universal_search, "list_deals", AsyncMock(return_value=[]))
+    monkeypatch.setattr(universal_search, "list_tasks", AsyncMock(return_value=[]))
     send = AsyncMock()
     monkeypatch.setattr(universal_search, "send_screen", send)
 
