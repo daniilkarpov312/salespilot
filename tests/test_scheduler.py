@@ -15,7 +15,8 @@ from app.services.clients import add_client, set_client_followup
 os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN_FOR_SCHEDULER_TESTS")
 
 from app.scheduler import (
-    send_client_followup_reminders, send_daily_digests, send_due_task_reminders,
+    create_scheduler, send_client_followup_reminders, send_daily_digests,
+    send_due_task_reminders,
 )  # noqa: E402
 
 
@@ -118,3 +119,43 @@ async def test_scheduled_messages_do_not_recommend_unsupported_slash_commands(mo
     assert any("раздел «Клиенты»" in text for _, text in bot.messages)
 
     await engine.dispose()
+
+
+def test_production_sqlite_scheduler_adds_daily_backup_job(monkeypatch):
+    monkeypatch.setattr(
+        "app.scheduler.get_settings",
+        lambda: SimpleNamespace(
+            app_env="production",
+            database_url="sqlite+aiosqlite:///./salespilot.db",
+        ),
+    )
+    scheduler = create_scheduler(object())
+    job = scheduler.get_job("salespilot_sqlite_daily_backup")
+
+    assert job is not None
+    assert job.trigger.fields[5].name == "hour"
+    assert str(job.trigger.fields[5]) == "3"
+    assert job.trigger.fields[6].name == "minute"
+    assert str(job.trigger.fields[6]) == "15"
+
+
+def test_daily_backup_job_is_not_added_for_development_or_postgresql(monkeypatch):
+    monkeypatch.setattr(
+        "app.scheduler.get_settings",
+        lambda: SimpleNamespace(
+            app_env="development",
+            database_url="sqlite+aiosqlite:///./salespilot.db",
+        ),
+    )
+    development_scheduler = create_scheduler(object())
+    assert development_scheduler.get_job("salespilot_sqlite_daily_backup") is None
+
+    monkeypatch.setattr(
+        "app.scheduler.get_settings",
+        lambda: SimpleNamespace(
+            app_env="production",
+            database_url="postgresql+asyncpg://user:pass@localhost/db",
+        ),
+    )
+    postgres_scheduler = create_scheduler(object())
+    assert postgres_scheduler.get_job("salespilot_sqlite_daily_backup") is None
