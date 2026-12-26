@@ -10,7 +10,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from app.bot.keyboards.main import dentistry_menu_keyboard, dentistry_tools_keyboard, main_menu_keyboard
 from app.bot.ui import send_photo_screen, send_screen
 from app.services.dental_knowledge import (
-    ALL_SERVICES, COMPARE, GLOSSARY, MESSAGE_TEMPLATES, PROBLEMS,
+    ALL_SERVICES, COMPARE, GLOSSARY, MESSAGE_TEMPLATES, PROBLEMS, SERVICE_EXTRA, SERVICE_DEEP,
     QUESTIONS, QUIZ, SALES, SALES_FLOW, SCRIPTS, TRAINING_SCENARIOS,
     dental_item_text, search_dental_knowledge,
 )
