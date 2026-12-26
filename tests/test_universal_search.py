@@ -140,3 +140,31 @@ def test_additional_dental_treatments_are_in_the_shared_catalog_and_search():
     assert "Мостовидный протез" in ALL_SERVICES
     results = search_knowledge("мостовидный протез", limit=8)
     assert any(item["title"] == "Мостовидный протез" for item in results)
+
+
+def test_universal_search_results_are_grouped_into_clear_sections():
+    from app.bot.handlers.universal_search import _results_text
+
+    text = _results_text("поставить зуб", [
+        {"kind": "dental", "category": "problem", "title": "Нет одного или нескольких зубов"},
+        {"kind": "dental", "category": "service", "title": "Имплантация"},
+        {"kind": "dental", "category": "glossary", "title": "Имплант"},
+    ])
+    assert "ОПИСАНИЯ И ЖАЛОБЫ" in text
+    assert "УСЛУГИ И ЛЕЧЕНИЕ" in text
+    assert "ТЕРМИНЫ" in text
+    assert "Имплантация" in text
+
+
+@pytest.mark.asyncio
+async def test_universal_search_accepts_plain_text_without_opening_search_button(monkeypatch):
+    from app.bot.handlers import universal_search
+
+    message = SimpleNamespace(text="имплантация", from_user=SimpleNamespace(id=123))
+    state = SimpleNamespace(
+        update_data=AsyncMock(),
+        set_state=AsyncMock(),
+    )
+    monkeypatch.setattr(universal_search, "universal_search_query", AsyncMock())
+    await universal_search.universal_search_any_text(message, state)
+    universal_search.universal_search_query.assert_awaited_once_with(message, state)
