@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.database.base import Base
 from app.database import models  # noqa: F401
-from app.database.models import Activity
+from app.database.models import Activity, User
 from app.services.accounts import (
     accept_invitation,
     create_invitation,
@@ -49,6 +49,8 @@ async def test_owner_security_settings_control_admin_invites_and_member_exports(
         assert settings["admin_invites"] is False
         with pytest.raises(PermissionError, match="отключил"):
             await create_invitation(session, admin_tg.id, "observer")
+        owner_invitation = await create_invitation(session, owner_tg.id, "manager")
+        assert owner_invitation.is_active is True
 
         # Existing admin invitations are revalidated when the invite is accepted.
         with pytest.raises(ValueError, match="владелец отключил"):
@@ -78,8 +80,11 @@ async def test_owner_security_settings_control_admin_invites_and_member_exports(
                 Activity.action == "organization.security_setting_changed",
             )
         )).scalars().all()
+        owner_user = (await session.execute(
+            select(User).where(User.telegram_id == owner_tg.id)
+        )).scalar_one()
         assert len(events) == 2
-        assert {event.actor_user_id for event in events}
+        assert {event.actor_user_id for event in events} == {owner_user.id}
 
     await engine.dispose()
 
