@@ -23,6 +23,7 @@ If startup or migration fails, stop the worker and inspect logs before retrying.
 - `DATABASE_URL`: recommended PostgreSQL connection string using the async SQLAlchemy driver, for example `postgresql+asyncpg://USER:PASSWORD@HOST:5432/DBNAME`.
 - `APP_ENV=production`
 - `LOG_LEVEL=INFO`
+- Optional SQLite backup settings: `BACKUP_DIR`, `BACKUP_KEEP`, `BACKUP_MAX_AGE_HOURS`, `BACKUP_REQUIRED`.
 
 Do not commit a real `.env` file or Telegram token.
 
@@ -43,7 +44,7 @@ Use a persistent background worker, not a short-lived or sleeping web app. Avail
 7. Send `/start` to the bot and verify that the personal workspace is created.
 8. Keep exactly one worker running for this Telegram token.
 
-For daily backups, if the selected plan supports scheduled commands, configure `BACKUP_DIR=/data/backups BACKUP_KEEP=7 python scripts/backup_sqlite.py` to run daily. The script uses SQLite's online backup API, checks integrity and retains the seven newest backup files. After confirming the schedule works, set `BACKUP_DIR=/data/backups BACKUP_MAX_AGE_HOURS=30 BACKUP_REQUIRED=true` so the healthcheck fails when no sufficiently recent backup exists. Periodically download a copy to another location and test restoring it before storing important customer data.
+For file-backed SQLite in `APP_ENV=production`, SalesPilot automatically creates a daily backup at 03:15 UTC from its scheduler; no separate host cron is required. Backups are written beside the database in a `backups` folder by default. You can set `BACKUP_DIR=/data/backups` and `BACKUP_KEEP=7` explicitly. The script uses SQLite's online backup API, checks integrity and retains the newest seven backups. After confirming the daily backup is appearing, set `BACKUP_MAX_AGE_HOURS=30 BACKUP_REQUIRED=true` so the healthcheck fails when no sufficiently recent backup exists. Periodically download a copy to another location and test restoring it before storing important customer data.
 
 Never put the Telegram token in GitHub files, commit messages, screenshots, or chat messages.
 
@@ -66,7 +67,7 @@ Use the repository root as the working directory.
 ## Backups
 
 - For PostgreSQL, enable automatic provider backups and periodically test a restore. A manual dump can be created with `pg_dump` using the provider's recommended connection settings.
-- For SQLite, run `BACKUP_DIR=/data/backups BACKUP_KEEP=7 python scripts/backup_sqlite.py`. The script uses SQLite's online backup API, verifies integrity and rotates old files.
+- For production file-backed SQLite, the bot scheduler runs `scripts/backup_sqlite.py` daily at 03:15 UTC. You can also run it manually with `python scripts/backup_sqlite.py`; it uses SQLite's online backup API, verifies integrity and rotates old files.
 - For a first single-worker launch on a host with a durable `/data` volume, SQLite is supported if daily backups are configured and restore-tested. For a larger production workload, multiple app instances, or stronger recovery guarantees, use PostgreSQL with provider-managed backups. In every case run exactly one polling worker per bot token and use a persistent worker service; do not use an ephemeral/serverless runtime.
 - Keep backups outside the application container or on a durable storage volume.
 - Restore procedure for SQLite: stop the worker first; copy the verified backup to the configured database path; while the worker is stopped, remove stale `-wal` and `-shm` sidecar files next to that database if they exist; run `python -c "import sqlite3; c=sqlite3.connect('/data/salespilot.db'); print(c.execute('PRAGMA integrity_check').fetchone()[0]); c.close()"` and require `ok`; then restart and inspect migration/startup logs. Keep a separate copy of the pre-restore database.
