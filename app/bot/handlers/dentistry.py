@@ -126,11 +126,44 @@ def _catalog_keyboard(kind: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def _item_keyboard(kind: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
+def _item_keyboard(kind: str, index: int | None = None) -> InlineKeyboardMarkup:
+    rows = []
+    if kind == "service" and index is not None:
+        rows.extend([
+            [InlineKeyboardButton(text="🧭 Как проходит", callback_data=f"dentistry:detail:{kind}:{index}:how")],
+            [InlineKeyboardButton(text="💬 Объяснить пациенту", callback_data=f"dentistry:detail:{kind}:{index}:patient")],
+            [InlineKeyboardButton(text="✅ Показания", callback_data=f"dentistry:detail:{kind}:{index}:indications")],
+            [InlineKeyboardButton(text="⚠️ Противопоказания и ограничения", callback_data=f"dentistry:detail:{kind}:{index}:contra")],
+        ])
+    rows.extend([
         [InlineKeyboardButton(text="⬅️ К списку", callback_data=f"dentistry:list:{kind}")],
         [InlineKeyboardButton(text="🦷 В меню стоматологии", callback_data="dentistry:menu")],
     ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _service_detail_text(name: str, section: str) -> str:
+    what, when, how, benefit, limits, ask = ALL_SERVICES[name]
+    extra = SERVICE_EXTRA.get(name, ("", "", "", ""))
+    variants, factors, concerns, next_step = extra
+    deep = SERVICE_DEEP.get(name, "")
+    patient = SCRIPTS.get(name) or (
+        f"{what} Врач сначала оценит состояние и объяснит, подходит ли этот вариант именно вам. "
+        "До осмотра нельзя точно определить показания и объём лечения."
+    )
+    if section == "how":
+        return f"🧭 Как проходит: {name}\\n\\n{how}\\n\\n{deep or 'Последовательность и количество этапов врач определяет индивидуально.'}"
+    if section == "patient":
+        return f"💬 Как объяснить пациенту: {name}\\n\\n{patient}"
+    if section == "indications":
+        return f"✅ Когда может применяться: {name}\\n\\n{when}\\n\\nОкончательные показания подтверждает врач после осмотра и необходимой диагностики."
+    return (
+        f"⚠️ Противопоказания и ограничения: {name}\\n\\n{limits}\\n\\n"
+        "У процедуры могут быть временные или постоянные ограничения, связанные с общим здоровьем, "
+        "состоянием полости рта, принимаемыми препаратами и особенностями лечения. "
+        "Универсальный список противопоказаний для всех пациентов некорректен: его определяет врач "
+        "после сбора анамнеза и обследования. Менеджер не должен самостоятельно допускать пациента к процедуре."
+    )
 
 
 def _search_keyboard(items: list[tuple[str, str, int]]) -> InlineKeyboardMarkup:
@@ -254,6 +287,37 @@ async def dentistry_list_callback(callback: CallbackQuery, state: FSMContext) ->
     await callback.answer()
 
 
+@router.callback_query(F.data.startswith("dentistry:detail:"))
+async def dentistry_service_detail_callback(callback: CallbackQuery, state: FSMContext) -> None:
+    parts = callback.data.split(":")
+    if len(parts) != 5 or parts[2] != "service":
+        await callback.answer("Раздел не найден.", show_alert=True)
+        return
+    try:
+        index = int(parts[3])
+        name = list(ALL_SERVICES)[index]
+    except (ValueError, IndexError):
+        await callback.answer("Услуга не найдена.", show_alert=True)
+        return
+    section = parts[4]
+    if section not in {"how", "patient", "indications", "contra"}:
+        await callback.answer("Материал не найден.", show_alert=True)
+        return
+    if callback.message is not None:
+        photo, caption = _dental_visual("service", name)
+        await send_photo_screen(
+            callback.message,
+            _service_detail_text(name, section),
+            photo=photo,
+            caption=caption,
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="⬅️ К карточке услуги", callback_data=f"dentistry:item:service:{index}")],
+                [InlineKeyboardButton(text="⬅️ К списку услуг", callback_data="dentistry:list:service")],
+            ]),
+        )
+    await callback.answer()
+
+
 @router.callback_query(F.data.startswith("dentistry:item:"))
 async def dentistry_item_callback(callback: CallbackQuery, state: FSMContext) -> None:
     parts = callback.data.split(":")
@@ -276,7 +340,7 @@ async def dentistry_item_callback(callback: CallbackQuery, state: FSMContext) ->
         photo, caption = _dental_visual(kind, name)
         await send_photo_screen(
             callback.message, body, photo=photo, caption=caption,
-            reply_markup=_item_keyboard(kind),
+            reply_markup=_item_keyboard(kind, int(raw_index) if kind == "service" else None),
         )
     await callback.answer()
 
