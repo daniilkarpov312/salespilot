@@ -1,0 +1,110 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.services.dental_knowledge import (
+    COMPARE, CONDITION_GUIDE, GLOSSARY, MESSAGE_TEMPLATES, PROBLEMS,
+    SALES, SALES_FLOW, SCRIPTS, SERVICES, TRAINING_SCENARIOS,
+    dental_item_text, search_dental_knowledge,
+)
+
+
+def test_dental_knowledge_migration_contains_full_core_catalogs():
+    assert len(SERVICES) >= 20
+    assert len(PROBLEMS) >= 15
+    assert len(GLOSSARY) >= 10
+    assert len(COMPARE) >= 4
+    assert len(SALES) >= 5
+    assert len(SALES_FLOW) >= 5
+    assert len(SCRIPTS) >= 5
+    assert len(MESSAGE_TEMPLATES) >= 5
+    assert len(TRAINING_SCENARIOS) >= 4
+    assert len(CONDITION_GUIDE) >= 8
+
+
+def test_dental_service_card_is_detailed_and_has_clinical_boundary():
+    text = dental_item_text("service", "Имплантация")
+    assert "Что это" in text
+    assert "Как проходит" in text
+    assert "Частые опасения" in text
+    assert "Что спросить" in text
+    assert "план лечения определяет врач" in text
+    assert "цены в справочнике не приводятся" in text.lower()
+
+
+def test_dental_symptom_card_explains_patient_language_without_diagnosing():
+    text = dental_item_text("problem", "Болит зуб")
+    assert "Возможные причины" in text
+    assert "Что уточнить у пациента" in text
+    assert "Как объяснить простыми словами" in text
+    assert "нельзя надёжно поставить диагноз" in text
+
+
+def test_dental_glossary_and_comparisons_are_searchable():
+    glossary = dental_item_text("glossary", "Абатмент")
+    compare = dental_item_text("compare", "Имплант или мост")
+    assert "Соединительный элемент" in glossary
+    assert "Решение принимает врач" in compare
+    assert search_dental_knowledge("абатмент")[0][0:2] == ("glossary", "Абатмент")
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_kind", "expected_name"),
+    [
+        ("болит зуб", "problem", "Болит зуб"),
+        ("хочу поставить зуб", "service", "Имплантация"),
+        ("запах изо рта", "problem", "Неприятный запах изо рта"),
+        ("кровоточат десны", "problem", "Кровоточат дёсны"),
+        ("дорого в другой клинике дешевле", "sale", "Дорого"),
+    ],
+)
+def test_dental_search_understands_patient_phrases(query, expected_kind, expected_name):
+    results = search_dental_knowledge(query)
+    assert results
+    assert (expected_kind, expected_name) in [(kind, name) for kind, name, _ in results]
+
+
+@pytest.mark.asyncio
+async def test_dentistry_main_button_opens_dedicated_section(monkeypatch):
+    from app.bot.handlers import dentistry
+
+    message = SimpleNamespace(text="🦷 Стоматология")
+    state = SimpleNamespace(clear=AsyncMock())
+    send = AsyncMock()
+    monkeypatch.setattr(dentistry, "send_screen", send)
+
+    await dentistry.dentistry_menu(message, state)
+
+    state.clear.assert_awaited_once()
+    send.assert_awaited_once()
+    assert "СТОМАТОЛОГИЯ" in send.await_args.args[1]
+    labels = [
+        button.text
+        for row in send.await_args.kwargs["reply_markup"].keyboard
+        for button in row
+    ]
+    assert "🦷 Виды лечения" in labels
+    assert "📖 Термины" in labels
+    assert "🎓 Обучение менеджера" in labels
+
+
+@pytest.mark.asyncio
+async def test_dentistry_search_handler_returns_relevant_clickable_results(monkeypatch):
+    from app.bot.handlers import dentistry
+
+    message = SimpleNamespace(text="болит зуб")
+    state = SimpleNamespace(clear=AsyncMock())
+    send = AsyncMock()
+    monkeypatch.setattr(dentistry, "send_screen", send)
+
+    await dentistry.dentistry_search_handler(message, state)
+
+    state.clear.assert_awaited_once()
+    markup = send.await_args.kwargs["reply_markup"]
+    callbacks = [
+        button.callback_data
+        for row in markup.inline_keyboard
+        for button in row
+    ]
+    assert any(value.startswith("dentistry:item:problem:") for value in callbacks)
