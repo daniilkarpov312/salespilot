@@ -366,3 +366,53 @@ def test_main_menu_exposes_dentistry_and_universal_search():
     assert "🦷 Стоматология" in labels
     assert "🔎 Умный поиск" in labels
     assert "🔎 Умный поиск" in NAVIGATION_BUTTONS
+
+
+@pytest.mark.asyncio
+async def test_send_photo_screen_sends_and_tracks_all_stage_images(monkeypatch):
+    from app.bot.ui import _screen_images, send_photo_screen
+
+    _screen_messages.clear()
+    _screen_images.clear()
+    bot = SimpleNamespace(delete_message=AsyncMock())
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=2001, type="private"),
+        bot=bot,
+        answer_photo=AsyncMock(side_effect=[
+            SimpleNamespace(message_id=501),
+            SimpleNamespace(message_id=502),
+        ]),
+        answer=AsyncMock(return_value=SimpleNamespace(message_id=503)),
+    )
+    await send_photo_screen(
+        message,
+        "Описание этапов",
+        photo="https://example.com/first.jpg",
+        caption="Этап 1",
+        extra_photos=[("https://example.com/second.jpg", "Этап 2")],
+    )
+    assert [call.kwargs["photo"] for call in message.answer_photo.await_args_list] == [
+        "https://example.com/first.jpg",
+        "https://example.com/second.jpg",
+    ]
+    assert _screen_images[2001] == [501, 502]
+    assert _screen_messages[2001] == 503
+
+
+@pytest.mark.asyncio
+async def test_send_screen_removes_every_image_from_previous_gallery():
+    from app.bot.ui import _screen_images
+
+    _screen_messages.clear()
+    _screen_images.clear()
+    sent = SimpleNamespace(message_id=604)
+    bot = SimpleNamespace(delete_message=AsyncMock())
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=2002, type="private"),
+        bot=bot,
+        answer=AsyncMock(return_value=sent),
+    )
+    _screen_messages[2002] = 603
+    _screen_images[2002] = [601, 602]
+    await send_screen(message, "Новый экран")
+    assert [call.kwargs["message_id"] for call in bot.delete_message.await_args_list] == [603, 601, 602]
