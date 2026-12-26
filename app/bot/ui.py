@@ -5,6 +5,7 @@ import logging
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message, ReplyKeyboardMarkup
 
+
 from app.bot.keyboards.main import main_menu_keyboard
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ STATEFUL_NAVIGATION_BUTTONS = {
 
 # One replaceable screen and the last section keyboard per private chat/user.
 _screen_messages: dict[int, int] = {}
+_screen_images: dict[int, int] = {}
 _screen_reply_markups: dict[int, ReplyKeyboardMarkup] = {}
 
 
@@ -58,14 +60,54 @@ async def send_screen(message: Message, text: str, **kwargs):
     elif "reply_markup" not in kwargs:
         kwargs["reply_markup"] = _screen_reply_markups.setdefault(key, main_menu_keyboard())
     previous_id = _screen_messages.get(key)
-    if previous_id is not None:
-        try:
-            await message.bot.delete_message(chat_id=message.chat.id, message_id=previous_id)
-        except TelegramAPIError:
-            logger.debug("Could not remove previous screen %s", previous_id, exc_info=True)
+    previous_image_id = _screen_images.pop(key, None)
+    for message_id in (previous_id, previous_image_id):
+        if message_id is not None:
+            try:
+                await message.bot.delete_message(chat_id=message.chat.id, message_id=message_id)
+            except TelegramAPIError:
+                logger.debug("Could not remove previous screen %s", message_id, exc_info=True)
     sent = await message.answer(text, **kwargs)
     _screen_messages[key] = sent.message_id
     return sent
+
+
+async def send_photo_screen(
+    message: Message,
+    text: str,
+    photo: str,
+    caption: str,
+    **kwargs,
+):
+    """Replace the current screen with an image followed by its full text."""
+    if not hasattr(message, "chat") or message.chat.type != "private":
+        return await message.answer(text, **kwargs)
+    key = message.chat.id
+    supplied_markup = kwargs.get("reply_markup")
+    if isinstance(supplied_markup, ReplyKeyboardMarkup):
+        _screen_reply_markups[key] = supplied_markup
+    elif "reply_markup" not in kwargs:
+        kwargs["reply_markup"] = _screen_reply_markups.setdefault(key, main_menu_keyboard())
+
+    previous_id = _screen_messages.get(key)
+    previous_image_id = _screen_images.pop(key, None)
+    for message_id in (previous_id, previous_image_id):
+        if message_id is not None:
+            try:
+                await message.bot.delete_message(chat_id=message.chat.id, message_id=message_id)
+            except TelegramAPIError:
+                logger.debug("Could not remove previous screen %s", message_id, exc_info=True)
+
+    try:
+        sent_photo = await message.answer_photo(photo=photo, caption=caption)
+    except TelegramAPIError:
+        logger.warning("Could not send dentistry illustration", exc_info=True)
+        return await send_screen(message, text, **kwargs)
+
+    sent_text = await message.answer(text, **kwargs)
+    _screen_images[key] = sent_photo.message_id
+    _screen_messages[key] = sent_text.message_id
+    return sent_text
 
 
 async def delete_incoming_message(message: Message) -> None:
