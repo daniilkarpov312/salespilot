@@ -119,3 +119,28 @@ async def test_stage_requirements_block_transition_until_deal_fields_are_filled(
         assert await update_deal_stage(session, telegram_user.id, deal.id, "proposal") is True
 
     await engine.dispose()
+
+
+def test_stage_requirement_and_deal_detail_keyboards_are_button_driven():
+    from app.bot.keyboards.main import (
+        deal_details_fields_keyboard,
+        pipeline_requirement_fields_keyboard,
+        pipeline_requirement_stage_keyboard,
+    )
+
+    stage_markup = pipeline_requirement_stage_keyboard([("proposal", "Предложение")])
+    assert stage_markup.keyboard[0][0].text == "📌 Предложение · proposal"
+
+    fields = [("amount", "Сумма сделки"), ("next_step", "Следующий шаг")]
+    markup = pipeline_requirement_fields_keyboard(fields, ["amount"])
+    labels = [button.text for row in markup.keyboard for button in row]
+    assert labels[:2] == ["✅ Сумма сделки · amount", "▫️ Следующий шаг · next_step"]
+    assert "💾 Сохранить требования" in labels
+
+    deal_markup = deal_details_fields_keyboard()
+    deal_labels = [button.text for row in deal_markup.keyboard for button in row]
+    assert "💰 Сумма сделки" in deal_labels
+    assert "👤 Контактное лицо" in deal_labels
+    assert "🧭 Следующий шаг" in deal_labels
+    assert "📅 Дата предложения" in deal_labels
+    assert "✅ Готово" in deal_labels
