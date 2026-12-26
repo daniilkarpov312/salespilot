@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
-from urllib.parse import quote
 
 from app.bot.keyboards.main import dentistry_menu_keyboard, dentistry_tools_keyboard, main_menu_keyboard
 from app.bot.ui import send_photo_screen, send_screen
@@ -25,7 +26,7 @@ DENTAL_VISUALS = {
     "caries": ("Dental decay.jpg", "Клиническая фотография кариеса · Shaimaa Abdellatif · Wikimedia Commons"),
     "gingivitis": ("Gingivitis-before-and-after-3.jpg", "Фото дёсен до и после лечения · Onetimeuseaccount · CC0"),
     "calculus": ("Dental Calculus.jpg", "Клиническая фотография зубного камня · JonathanPulse · CC0"),
-    "braces": ("Dental braces.jpg", "Фотография брекет-системы · Wikimedia Commons"),
+    "braces": ("Dentist adjusting braces to patient.jpg", "Фотография коррекции брекетов · Nenad Stojković · CC BY 2.0"),
     "aligners": ("DrSmile Aligner Behandlung.jpg", "Фотография лечения элайнерами · DrSmile Kommunikation · Wikimedia Commons"),
     "consultation": ("Visita odontoiatrica.jpg", "Фотография осмотра стоматолога · Conor Lawless · CC BY 2.0"),
     "pediatric": ("Dentistpatient.jpg", "Фотография детского стоматологического приёма · Jenlarrine · CC BY-SA 3.0"),
@@ -88,8 +89,9 @@ DENTAL_IMAGE_BY_KIND = {
 def _dental_visual(kind: str, name: str | None = None) -> tuple[str, str]:
     visual_key = DENTAL_IMAGE_BY_ITEM.get(name or "", DENTAL_IMAGE_BY_KIND.get(kind, "consultation"))
     filename, credit = DENTAL_VISUALS[visual_key]
-    photo_url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + quote(filename)
-    return photo_url, f"Иллюстрация к справочнику. {credit}. Изображение носит учебный характер."
+    photo_url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + quote(filename) + "?width=1100"
+    file_page = "https://commons.wikimedia.org/wiki/File:" + quote(filename.replace(" ", "_"))
+    return photo_url, f"Иллюстрация к справочнику. {credit}. Источник: {file_page}. Изображение носит учебный характер."
 
 
 
