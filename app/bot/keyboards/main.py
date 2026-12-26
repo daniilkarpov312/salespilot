@@ -54,7 +54,7 @@ def clients_menu_keyboard() -> ReplyKeyboardMarkup:
 def deals_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["📋 Список сделок", "➕ Новая сделка"],
-        ["🔄 Изменить этап сделки"],
+        ["🔄 Изменить этап сделки", "✏️ Данные сделки"],
         ["🧭 Воронка продаж", "⬅️ Главное меню"],
     ], "Раздел сделок")
 
@@ -192,7 +192,11 @@ def template_menu_keyboard() -> ReplyKeyboardMarkup:
 def pipeline_menu_keyboard(can_manage: bool = True) -> ReplyKeyboardMarkup:
     rows = [["🗂 Мои воронки", "📋 Этапы воронки"]]
     if can_manage:
-        rows.extend([["➕ Добавить этап"], ["↕️ Порядок этапов", "➖ Удалить этап"]])
+        rows.extend([
+            ["➕ Добавить этап"],
+            ["↕️ Порядок этапов", "➖ Удалить этап"],
+            ["📌 Обязательные поля"],
+        ])
     rows.extend([["⬅️ К списку воронок"], ["⬅️ К сделкам"]])
     return _keyboard(rows, "Настройка воронки")
 
@@ -231,6 +235,29 @@ def pipeline_items_keyboard(items: list[tuple[str, str]], action: str = "remove"
     rows = [[f"{prefix} {label} · {key}"] for key, label in items]
     rows.append(["⬅️ К воронке"])
     return _keyboard(rows, "Выберите этап")
+
+
+def pipeline_requirement_stage_keyboard(items: list[tuple[str, str]]) -> ReplyKeyboardMarkup:
+    rows = [[f"📌 {label} · {key}"] for key, label in items]
+    rows.append(["⬅️ К воронке"])
+    return _keyboard(rows, "Для какого этапа задать требования")
+
+
+def pipeline_requirement_fields_keyboard(items: list[tuple[str, str]], selected: list[str]) -> ReplyKeyboardMarkup:
+    rows = []
+    for key, label in items:
+        prefix = "✅" if key in selected else "▫️"
+        rows.append([f"{prefix} {label} · {key}"])
+    rows.extend([["💾 Сохранить требования"], ["⬅️ К выбору этапа"]])
+    return _keyboard(rows, "Отметь обязательные данные")
+
+
+def deal_details_fields_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        ["💰 Сумма сделки", "👤 Контактное лицо"],
+        ["🧭 Следующий шаг", "📅 Дата предложения"],
+        ["⬅️ К сделкам"],
+    ], "Какие данные изменить")
 
 
 def task_list_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
