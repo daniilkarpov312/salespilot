@@ -8,7 +8,7 @@ from app.services.dental_knowledge import (
     PROBLEMS, QUESTIONS, QUIZ, SALES, SALES_FLOW, SCRIPTS,
     TRAINING_SCENARIOS, dental_item_text, search_dental_knowledge,
 )
-from app.services.sales_playbook import DETAILS, OBJECTIONS
+from app.services.sales_playbook import DETAILS, OBJECTIONS, INDUSTRY_SCENARIOS
 
 
 QUERY_ALIASES = {
@@ -120,6 +120,24 @@ def _documents() -> list[dict[str, str]]:
         )
         docs.append({"kind": "sales", "title": item.get("title", key), "body": body,
                      "search": _flatten(item) + " " + _flatten(details), "category": "objection"})
+    for industry, pack in INDUSTRY_SCENARIOS.items():
+        for scenario in pack["items"]:
+            body = (
+                f"🏭 {pack['title']} · {scenario['title']}\\n\\n"
+                f"Как понять ситуацию: {scenario['diagnosis']}\\n\\n"
+                f"Ответ: {scenario['response']}\\n\\n"
+                f"Уточняющий вопрос: {scenario['question']}\\n\\n"
+                f"Следующий шаг: {scenario['next_step']}\\n\\n"
+                f"Что записать в CRM: {scenario['crm_action']}\\n\\n"
+                f"Чего избегать: {scenario['avoid']}"
+            )
+            docs.append({
+                "kind": "sales",
+                "title": f"{pack['title']}: {scenario['title']}",
+                "body": body,
+                "search": _flatten((industry, pack, scenario)),
+                "category": "industry_scenario",
+            })
     for title, scenario in TRAINING_SCENARIOS.items():
         body = (
             f"🎓 Тренировка менеджера · {title}\n\n"
