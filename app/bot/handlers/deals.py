@@ -3,11 +3,13 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 
 from aiogram.types import Message
-from app.bot.keyboards.main import deal_select_keyboard, deal_stage_keyboard, pipeline_select_keyboard
-
-from app.bot.keyboards.main import deals_menu_keyboard
+from app.bot.keyboards.main import (
+    deal_select_keyboard, deal_stage_keyboard, pipeline_select_keyboard,
+    deal_client_select_keyboard, deals_menu_keyboard, clients_menu_keyboard,
+)
 from app.database.session import SessionFactory
 from app.services.deals import create_deal, list_deals, update_deal_stage
+from app.services.clients import list_clients
 from app.services.pipelines import list_pipelines, list_pipeline_stages
 
 from app.bot.ui import send_screen
@@ -75,20 +77,49 @@ async def choose_pipeline_for_new_deal(message: Message, state: FSMContext) -> N
         await state.clear()
         await send_screen(message, "Воронка не найдена в твоём рабочем пространстве.", reply_markup=deals_menu_keyboard())
         return
+    async with SessionFactory() as session:
+        clients = await list_clients(session, message.from_user.id, limit=100)
+    if not clients:
+        await state.clear()
+        await send_screen(
+            message,
+            "Пока нет доступных клиентов. Сначала добавь клиента, затем вернись к созданию сделки.",
+            reply_markup=clients_menu_keyboard(),
+        )
+        return
     await state.update_data(pipeline_id=pipeline_id)
     await state.set_state(NewDealForm.client_id)
-    await send_screen(message, "Укажи номер клиента, для которого создаём сделку.", reply_markup=deals_menu_keyboard())
+    await send_screen(
+        message,
+        "Выбери клиента для новой сделки:",
+        reply_markup=deal_client_select_keyboard([(item.id, item.name) for item in clients]),
+    )
 
 
-@router.message(NewDealForm.client_id, F.text != "/cancel")
+@router.message(NewDealForm.client_id, F.text.startswith("👤 "))
 async def new_deal_client_handler(message: Message, state: FSMContext) -> None:
-    raw = (message.text or "").strip()
-    if not raw.isdigit():
-        await send_screen(message, "Нужен числовой номер клиента. Попробуй ещё раз.")
+    import re
+    match = re.search(r"#(\\d+)$", message.text or "")
+    if not match or message.from_user is None:
+        await send_screen(message, "Выбери клиента из списка кнопками.")
         return
-    await state.update_data(client_id=int(raw))
+    client_id = int(match.group(1))
+    async with SessionFactory() as session:
+        clients = await list_clients(session, message.from_user.id, limit=100)
+    selected = next((item for item in clients if item.id == client_id), None)
+    if selected is None:
+        await state.clear()
+        await send_screen(message, "Клиент больше недоступен. Начни создание сделки заново.", reply_markup=deals_menu_keyboard())
+        return
+    await state.update_data(client_id=client_id, client_name=selected.name)
     await state.set_state(NewDealForm.title)
-    await send_screen(message, "Введи название сделки.")
+    await send_screen(message, f"Клиент: {selected.name}\\nТеперь введи название сделки.")
+
+
+@router.message(NewDealForm.client_id, F.text == "⬅️ К сделкам")
+async def cancel_new_deal_client(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
 
 
 @router.message(NewDealForm.title, F.text != "/cancel")
