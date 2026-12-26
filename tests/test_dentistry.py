@@ -314,3 +314,10 @@ def test_comparison_cards_show_both_compared_treatment_options():
         assert len(visuals) == 2
         assert visuals[0][0] != visuals[1][0]
         assert all("commons.wikimedia.org" in photo for photo, _caption in visuals)
+
+
+def test_all_telegram_photo_assets_use_supported_raster_formats():
+    from app.bot.handlers.dentistry import DENTAL_VISUALS
+
+    for filename, _credit, _license in DENTAL_VISUALS.values():
+        assert filename.lower().endswith((".jpg", ".jpeg", ".png"))
