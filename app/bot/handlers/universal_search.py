@@ -211,8 +211,7 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
         return
     await send_screen(
         message,
-        f"🔎 Результаты по запросу «{query[:80]}»\n\n"
-        "Нашёл подходящие материалы. Выбери нужный:",
+        _results_text(query, results),
         reply_markup=_results_keyboard(results),
     )
 
