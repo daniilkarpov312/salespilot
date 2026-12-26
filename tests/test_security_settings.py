@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.database.base import Base
 from app.database import models  # noqa: F401
-from app.database.models import Activity, Invitation
+from app.database.models import Activity
 from app.services.accounts import (
     accept_invitation,
     create_invitation,
