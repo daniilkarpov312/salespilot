@@ -573,8 +573,8 @@ def dental_item_text(kind: str, name: str) -> str:
     if kind == "glossary" and name in GLOSSARY:
         simple = GLOSSARY_PATIENT.get(name, GLOSSARY[name])
         return (
-            f"📖 {name}\\n\\nТочное значение: {GLOSSARY[name]}\\n\\n"
-            f"Простыми словами: {simple}\\n\\n"
+            f"📖 {name}\n\nТочное значение: {GLOSSARY[name]}\n\n"
+            f"Простыми словами: {simple}\n\n"
             "Менеджеру: используй это объяснение, чтобы помочь пациенту понять термин, "
             "но не интерпретируй снимки и не делай медицинских выводов. Если вопрос касается диагноза или выбора лечения, подключи врача."
         )
