@@ -71,6 +71,7 @@ def tasks_menu_keyboard() -> ReplyKeyboardMarkup:
 def sales_menu_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["🧠 Техники продаж", "🛡 Возражения"],
+        ["🏭 Отраслевые сценарии"],
         ["💬 Шаблоны сообщений", "⬅️ Главное меню"],
     ], "Инструменты продаж")
 
