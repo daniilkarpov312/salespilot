@@ -130,7 +130,7 @@ def test_production_sqlite_scheduler_adds_daily_backup_job(monkeypatch):
         ),
     )
     scheduler = create_scheduler(object())
-    job = scheduler.get_job("salespilot_sqlite_daily_backup")
+    job = next((item for item in scheduler.get_jobs() if item.id == "salespilot_sqlite_daily_backup"), None)
 
     assert job is not None
     assert job.trigger.fields[5].name == "hour"
@@ -148,7 +148,7 @@ def test_daily_backup_job_is_not_added_for_development_or_postgresql(monkeypatch
         ),
     )
     development_scheduler = create_scheduler(object())
-    assert development_scheduler.get_job("salespilot_sqlite_daily_backup") is None
+    assert all(item.id != "salespilot_sqlite_daily_backup" for item in development_scheduler.get_jobs())
 
     monkeypatch.setattr(
         "app.scheduler.get_settings",
@@ -158,4 +158,4 @@ def test_daily_backup_job_is_not_added_for_development_or_postgresql(monkeypatch
         ),
     )
     postgres_scheduler = create_scheduler(object())
-    assert postgres_scheduler.get_job("salespilot_sqlite_daily_backup") is None
+    assert all(item.id != "salespilot_sqlite_daily_backup" for item in postgres_scheduler.get_jobs())
