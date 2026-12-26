@@ -12,7 +12,8 @@ Before each production release:
 4. Confirm the persistent database path and required environment variables in the hosting panel. Never copy secrets into the repository.
 5. Deploy the exact tested commit and inspect startup logs. Alembic migrations run before Telegram polling begins.
 6. In a private test account, verify `/start`, personal workspace creation, client create/edit, deal stage changes, task reminders, team invitation/permissions, CSV/XLSX import/export and audit visibility.
-7. Confirm the worker remains online after a controlled restart and that the database file and backup remain present.
+7. Run `python scripts/healthcheck.py` and confirm database connectivity and the current Alembic revision. For SQLite, a missing or stale backup is reported as a warning unless `BACKUP_REQUIRED=true`.
+8. Confirm the worker remains online after a controlled restart and that the database file and backup remain present.
 
 If startup or migration fails, stop the worker and inspect logs before retrying. Do not run old and new workers simultaneously. For rollback, stop the worker, preserve a copy of the current database, restore the verified pre-release backup, then deploy the previous tested commit. Do not try to reverse a partially applied production migration by manually editing the database.
 
@@ -42,7 +43,7 @@ Use a persistent background worker, not a short-lived or sleeping web app. Avail
 7. Send `/start` to the bot and verify that the personal workspace is created.
 8. Keep exactly one worker running for this Telegram token.
 
-For daily backups, if the selected plan supports scheduled commands, configure `BACKUP_DIR=/data/backups BACKUP_KEEP=7 python scripts/backup_sqlite.py` to run daily. The script uses SQLite's online backup API, checks integrity and retains the seven newest backup files. Periodically download a copy to another location and test restoring it before storing important customer data.
+For daily backups, if the selected plan supports scheduled commands, configure `BACKUP_DIR=/data/backups BACKUP_KEEP=7 python scripts/backup_sqlite.py` to run daily. The script uses SQLite's online backup API, checks integrity and retains the seven newest backup files. After confirming the schedule works, set `BACKUP_DIR=/data/backups BACKUP_MAX_AGE_HOURS=30 BACKUP_REQUIRED=true` so the healthcheck fails when no sufficiently recent backup exists. Periodically download a copy to another location and test restoring it before storing important customer data.
 
 Never put the Telegram token in GitHub files, commit messages, screenshots, or chat messages.
 
@@ -52,7 +53,7 @@ Never put the Telegram token in GitHub files, commit messages, screenshots, or c
 2. Configure the environment variables above in the hosting dashboard.
 3. Attach a persistent PostgreSQL database.
 4. Start the container. The application applies Alembic migrations automatically before polling starts.
-5. Check the worker logs for the startup message and verify the bot responds to `/start`.
+5. Check the worker logs for the startup message, verify the bot responds to `/start`, and inspect the container health status. The Dockerfile healthcheck verifies database connectivity and the current Alembic revision; it reports backup freshness as a warning unless `BACKUP_REQUIRED=true` is configured.
 
 ## Worker deployment without Docker
 
