@@ -74,13 +74,15 @@ async def test_dentistry_main_button_opens_dedicated_section(monkeypatch):
     message = SimpleNamespace(text="🦷 Стоматология")
     state = SimpleNamespace(clear=AsyncMock())
     send = AsyncMock()
-    monkeypatch.setattr(dentistry, "send_screen", send)
+    monkeypatch.setattr(dentistry, "send_photo_screen", send)
 
     await dentistry.dentistry_menu(message, state)
 
     state.clear.assert_awaited_once()
     send.assert_awaited_once()
     assert "СТОМАТОЛОГИЯ" in send.await_args.args[1]
+    assert "commons.wikimedia.org" in send.await_args.kwargs["photo"]
+    assert "CC BY" in send.await_args.kwargs["caption"]
     labels = [
         button.text
         for row in send.await_args.kwargs["reply_markup"].keyboard
@@ -158,3 +160,41 @@ async def test_manager_tools_have_clear_return_to_dentistry(monkeypatch):
     assert "⚖️ Сравнение методов" in labels
     assert "🎓 Обучение менеджера" in labels
     assert "⬅️ К стоматологии" in labels
+
+
+def test_dental_visuals_choose_relevant_illustrations_and_include_credits():
+    from app.bot.handlers.dentistry import _dental_visual
+
+    implant_url, implant_caption = _dental_visual("service", "Имплантация")
+    caries_url, caries_caption = _dental_visual("service", "Лечение кариеса")
+    term_url, term_caption = _dental_visual("glossary", "Эмаль")
+
+    assert "Dental-implant-illustration.jpg" in implant_url
+    assert "Dental%20decay.jpg" in caries_url
+    assert "Basic%20anatomy%20tooth.jpg" in term_url
+    assert "Alexmit art" in implant_caption
+    assert "Shaimaa Abdellatif" in caries_caption
+    assert "Источник:" in term_caption
+
+
+@pytest.mark.asyncio
+async def test_dentistry_item_sends_image_with_full_knowledge_card(monkeypatch):
+    from app.bot.handlers import dentistry
+
+    callback = SimpleNamespace(
+        data=f"dentistry:item:service:{list(dentistry.CATALOGS['service']).index('Имплантация')}",
+        message=SimpleNamespace(),
+        answer=AsyncMock(),
+    )
+    state = SimpleNamespace(clear=AsyncMock())
+    send = AsyncMock()
+    monkeypatch.setattr(dentistry, "send_photo_screen", send)
+
+    await dentistry.dentistry_item_callback(callback, state)
+
+    state.clear.assert_awaited_once()
+    send.assert_awaited_once()
+    assert "Что это" in send.await_args.args[1]
+    assert "Dental-implant-illustration.jpg" in send.await_args.kwargs["photo"]
+    assert "К списку" in str(send.await_args.kwargs["reply_markup"])
+    callback.answer.assert_awaited_once()
