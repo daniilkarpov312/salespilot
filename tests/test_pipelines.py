@@ -1,3 +1,4 @@
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -7,8 +8,11 @@ from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.services.accounts import get_or_create_user
 from app.services.clients import add_client
-from app.services.deals import create_deal, update_deal_stage
-from app.services.pipelines import add_pipeline_stage, list_pipeline_stages, move_pipeline_stage, remove_pipeline_stage
+from app.services.deals import create_deal, update_deal_details, update_deal_stage
+from app.services.pipelines import (
+    add_pipeline_stage, list_pipeline_stages, list_pipelines, move_pipeline_stage,
+    remove_pipeline_stage, set_pipeline_stage_requirements,
+)
 
 
 @pytest.mark.asyncio
@@ -73,3 +77,45 @@ def test_new_deal_client_picker_uses_clear_names_and_ids():
         "👤 Иван Петров · #18",
         "⬅️ К сделкам",
     ]
+
+
+@pytest.mark.asyncio
+async def test_stage_requirements_block_transition_until_deal_fields_are_filled():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    telegram_user = SimpleNamespace(id=990002, username="stage_rules", first_name="Stage Rules")
+
+    async with factory() as session:
+        await get_or_create_user(session, telegram_user)
+        client = await add_client(session, telegram_user.id, "Клиент для проверки")
+        deal = await create_deal(session, telegram_user.id, client.id, "Коммерческое предложение", 250000)
+        pipelines = await list_pipelines(session, telegram_user.id)
+        pipeline = next(item for item in pipelines if item.is_default)
+
+        await set_pipeline_stage_requirements(
+            session,
+            telegram_user.id,
+            pipeline.id,
+            "proposal",
+            ["contact_person", "next_step", "proposal_sent_at"],
+        )
+        with pytest.raises(ValueError, match="Контактное лицо.*Следующий шаг.*Дата отправки предложения"):
+            await update_deal_stage(session, telegram_user.id, deal.id, "proposal")
+
+        updated = await update_deal_details(
+            session,
+            telegram_user.id,
+            deal.id,
+            contact_person="Анна",
+            next_step="Позвонить и согласовать условия",
+            proposal_sent_at=date(2026, 12, 26),
+        )
+        assert updated is not None
+        assert updated.contact_person == "Анна"
+        assert updated.next_step == "Позвонить и согласовать условия"
+        assert updated.proposal_sent_at == date(2026, 12, 26)
+        assert await update_deal_stage(session, telegram_user.id, deal.id, "proposal") is True
+
+    await engine.dispose()
