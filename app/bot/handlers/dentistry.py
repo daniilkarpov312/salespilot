@@ -74,7 +74,7 @@ def _kind_icon(kind: str) -> str:
 
 
 def _template_text(name: str) -> str:
-    return f"✉️ {name}\n\n{MESSAGE_TEMPLATES[name]}\n\nПеред отправкой замени {name!r} placeholders such as {{name}} with the patient's name and проверь, что текст соответствует реальной ситуации."
+    return f"✉️ {name}\n\n{MESSAGE_TEMPLATES[name]}\n\nПеред отправкой замени {{name}} на имя пациента и проверь, что текст соответствует реальной ситуации."
 
 
 @router.message(F.text == "🦷 Стоматология")
