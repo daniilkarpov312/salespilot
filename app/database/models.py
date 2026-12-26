@@ -109,6 +109,7 @@ class Pipeline(Base):
     organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(100))
     stages: Mapped[list] = mapped_column(JSON, default=list)
+    stage_requirements: Mapped[dict] = mapped_column(JSON, default=dict)
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -126,6 +127,9 @@ class Deal(Base):
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
     stage: Mapped[str] = mapped_column(String(40), default="new")
     lost_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    contact_person: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    next_step: Mapped[str | None] = mapped_column(Text, nullable=True)
+    proposal_sent_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
