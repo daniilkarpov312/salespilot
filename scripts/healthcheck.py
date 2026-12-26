@@ -104,7 +104,7 @@ async def check_health(
     report["backup_age_hours"] = age
     database_ok = report["database"] == "ok" and report["migration"] == "ok"
     report["ok"] = database_ok and backup_ok
-    if report["ok"] and backup not in {"ok", "external_provider_backup_not_checked"}:
+    if report["ok"] and backup != "ok":
         report["status"] = "warning"
     else:
         report["status"] = "ok" if report["ok"] else "error"
