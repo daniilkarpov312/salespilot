@@ -70,7 +70,7 @@ def _results_text(query: str, items: list[dict]) -> str:
         lines.extend(["", label])
         lines.extend(f"• {title}" for title in titles[:5])
     lines.extend(["", "Нажми кнопку нужного материала ниже."])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def _results_keyboard(items: list[dict]) -> InlineKeyboardMarkup:
