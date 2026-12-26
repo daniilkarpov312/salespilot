@@ -43,10 +43,16 @@ DENTAL_VISUALS = {
     "wisdom_xray": ("Dental X-rays.JPG", "Рентгеновский снимок ретинированных зубов мудрости · Dmitry G · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
     "enamel": ("Tooth Smile.jpg", "Изображение эмали зуба под микроскопом · Pathologist without beard", "https://creativecommons.org/licenses/by/4.0/"),
     "consultation": ("Visita odontoiatrica.jpg", "Фотография стоматологического осмотра · Conor Lawless", "https://creativecommons.org/licenses/by/2.0/"),
+    "frenectomy": ("Lingual Frenectomy - Before and After.jpg", "Фото пластики уздечки языка до и после · Seattlegg", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "sealant": ("MandibularLeftFirstMolar08-15-06.jpg", "Фотография герметизации фиссур моляра · Wikimedia Commons", "https://creativecommons.org/licenses/by-sa/3.0/"),
 }
 
 DENTAL_IMAGE_BY_ITEM = {
     "Профессиональная гигиена": "calculus",
+    "Герметизация фиссур": "sealant",
+    "Пластика уздечки": "frenectomy",
+    "Лечение повышенной чувствительности": "enamel",
+    "Профилактический осмотр": "consultation",
     "Лечение кариеса": "caries",
     "Лечение корневых каналов": "root_canal",
     "Лечение пульпита": "root_canal",
@@ -81,6 +87,8 @@ DENTAL_IMAGE_BY_ITEM = {
     "Пульпит": "root_canal",
     "Периодонтит": "gingivitis",
     "Пульпа": "anatomy",
+    "Периодонт": "gingivitis",
+    "Ортопед": "crown",
     "Эмаль": "enamel",
     "Дентин": "anatomy",
     "Имплант": "implant",
