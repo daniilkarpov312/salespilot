@@ -22,7 +22,8 @@ def _similarity(left: str, right: str) -> float:
     return difflib.SequenceMatcher(None, left, right).ratio()
 
 
-def _score(query: str, title: str, content: str) -> int:
+def rank_text(query: str, title: str, content: str = "") -> int:
+    """Return a typo-tolerant relevance score for one searchable record."""
     q = _normalize(query)
     title_n = _normalize(title)
     haystack = _normalize(title + " " + content)
@@ -104,7 +105,7 @@ def search_knowledge(query: str, limit: int = 8) -> list[dict[str, str | int]]:
     dental_matches = search_dental_knowledge(query, limit=30)
     dental_rank = {(kind, name): score for kind, name, score in dental_matches}
     for doc in _documents():
-        score = _score(query, doc["title"], doc["search"])
+        score = rank_text(query, doc["title"], doc["search"])
         if doc["kind"] == "dental":
             score = max(score, dental_rank.get((doc["category"], doc["title"]), 0) * 2)
         if score:
