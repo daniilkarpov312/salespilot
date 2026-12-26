@@ -20,17 +20,17 @@ router = Router(name="dentistry")
 # Curated Wikimedia Commons illustrations and clinical reference photos.
 # Each caption includes the creator/source and the applicable reuse license.
 DENTAL_VISUALS = {
-    "anatomy": ("Basic anatomy tooth.jpg", "Схема строения зуба · Time3000 / Ian Furst · CC BY-SA 3.0"),
-    "implant": ("Dental-implant-illustration.jpg", "3D-иллюстрация импланта · Alexmit art · CC BY-SA 4.0"),
-    "root_canal": ("Root Canal Illustration.png", "Схема лечения корневых каналов · Jeremy Kemp · Public domain"),
-    "caries": ("Dental decay.jpg", "Клиническая фотография кариеса · Shaimaa Abdellatif · CC BY-SA 4.0"),
-    "gingivitis": ("Gingivitis-before-and-after-3.jpg", "Фото дёсен до и после лечения · Onetimeuseaccount · CC0"),
-    "calculus": ("Dental Calculus.jpg", "Клиническая фотография зубного камня · JonathanPulse · CC0"),
-    "braces": ("Dentist adjusting braces to patient.jpg", "Фотография коррекции брекетов · Nenad Stojković · CC BY 2.0"),
-    "aligners": ("DrSmile Aligner Behandlung.jpg", "Фотография лечения элайнерами · DrSmile Kommunikation · CC BY-SA 4.0"),
-    "consultation": ("Visita odontoiatrica.jpg", "Фотография осмотра стоматолога · Conor Lawless · CC BY 2.0"),
-    "pediatric": ("Dentistpatient.jpg", "Фотография детского стоматологического приёма · Jenlarrine · CC BY-SA 3.0"),
-    "dental_model": ("Dental model demonstrating oral anatomy with detailed teeth and gum structure in clear display.jpg", "Учебная модель зубов и дёсен · Shixart1985 · CC BY 2.0"),
+    "anatomy": ("Basic anatomy tooth.jpg", "Схема строения зуба · Time3000 / Ian Furst", "https://creativecommons.org/licenses/by-sa/3.0/"),
+    "implant": ("Dental-implant-illustration.jpg", "3D-иллюстрация импланта · Alexmit art", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "root_canal": ("Root Canal Illustration.png", "Схема лечения корневых каналов · Jeremy Kemp · Public domain", "https://creativecommons.org/publicdomain/zero/1.0/"),
+    "caries": ("Dental decay.jpg", "Клиническая фотография кариеса · Shaimaa Abdellatif", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "gingivitis": ("Gingivitis-before-and-after-3.jpg", "Фото дёсен до и после лечения · Onetimeuseaccount", "https://creativecommons.org/publicdomain/zero/1.0/"),
+    "calculus": ("Dental Calculus.jpg", "Клиническая фотография зубного камня · JonathanPulse", "https://creativecommons.org/publicdomain/zero/1.0/"),
+    "braces": ("Dentist adjusting braces to patient.jpg", "Фотография коррекции брекетов · Nenad Stojković", "https://creativecommons.org/licenses/by/2.0/"),
+    "aligners": ("DrSmile Aligner Behandlung.jpg", "Фотография лечения элайнерами · DrSmile Kommunikation", "https://creativecommons.org/licenses/by-sa/4.0/"),
+    "consultation": ("Visita odontoiatrica.jpg", "Фотография осмотра стоматолога · Conor Lawless", "https://creativecommons.org/licenses/by/2.0/"),
+    "pediatric": ("Dentistpatient.jpg", "Фотография детского стоматологического приёма · Jenlarrine", "https://creativecommons.org/licenses/by-sa/3.0/"),
+    "dental_model": ("Dental model demonstrating oral anatomy with detailed teeth and gum structure in clear display.jpg", "Учебная модель зубов и дёсен · Shixart1985", "https://creativecommons.org/licenses/by/2.0/"),
 }
 
 DENTAL_IMAGE_BY_ITEM = {
@@ -88,10 +88,10 @@ DENTAL_IMAGE_BY_KIND = {
 
 def _dental_visual(kind: str, name: str | None = None) -> tuple[str, str]:
     visual_key = DENTAL_IMAGE_BY_ITEM.get(name or "", DENTAL_IMAGE_BY_KIND.get(kind, "consultation"))
-    filename, credit = DENTAL_VISUALS[visual_key]
+    filename, credit, license_url = DENTAL_VISUALS[visual_key]
     photo_url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + quote(filename) + "?width=1100"
     file_page = "https://commons.wikimedia.org/wiki/File:" + quote(filename.replace(" ", "_"))
-    return photo_url, f"Иллюстрация к справочнику. {credit}. Источник: {file_page}. Изображение носит учебный характер."
+    return photo_url, f"Иллюстрация к справочнику. {credit}. Лицензия: {license_url}. Источник: {file_page}. Учебный материал."
 
 
 
