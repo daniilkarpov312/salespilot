@@ -5,10 +5,11 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import Message
 from app.bot.keyboards.main import (
     deal_select_keyboard, deal_stage_keyboard, pipeline_select_keyboard,
-    deal_client_select_keyboard, deals_menu_keyboard, clients_menu_keyboard,
+    deal_client_select_keyboard, deal_details_fields_keyboard,
+    deals_menu_keyboard, clients_menu_keyboard,
 )
 from app.database.session import SessionFactory
-from app.services.deals import create_deal, list_deals, update_deal_stage
+from app.services.deals import create_deal, list_deals, update_deal_details, update_deal_stage
 from app.services.clients import list_clients
 from app.services.pipelines import list_pipelines, list_pipeline_stages
 
@@ -28,6 +29,12 @@ class DealStageForm(StatesGroup):
     deal = State()
     stage = State()
     reason = State()
+
+
+class DealDetailsForm(StatesGroup):
+    deal = State()
+    field = State()
+    value = State()
 
 
 @router.message(F.text == "➕ Новая сделка")
@@ -156,7 +163,138 @@ async def new_deal_amount_handler(message: Message, state: FSMContext) -> None:
     await send_screen(message, f"✅ Сделка #{deal.id} создана: {deal.title} · {int(raw):,} ₽".replace(",", " "))
 
 
-@router.message(F.text == "📋 Список сделок")
+
+
+@router.message(F.text == "✏️ Данные сделки")
+async def start_deal_details(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    async with SessionFactory() as session:
+        deals = await list_deals(session, message.from_user.id)
+    if not deals:
+        await send_screen(message, "Сделок пока нет.", reply_markup=deals_menu_keyboard())
+        return
+    await state.set_state(DealDetailsForm.deal)
+    await send_screen(
+        message,
+        "Выбери сделку, данные которой нужно заполнить:",
+        reply_markup=deal_select_keyboard([(deal.id, deal.title) for deal in deals]),
+    )
+
+
+@router.message(DealDetailsForm.deal, F.text.startswith("💼 "))
+async def choose_deal_for_details(message: Message, state: FSMContext) -> None:
+    import re
+    match = re.search(r"#(\d+)$", message.text or "")
+    if not match or message.from_user is None:
+        await send_screen(message, "Выбери сделку из списка.")
+        return
+    deal_id = int(match.group(1))
+    async with SessionFactory() as session:
+        deals = await list_deals(session, message.from_user.id)
+    selected = next((item for item in deals if item.id == deal_id), None)
+    if selected is None:
+        await state.clear()
+        await send_screen(message, "Сделка не найдена или нет доступа.", reply_markup=deals_menu_keyboard())
+        return
+    await state.update_data(details_deal_id=deal_id)
+    await state.set_state(DealDetailsForm.field)
+    await send_screen(
+        message,
+        f"Сделка: {selected.title}\nВыбери, какие данные заполнить. Они пригодятся для контроля этапов.",
+        reply_markup=deal_details_fields_keyboard(),
+    )
+
+
+@router.message(DealDetailsForm.field, F.text.in_({
+    "💰 Сумма сделки", "👤 Контактное лицо", "🧭 Следующий шаг", "📅 Дата предложения"
+}))
+async def choose_deal_detail_field(message: Message, state: FSMContext) -> None:
+    prompts = {
+        "💰 Сумма сделки": ("amount", "Укажи сумму в рублях целым числом, например 150000."),
+        "👤 Контактное лицо": ("contact_person", "Введи имя контактного лица."),
+        "🧭 Следующий шаг": ("next_step", "Напиши следующий шаг, например: «Позвонить и согласовать условия»."),
+        "📅 Дата предложения": ("proposal_sent_at", "Укажи дату отправки предложения в формате ДД.ММ.ГГГГ, например 26.12.2026."),
+    }
+    key, prompt = prompts[message.text]
+    await state.update_data(details_field=key)
+    await state.set_state(DealDetailsForm.value)
+    await send_screen(message, prompt)
+
+
+@router.message(DealDetailsForm.value)
+async def save_deal_detail_field(message: Message, state: FSMContext) -> None:
+    from datetime import datetime
+    if message.from_user is None:
+        return
+    raw = (message.text or "").strip()
+    data = await state.get_data()
+    field = data.get("details_field")
+    kwargs = {}
+    if field == "amount":
+        normalized = raw.replace(" ", "").replace(",", "").replace(".", "")
+        if not normalized.isdigit() or int(normalized) > 2_000_000_000:
+            await send_screen(message, "Укажи сумму целым числом от 0 до 2 000 000 000 рублей.")
+            return
+        kwargs["amount_minor"] = int(normalized) * 100
+    elif field == "contact_person":
+        if not 1 <= len(raw) <= 160:
+            await send_screen(message, "Имя контактного лица должно содержать от 1 до 160 символов.")
+            return
+        kwargs["contact_person"] = raw
+    elif field == "next_step":
+        if not 1 <= len(raw) <= 1000:
+            await send_screen(message, "Следующий шаг должен содержать от 1 до 1000 символов.")
+            return
+        kwargs["next_step"] = raw
+    elif field == "proposal_sent_at":
+        try:
+            kwargs["proposal_sent_at"] = datetime.strptime(raw, "%d.%m.%Y").date()
+        except ValueError:
+            await send_screen(message, "Не удалось распознать дату. Используй формат ДД.ММ.ГГГГ, например 26.12.2026.")
+            return
+    else:
+        await state.clear()
+        await send_screen(message, "Не удалось определить поле. Начни изменение данных заново.", reply_markup=deals_menu_keyboard())
+        return
+    try:
+        async with SessionFactory() as session:
+            updated = await update_deal_details(
+                session, message.from_user.id, int(data["details_deal_id"]), **kwargs
+            )
+    except (ValueError, PermissionError) as exc:
+        await send_screen(message, str(exc), reply_markup=deal_details_fields_keyboard())
+        await state.set_state(DealDetailsForm.field)
+        return
+    if updated is None:
+        await state.clear()
+        await send_screen(message, "Сделка не найдена или нет доступа.", reply_markup=deals_menu_keyboard())
+        return
+    await state.set_state(DealDetailsForm.field)
+    await send_screen(
+        message,
+        "✅ Данные сделки обновлены. Можешь заполнить ещё одно поле или нажать «Готово».",
+        reply_markup=deal_details_fields_keyboard(),
+    )
+
+
+@router.message(DealDetailsForm.field, F.text == "✅ Готово")
+async def finish_deal_details(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
+
+
+@router.message(DealDetailsForm.deal, F.text == "⬅️ К сделкам")
+async def cancel_deal_details(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
+
+
+@router.message(DealDetailsForm.field, F.text == "⬅️ К сделкам")
+async def back_from_deal_detail_fields(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
+\n\n@router.message(F.text == "📋 Список сделок")
 async def deals_handler(message: Message) -> None:
     if message.from_user is None:
         return
