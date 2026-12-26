@@ -330,6 +330,8 @@ async def dentistry_menu(message: Message, state: FSMContext) -> None:
         "«хочу ровные зубы» или «чем коронка отличается от винира».\n\n"
         "Справочник помогает разобраться и подготовить объяснение. Диагноз и лечение "
         "определяет стоматолог после осмотра.",
+        photo=photo,
+        caption=caption,
         reply_markup=dentistry_menu_keyboard(),
     )
 
