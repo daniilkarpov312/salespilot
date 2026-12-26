@@ -27,7 +27,7 @@ DENTAL_VISUALS = {
     "gingivitis": ("Gingivitis-before-and-after-3.jpg", "Фото дёсен до и после лечения · Onetimeuseaccount · CC0"),
     "calculus": ("Dental Calculus.jpg", "Клиническая фотография зубного камня · JonathanPulse · CC0"),
     "braces": ("Dentist adjusting braces to patient.jpg", "Фотография коррекции брекетов · Nenad Stojković · CC BY 2.0"),
-    "aligners": ("DrSmile Aligner Behandlung.jpg", "Фотография лечения элайнерами · DrSmile Kommunikation · Wikimedia Commons"),
+    "aligners": ("DrSmile Aligner Behandlung.jpg", "Фотография лечения элайнерами · DrSmile Kommunikation · CC BY-SA 4.0"),
     "consultation": ("Visita odontoiatrica.jpg", "Фотография осмотра стоматолога · Conor Lawless · CC BY 2.0"),
     "pediatric": ("Dentistpatient.jpg", "Фотография детского стоматологического приёма · Jenlarrine · CC BY-SA 3.0"),
     "dental_model": ("Dental model demonstrating oral anatomy with detailed teeth and gum structure in clear display.jpg", "Учебная модель зубов и дёсен · Shixart1985 · CC BY 2.0"),
@@ -235,7 +235,8 @@ async def dentistry_section(message: Message, state: FSMContext) -> None:
         return
     if text == "❓ Вопросы пациенту":
         body = "❓ Вопросы для выявления потребности\n\n" + "\n".join(f"• {question}" for question in QUESTIONS)
-        await send_screen(message, body, reply_markup=dentistry_menu_keyboard())
+        photo, caption = _dental_visual("script")
+        await send_photo_screen(message, body, photo=photo, caption=caption, reply_markup=dentistry_menu_keyboard())
         return
     kind, title = sections[text]
     await send_screen(message, title + "\n\nВыбери материал:", reply_markup=_catalog_keyboard(kind))
@@ -283,22 +284,28 @@ async def dentistry_item_callback(callback: CallbackQuery, state: FSMContext) ->
 @router.message(F.text == "🧑‍💼 Помощь менеджеру")
 async def dentistry_manager_tools(message: Message, state: FSMContext) -> None:
     await state.clear()
-    await send_screen(
+    photo, caption = _dental_visual("script")
+    await send_photo_screen(
         message,
         "🧑‍💼 ПОМОЩЬ МЕНЕДЖЕРУ\n\n"
         "Здесь собраны подсказки для общения с пациентами: сравнение вариантов, "
         "ответы на сомнения, готовые сообщения и тренировка диалогов.",
         reply_markup=dentistry_tools_keyboard(),
+        photo=photo,
+        caption=caption,
     )
 
 
 @router.message(F.text == "⬅️ К стоматологии")
 async def back_to_dentistry(message: Message, state: FSMContext) -> None:
     await state.clear()
-    await send_screen(
+    photo, caption = _dental_visual("script")
+    await send_photo_screen(
         message,
         "🦷 СТОМАТОЛОГИЯ\n\nВыбери, что хочешь узнать, или найди материал обычными словами.",
         reply_markup=dentistry_menu_keyboard(),
+        photo=photo,
+        caption=caption,
     )
 
 
@@ -334,11 +341,14 @@ async def dentistry_scenario_callback(callback: CallbackQuery, state: FSMContext
     await state.update_data(scenario=name)
     await state.set_state(DentistryTraining.answer)
     if callback.message is not None:
-        await send_screen(
+        photo, caption = _dental_visual("script")
+        await send_photo_screen(
             callback.message,
             f"🎭 Тренировка: {name}\n\n{scenario['prompt']}\n\n"
             "Напиши свой вариант ответа пациенту. После этого покажу, что получилось и на что обратить внимание.",
             reply_markup=dentistry_menu_keyboard(),
+            photo=photo,
+            caption=caption,
         )
     await callback.answer()
 
