@@ -17,4 +17,6 @@ RUN groupadd --system salespilot \
 
 USER salespilot
 
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 CMD ["python", "scripts/healthcheck.py"]
+
 CMD ["python", "main.py"]
