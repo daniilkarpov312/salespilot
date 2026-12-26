@@ -242,3 +242,54 @@ async def move_pipeline_stage(
     ))
     await session.commit()
     return stages
+
+
+STAGE_REQUIREMENT_FIELDS = {
+    "amount": "Сумма сделки",
+    "contact_person": "Контактное лицо",
+    "next_step": "Следующий шаг",
+    "proposal_sent_at": "Дата отправки предложения",
+    "client_phone": "Телефон клиента",
+    "client_email": "Email клиента",
+}
+
+
+async def set_pipeline_stage_requirements(
+    session: AsyncSession,
+    telegram_id: int,
+    pipeline_id: int,
+    stage_key: str,
+    required_fields: list[str],
+) -> dict[str, list[str]]:
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
+        raise ValueError("Сначала открой главное меню.")
+    user, membership, organization = context
+    if not has_permission(membership, "pipelines.manage"):
+        raise PermissionError("Настраивать обязательные поля может только владелец или администратор.")
+    pipeline = (await session.execute(select(Pipeline).where(
+        Pipeline.id == pipeline_id,
+        Pipeline.organization_id == organization.id,
+    ))).scalar_one_or_none()
+    if pipeline is None:
+        raise ValueError("Воронка не найдена в вашем рабочем пространстве.")
+    if stage_key not in {item.get("key") for item in (pipeline.stages or [])}:
+        raise ValueError("Этап не найден в выбранной воронке.")
+    clean_fields = list(dict.fromkeys(required_fields))
+    unknown = set(clean_fields) - set(STAGE_REQUIREMENT_FIELDS)
+    if unknown:
+        raise ValueError("Выбраны неподдерживаемые поля.")
+    requirements = dict(pipeline.stage_requirements or {})
+    if clean_fields:
+        requirements[stage_key] = clean_fields
+    else:
+        requirements.pop(stage_key, None)
+    pipeline.stage_requirements = requirements
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=user.id,
+        action="pipeline.stage_requirements_updated",
+        details=f"Воронка {pipeline.name}: обязательные поля этапа {stage_key}: {', '.join(clean_fields) or 'не заданы'}",
+    ))
+    await session.commit()
+    return requirements
