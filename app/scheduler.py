@@ -249,7 +249,6 @@ def create_scheduler(bot: Bot) -> AsyncIOScheduler:
             "cron",
             hour=3,
             minute=15,
-            timezone="UTC",
             id="salespilot_sqlite_daily_backup",
             replace_existing=True,
             max_instances=1,
