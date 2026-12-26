@@ -277,8 +277,6 @@ async def dentistry_menu(message: Message, state: FSMContext) -> None:
         "Справочник помогает разобраться и подготовить объяснение. Диагноз и лечение "
         "определяет стоматолог после осмотра.",
         reply_markup=dentistry_menu_keyboard(),
-        photo=photo,
-        caption=caption,
     )
 
 
@@ -341,8 +339,7 @@ async def dentistry_section(message: Message, state: FSMContext) -> None:
         return
     if text == "❓ Вопросы пациенту":
         body = "❓ Вопросы для выявления потребности\n\n" + "\n".join(f"• {question}" for question in QUESTIONS)
-        photo, caption = _dental_visual("script")
-        await send_photo_screen(message, body, photo=photo, caption=caption, reply_markup=dentistry_menu_keyboard())
+        await send_screen(message, body, reply_markup=dentistry_menu_keyboard())
         return
     kind, title = sections[text]
     await send_screen(message, title + "\n\nВыбери материал:", reply_markup=_catalog_keyboard(kind))
@@ -416,11 +413,12 @@ async def dentistry_item_callback(callback: CallbackQuery, state: FSMContext) ->
     await state.clear()
     body = _template_text(name) if kind == "template" else dental_item_text(kind, name)
     if callback.message is not None:
-        photo, caption = _dental_visual(kind, name)
-        await send_photo_screen(
-            callback.message, body, photo=photo, caption=caption,
-            reply_markup=_item_keyboard(kind, int(raw_index) if kind == "service" else None),
-        )
+        markup = _item_keyboard(kind, int(raw_index) if kind == "service" else None)
+        if kind in {"sale", "salesflow", "template"}:
+            await send_screen(callback.message, body, reply_markup=markup)
+        else:
+            photo, caption = _dental_visual(kind, name)
+            await send_photo_screen(callback.message, body, photo=photo, caption=caption, reply_markup=markup)
     await callback.answer()
 
 
@@ -490,8 +488,6 @@ async def dentistry_scenario_callback(callback: CallbackQuery, state: FSMContext
             f"🎭 Тренировка: {name}\n\n{scenario['prompt']}\n\n"
             "Напиши свой вариант ответа пациенту. После этого покажу, что получилось и на что обратить внимание.",
             reply_markup=dentistry_menu_keyboard(),
-            photo=photo,
-            caption=caption,
         )
     await callback.answer()
 
@@ -538,9 +534,8 @@ async def dentistry_quiz_callback(callback: CallbackQuery, state: FSMContext) ->
             for i, option in enumerate(options)]
     rows.append([InlineKeyboardButton(text="⬅️ К обучению", callback_data="dentistry:training")])
     if callback.message is not None:
-        photo, caption = _dental_visual("script")
-        await send_photo_screen(
-            callback.message, f"📝 {question}", photo=photo, caption=caption,
+        await send_screen(
+            callback.message, f"📝 {question}",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
         )
     await callback.answer()
