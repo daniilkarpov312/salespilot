@@ -321,3 +321,15 @@ def test_all_telegram_photo_assets_use_supported_raster_formats():
 
     for filename, _credit, _license in DENTAL_VISUALS.values():
         assert filename.lower().endswith((".jpg", ".jpeg", ".png"))
+
+def test_restoration_whitening_and_discoloration_use_matching_visuals():
+    from app.bot.handlers.dentistry import _dental_visual
+
+    restoration, _ = _dental_visual("service", "Реставрация зуба")
+    whitening, _ = _dental_visual("service", "Отбеливание зубов")
+    discoloration, _ = _dental_visual("problem", "Потемнел зуб")
+
+    assert "Dental%20Restoration.jpg" in restoration
+    assert "Office%20Teeth%20Whitening.jpg" in whitening
+    assert "Examples%20of%20tooth%20staining.jpg" in discoloration
+
