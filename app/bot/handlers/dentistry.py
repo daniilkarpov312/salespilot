@@ -57,7 +57,6 @@ DENTAL_VISUALS = {
     "recession": ("Periodontal terms diagram gingival recession.png", "Схема рецессии десны и потери прикрепления · Lesion", "https://creativecommons.org/licenses/by-sa/3.0/"),
     "facial_swelling": ("Abscess cheek.jpg", "Фотография отёка щеки при одонтогенном воспалении · Klaus D. Peter", "https://creativecommons.org/licenses/by/3.0/de/"),
     "enamel": ("Tooth Smile.jpg", "Изображение эмали зуба под микроскопом · Pathologist without beard", "https://creativecommons.org/licenses/by/4.0/"),
-    "whitening": ("Office Teeth Whitening.jpg", "Фотография кабинетного отбеливания зубов · Cory Doctorow", "https://creativecommons.org/licenses/by-sa/2.0/"),
     "consultation": ("Visita odontoiatrica.jpg", "Фотография стоматологического осмотра · Conor Lawless", "https://creativecommons.org/licenses/by/2.0/"),
     "frenectomy": ("Lingual Frenectomy - Before and After.jpg", "Фото пластики уздечки языка до и после · Seattlegg", "https://creativecommons.org/licenses/by-sa/4.0/"),
     "sealant": ("MandibularLeftFirstMolar08-15-06.jpg", "Фотография герметизации фиссур моляра · Wikimedia Commons", "https://creativecommons.org/licenses/by-sa/3.0/"),
