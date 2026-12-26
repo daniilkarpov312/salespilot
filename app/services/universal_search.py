@@ -94,7 +94,7 @@ def _documents() -> list[dict[str, str]]:
         for name, value in catalog.items():
             if kind == "glossary":
                 patient_text = GLOSSARY_PATIENT.get(name, str(value))
-                body = f"📖 {name}\\n\\nТочное значение: {value}\\n\\nПростыми словами: {patient_text}"
+                body = f"📖 {name}\n\nТочное значение: {value}\n\nПростыми словами: {patient_text}"
                 searchable = f"{value} {patient_text}"
             else:
                 body = dental_item_text(kind, name) if kind != "template" else str(value)
@@ -122,25 +122,25 @@ def _documents() -> list[dict[str, str]]:
                      "search": _flatten(item) + " " + _flatten(details), "category": "objection"})
     for title, scenario in TRAINING_SCENARIOS.items():
         body = (
-            f"🎓 Тренировка менеджера · {title}\\n\\n"
-            f"Ситуация: {scenario['prompt']}\\n\\n"
-            f"Ключевые элементы ответа: {', '.join(scenario['keywords'])}\\n\\n"
+            f"🎓 Тренировка менеджера · {title}\n\n"
+            f"Ситуация: {scenario['prompt']}\n\n"
+            f"Ключевые элементы ответа: {', '.join(scenario['keywords'])}\n\n"
             f"Подсказка: {scenario['tip']}"
         )
         docs.append({"kind": "dental", "title": f"Тренировка · {title}", "body": body,
                      "search": _flatten(scenario), "category": "training"})
     for index, (question, options, correct, explanation) in enumerate(QUIZ, start=1):
         body = (
-            f"📝 Самопроверка · вопрос {index}\\n\\n{question}\\n\\n"
-            f"Варианты: {', '.join(options)}\\n\\n"
-            f"Правильный ответ: {options[correct]}\\n\\n{explanation}"
+            f"📝 Самопроверка · вопрос {index}\n\n{question}\n\n"
+            f"Варианты: {', '.join(options)}\n\n"
+            f"Правильный ответ: {options[correct]}\n\n{explanation}"
         )
         docs.append({"kind": "dental", "title": question, "body": body,
                      "search": _flatten((question, options, explanation)), "category": "quiz"})
     docs.append({
         "kind": "dental",
         "title": "Вопросы для выявления потребности",
-        "body": "❓ Вопросы, которые менеджер может задать пациенту\\n\\n" + "\\n".join(QUESTIONS),
+        "body": "❓ Вопросы, которые менеджер может задать пациенту\n\n" + "\n".join(QUESTIONS),
         "search": _flatten(QUESTIONS),
         "category": "questions",
     })
