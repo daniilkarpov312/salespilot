@@ -5,7 +5,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from app.bot.keyboards.main import dentistry_menu_keyboard, main_menu_keyboard
+from app.bot.keyboards.main import dentistry_menu_keyboard, dentistry_tools_keyboard, main_menu_keyboard
 from app.bot.ui import send_screen
 from app.services.dental_knowledge import (
     ALL_SERVICES, COMPARE, GLOSSARY, MESSAGE_TEMPLATES, PROBLEMS,
@@ -83,9 +83,12 @@ async def dentistry_menu(message: Message, state: FSMContext) -> None:
     await send_screen(
         message,
         "🦷 СТОМАТОЛОГИЯ\n\n"
-        "Справочник для менеджера стоматологической клиники: симптомы, услуги, "
-        "термины, объяснения пациентам, возражения и обучение.\n\n"
-        "Выбери раздел или найди материал обычными словами.",
+        "Здесь можно простыми словами разобраться в стоматологических услугах, "
+        "жалобах пациентов и терминах.\n\n"
+        "Напиши своими словами, что ищешь: например «болит зуб», «пахнет изо рта», "
+        "«хочу ровные зубы» или «чем коронка отличается от винира».\n\n"
+        "Справочник помогает разобраться и подготовить объяснение. Диагноз и лечение "
+        "определяет стоматолог после осмотра.",
         reply_markup=dentistry_menu_keyboard(),
     )
 
@@ -103,14 +106,16 @@ async def dentistry_menu_callback(callback: CallbackQuery, state: FSMContext) ->
 
 
 @router.message(F.text.in_({
-    "🔎 Поиск по стоматологии", "🦷 Виды лечения", "🔍 Симптомы и жалобы",
-    "📖 Термины", "💬 Объяснить пациенту", "⚖️ Сравнение методов",
+    "🔎 Поиск по стоматологии", "🔎 Найти по описанию",
+    "🦷 Виды лечения", "🦷 Услуги и лечение", "🔍 Симптомы и жалобы", "😟 Жалобы и симптомы",
+    "📖 Термины", "📚 Термины", "💬 Объяснить пациенту", "💬 Объяснения пациентам",
+    "⚖️ Сравнение методов",
     "🛡 Возражения пациентов", "🧭 Этапы общения", "🎓 Обучение менеджера",
     "✉️ Шаблоны сообщений", "❓ Вопросы пациенту",
 }))
 async def dentistry_section(message: Message, state: FSMContext) -> None:
     text = message.text
-    if text == "🔎 Поиск по стоматологии":
+    if text in {"🔎 Поиск по стоматологии", "🔎 Найти по описанию"}:
         await state.set_state(DentistrySearch.query)
         await send_screen(
             message,
@@ -121,9 +126,13 @@ async def dentistry_section(message: Message, state: FSMContext) -> None:
         return
     sections = {
         "🦷 Виды лечения": ("service", "🦷 Виды лечения и стоматологические услуги"),
+        "🦷 Услуги и лечение": ("service", "🦷 Услуги и лечение"),
         "🔍 Симптомы и жалобы": ("problem", "🔍 Симптомы и жалобы пациентов"),
+        "😟 Жалобы и симптомы": ("problem", "😟 Что может беспокоить пациента"),
         "📖 Термины": ("glossary", "📖 Стоматологические термины простыми словами"),
+        "📚 Термины": ("glossary", "📚 Стоматологические термины простыми словами"),
         "💬 Объяснить пациенту": ("script", "💬 Готовые объяснения услуг пациенту"),
+        "💬 Объяснения пациентам": ("script", "💬 Как объяснить пациенту простыми словами"),
         "⚖️ Сравнение методов": ("compare", "⚖️ Сравнение вариантов лечения"),
         "🛡 Возражения пациентов": ("sale", "🛡 Работа с возражениями пациентов"),
         "🧭 Этапы общения": ("salesflow", "🧭 Этапы общения с пациентом"),
@@ -178,6 +187,28 @@ async def dentistry_item_callback(callback: CallbackQuery, state: FSMContext) ->
     if callback.message is not None:
         await send_screen(callback.message, body, reply_markup=_item_keyboard(kind))
     await callback.answer()
+
+
+@router.message(F.text == "🧑‍💼 Помощь менеджеру")
+async def dentistry_manager_tools(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(
+        message,
+        "🧑‍💼 ПОМОЩЬ МЕНЕДЖЕРУ\n\n"
+        "Здесь собраны подсказки для общения с пациентами: сравнение вариантов, "
+        "ответы на сомнения, готовые сообщения и тренировка диалогов.",
+        reply_markup=dentistry_tools_keyboard(),
+    )
+
+
+@router.message(F.text == "⬅️ К стоматологии")
+async def back_to_dentistry(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await send_screen(
+        message,
+        "🦷 СТОМАТОЛОГИЯ\n\nВыбери, что хочешь узнать, или найди материал обычными словами.",
+        reply_markup=dentistry_menu_keyboard(),
+    )
 
 
 @router.message(DentistrySearch.query)
