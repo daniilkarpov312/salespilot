@@ -7,13 +7,15 @@ from aiogram.types import Message
 from app.bot.keyboards.main import (
     deals_menu_keyboard, pipeline_menu_keyboard, pipeline_items_keyboard,
     pipeline_reorder_keyboard, pipeline_list_keyboard,
+    pipeline_requirement_stage_keyboard, pipeline_requirement_fields_keyboard,
 )
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 from app.services.pipelines import (
     add_pipeline_stage, create_pipeline, list_pipelines, list_pipeline_stages,
-    move_pipeline_stage, remove_pipeline_stage,
+    move_pipeline_stage, remove_pipeline_stage, set_pipeline_stage_requirements,
+    STAGE_REQUIREMENT_FIELDS,
 )
 from app.bot.ui import send_screen
 
@@ -27,6 +29,8 @@ class PipelineForm(StatesGroup):
     stage_label = State()
     remove_choice = State()
     reorder_choice = State()
+    requirements_stage = State()
+    requirements_fields = State()
 
 
 async def _selected_pipeline_id(state: FSMContext) -> int | None:
@@ -251,7 +255,122 @@ async def remove_stage_button(message: Message, state: FSMContext) -> None:
     await send_screen(message, "Этап удалён." if removed else "Этап не найден.", reply_markup=pipeline_menu_keyboard())
 
 
-@router.message(F.text == "⬅️ К воронке")
+
+
+@router.message(F.text == "📌 Обязательные поля")
+async def start_stage_requirements(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    pipeline_id = await _selected_pipeline_id(state)
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, message.from_user.id)
+        pipelines = await list_pipelines(session, message.from_user.id)
+        stages = await list_pipeline_stages(session, message.from_user.id, pipeline_id)
+    if not context or not has_permission(context[1], "pipelines.manage"):
+        await send_screen(message, "Настраивать обязательные поля может только владелец или администратор.", reply_markup=deals_menu_keyboard())
+        return
+    if not stages:
+        await send_screen(message, "Сначала выбери воронку.", reply_markup=pipeline_menu_keyboard())
+        return
+    await state.set_state(PipelineForm.requirements_stage)
+    await send_screen(
+        message,
+        "Выбери этап. Для каждого этапа можно отдельно задать данные, без которых сделку нельзя будет перевести дальше.",
+        reply_markup=pipeline_requirement_stage_keyboard([(item["key"], item["label"]) for item in stages]),
+    )
+
+
+@router.message(PipelineForm.requirements_stage, F.text.startswith("📌 "))
+async def choose_requirements_stage(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    raw = (message.text or "").rsplit(" · ", 1)
+    if len(raw) != 2:
+        await send_screen(message, "Выбери этап из списка.")
+        return
+    stage_key = raw[1].strip()
+    pipeline_id = await _selected_pipeline_id(state)
+    async with SessionFactory() as session:
+        pipelines = await list_pipelines(session, message.from_user.id)
+        pipeline = next((item for item in pipelines if item.id == pipeline_id), None)
+    if pipeline is None or stage_key not in {item.get("key") for item in (pipeline.stages or [])}:
+        await state.clear()
+        await send_screen(message, "Воронка или этап не найдены.", reply_markup=deals_menu_keyboard())
+        return
+    selected = list((pipeline.stage_requirements or {}).get(stage_key, []))
+    await state.update_data(requirements_stage_key=stage_key, requirements_selected=selected)
+    await state.set_state(PipelineForm.requirements_fields)
+    await send_screen(
+        message,
+        "Отметь данные, которые менеджер должен заполнить перед переходом на этот этап. Повторное нажатие снимает отметку.",
+        reply_markup=pipeline_requirement_fields_keyboard(list(STAGE_REQUIREMENT_FIELDS.items()), selected),
+    )
+
+
+@router.message(PipelineForm.requirements_fields, F.text.startswith(("✅ ", "▫️ ")))
+async def toggle_requirement_field(message: Message, state: FSMContext) -> None:
+    raw = (message.text or "").rsplit(" · ", 1)
+    if len(raw) != 2 or raw[1].strip() not in STAGE_REQUIREMENT_FIELDS:
+        await send_screen(message, "Выбери поле из списка.")
+        return
+    key = raw[1].strip()
+    data = await state.get_data()
+    selected = list(data.get("requirements_selected", []))
+    if key in selected:
+        selected.remove(key)
+    else:
+        selected.append(key)
+    await state.update_data(requirements_selected=selected)
+    await send_screen(
+        message,
+        "Отметь обязательные данные. Можно выбрать несколько полей или оставить список пустым.",
+        reply_markup=pipeline_requirement_fields_keyboard(list(STAGE_REQUIREMENT_FIELDS.items()), selected),
+    )
+
+
+@router.message(PipelineForm.requirements_fields, F.text == "💾 Сохранить требования")
+async def save_stage_requirements(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    pipeline_id = await _selected_pipeline_id(state)
+    try:
+        async with SessionFactory() as session:
+            await set_pipeline_stage_requirements(
+                session,
+                message.from_user.id,
+                int(pipeline_id),
+                str(data.get("requirements_stage_key", "")),
+                list(data.get("requirements_selected", [])),
+            )
+    except (ValueError, PermissionError) as exc:
+        await state.set_state(None)
+        await send_screen(message, str(exc), reply_markup=pipeline_menu_keyboard())
+        return
+    await state.set_state(None)
+    await _show_selected_pipeline(message, state)
+
+
+@router.message(PipelineForm.requirements_fields, F.text == "⬅️ К выбору этапа")
+async def back_to_requirement_stages(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    pipeline_id = await _selected_pipeline_id(state)
+    async with SessionFactory() as session:
+        stages = await list_pipeline_stages(session, message.from_user.id, pipeline_id)
+    await state.set_state(PipelineForm.requirements_stage)
+    await send_screen(
+        message,
+        "Выбери этап для настройки обязательных данных:",
+        reply_markup=pipeline_requirement_stage_keyboard([(item["key"], item["label"]) for item in stages]),
+    )
+
+
+@router.message(PipelineForm.requirements_stage, F.text == "⬅️ К воронке")
+async def cancel_stage_requirements(message: Message, state: FSMContext) -> None:
+    await state.set_state(None)
+    await _show_selected_pipeline(message, state)
+\n\n@router.message(F.text == "⬅️ К воронке")
 async def back_to_pipeline(message: Message, state: FSMContext) -> None:
     await state.set_state(None)
     await _show_selected_pipeline(message, state)
