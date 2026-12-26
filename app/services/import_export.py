@@ -373,6 +373,12 @@ async def list_exportable_clients(session: AsyncSession, telegram_id: int) -> li
     user, membership, organization = context
     if not has_permission(membership, "clients.export"):
         raise PermissionError("У вашей роли нет права экспортировать клиентскую базу.")
+    security = {
+        "member_exports": True,
+        **(organization.security_settings or {}),
+    }
+    if membership.role != "owner" and not security["member_exports"]:
+        raise PermissionError("Владелец отключил экспорт клиентской базы для сотрудников.")
     can_view_all = has_permission(membership, "clients.view_all")
     if not can_view_all and not has_permission(membership, "clients.view_own"):
         raise PermissionError("Для экспорта нужно право просматривать клиентов.")
