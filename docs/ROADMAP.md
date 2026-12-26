@@ -47,7 +47,7 @@
 - [ ] Run live acceptance checks in a private test organization: onboarding, invitations, roles, B2C/B2B clients, import/export, deals, tasks, reminders, targets and audit visibility
 
 ## Post-pilot enhancements (not blockers for an initial pilot)
-- [ ] Import mapping presets and saved column profiles (manual field mapping is implemented)
+- [x] Import mapping presets and saved column profiles with organization scoping, role-checked management and safe handling of ambiguous matches
 - [ ] Required fields and validation rules per pipeline stage (multiple independent pipelines with separate stages, deals and analytics are implemented)
 - [ ] Further audit coverage and organization security settings (client/deal/task/team-target row-level audit visibility is implemented)
 - [ ] More advanced time-based conversion analytics and team-level reports (stage funnel and individual/team monthly targets are implemented)
