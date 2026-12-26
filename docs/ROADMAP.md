@@ -54,7 +54,7 @@
 - [x] Monthly conversion trend based on won/lost closures, permission-scoped team sales reports, close timestamps for lost deals and historical backfill from audit events
 - [x] Expanded offline objection library with button-driven scenarios for real estate, B2B supply, services and retail/e-commerce, indexed by typo-tolerant universal search
 - [ ] Provider-specific scheduled backup automation and a restore drill on the actual production host
-- [ ] Expanded production monitoring and automated end-to-end acceptance tests
+- [x] Runtime database/migration/backup healthcheck, Docker health status, CI healthcheck verification and end-to-end team workflow acceptance test
 
 ## Later
 - Telegram Mini App with light/dark theme switch
