@@ -264,7 +264,6 @@ async def start_stage_requirements(message: Message, state: FSMContext) -> None:
     pipeline_id = await _selected_pipeline_id(state)
     async with SessionFactory() as session:
         context = await get_active_membership(session, message.from_user.id)
-        pipelines = await list_pipelines(session, message.from_user.id)
         stages = await list_pipeline_stages(session, message.from_user.id, pipeline_id)
     if not context or not has_permission(context[1], "pipelines.manage"):
         await send_screen(message, "Настраивать обязательные поля может только владелец или администратор.", reply_markup=deals_menu_keyboard())
