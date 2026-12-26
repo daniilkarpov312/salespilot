@@ -33,6 +33,7 @@ class Organization(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(160))
     kind: Mapped[str] = mapped_column(String(20), default="personal")
+    security_settings: Mapped[dict] = mapped_column(JSON, default=dict)
     pipeline_stages: Mapped[list] = mapped_column(
         JSON,
         default=lambda: [
