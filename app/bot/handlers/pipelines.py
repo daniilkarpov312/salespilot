@@ -369,7 +369,9 @@ async def back_to_requirement_stages(message: Message, state: FSMContext) -> Non
 async def cancel_stage_requirements(message: Message, state: FSMContext) -> None:
     await state.set_state(None)
     await _show_selected_pipeline(message, state)
-\n\n@router.message(F.text == "⬅️ К воронке")
+
+
+@router.message(F.text == "⬅️ К воронке")
 async def back_to_pipeline(message: Message, state: FSMContext) -> None:
     await state.set_state(None)
     await _show_selected_pipeline(message, state)
