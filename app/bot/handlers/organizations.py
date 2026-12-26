@@ -34,7 +34,7 @@ async def create_org_handler(message: Message, state: FSMContext) -> None:
     await state.set_state(OrganizationForm.create_name)
     await send_screen(
         message, "Напиши название нового рабочего пространства.",
-        reply_markup=organization_menu_keyboard(is_owner=bool(context and context[1].role == "owner")),
+        reply_markup=organization_menu_keyboard(is_owner=False),
     )
     return
 
