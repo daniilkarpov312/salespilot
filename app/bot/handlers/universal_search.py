@@ -61,6 +61,7 @@ async def universal_search_start(message: Message, state: FSMContext) -> None:
 
 
 @router.message(UniversalSearchForm.query)
+@router.message(UniversalSearchForm.results)
 async def universal_search_query(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
