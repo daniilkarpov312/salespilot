@@ -93,8 +93,10 @@ async def universal_search_query(message: Message, state: FSMContext) -> None:
     for client in clients:
         searchable = " ".join(str(value or "") for value in (
             client.name, client.phone, client.email, client.company_name,
-            client.contact_name, client.tax_id, client.industry, client.source,
-            client.city, client.comment, client.status,
+            getattr(client, "contact_name", None), getattr(client, "tax_id", None),
+            getattr(client, "industry", None), getattr(client, "source", None),
+            getattr(client, "city", None), getattr(client, "comment", None),
+            getattr(client, "status", None),
         ))
         score = rank_text(query, client.name, searchable)
         if score:
