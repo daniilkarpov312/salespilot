@@ -59,7 +59,6 @@ async def test_healthcheck_accepts_fresh_sqlite_backup(tmp_path):
 
     report = await check_health(
         database_url=f"sqlite+aiosqlite:///{database}",
-        backup_dir=backup_dir,
         backup_required=True,
         backup_max_age_hours=24,
     )
