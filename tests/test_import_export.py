@@ -3,10 +3,16 @@ from types import SimpleNamespace
 
 import pytest
 from openpyxl import load_workbook
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from app.database.base import Base
+from app.database import models  # noqa: F401
+from app.services.accounts import get_or_create_user
 from app.services.import_export import (
     build_clients_xlsx, get_client_file_headers, parse_client_file,
-    parse_field_mapping, safe_csv_cell,
+    parse_field_mapping, safe_csv_cell, save_import_mapping_profile,
+    list_import_mapping_profiles, find_matching_import_mapping_profile,
+    delete_import_mapping_profile,
 )
 
 
@@ -226,3 +232,58 @@ def test_manual_company_mapping_accepts_company_name_alias():
     assert rows[0]["name"] == "ООО Ромашка"
     assert rows[0]["company"] == "ООО Ромашка"
     assert rows[0]["type"] == "company"
+
+
+
+@pytest.mark.asyncio
+async def test_saved_import_mapping_profiles_match_headers_and_handle_ambiguity():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    telegram_user = SimpleNamespace(
+        id=991001, username="import-owner", first_name="Import Owner"
+    )
+
+    async with factory() as session:
+        await get_or_create_user(session, telegram_user)
+        mapping = {"name": "ФИО клиента", "phone": "Мобильный"}
+        first = await save_import_mapping_profile(
+            session, telegram_user.id, "CRM экспорт", mapping
+        )
+        profiles = await list_import_mapping_profiles(session, telegram_user.id)
+        assert [profile.name for profile in profiles] == ["CRM экспорт"]
+
+        headers = ["ФИО клиента", "Мобильный", "Дополнительная колонка"]
+        matched = await find_matching_import_mapping_profile(
+            session, telegram_user.id, headers
+        )
+        assert matched is not None
+        assert matched.id == first.id
+        assert matched.mapping == mapping
+
+        second = await save_import_mapping_profile(
+            session, telegram_user.id, "Другой экспорт", mapping
+        )
+        assert second.id != first.id
+        # Never guess when multiple saved profiles fit the same file headers.
+        assert await find_matching_import_mapping_profile(
+            session, telegram_user.id, headers
+        ) is None
+
+        with pytest.raises(ValueError, match="уже существует"):
+            await save_import_mapping_profile(
+                session, telegram_user.id, "CRM экспорт", mapping
+            )
+
+        assert await delete_import_mapping_profile(
+            session, telegram_user.id, second.id
+        ) is True
+        remaining = await list_import_mapping_profiles(session, telegram_user.id)
+        assert [profile.id for profile in remaining] == [first.id]
+        matched = await find_matching_import_mapping_profile(
+            session, telegram_user.id, headers
+        )
+        assert matched is not None and matched.id == first.id
+
+    await engine.dispose()
