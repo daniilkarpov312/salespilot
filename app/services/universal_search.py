@@ -123,12 +123,12 @@ def _documents() -> list[dict[str, str]]:
     for industry, pack in INDUSTRY_SCENARIOS.items():
         for scenario in pack["items"]:
             body = (
-                f"🏭 {pack['title']} · {scenario['title']}\\n\\n"
-                f"Как понять ситуацию: {scenario['diagnosis']}\\n\\n"
-                f"Ответ: {scenario['response']}\\n\\n"
-                f"Уточняющий вопрос: {scenario['question']}\\n\\n"
-                f"Следующий шаг: {scenario['next_step']}\\n\\n"
-                f"Что записать в CRM: {scenario['crm_action']}\\n\\n"
+                f"🏭 {pack['title']} · {scenario['title']}\n\n"
+                f"Как понять ситуацию: {scenario['diagnosis']}\n\n"
+                f"Ответ: {scenario['response']}\n\n"
+                f"Уточняющий вопрос: {scenario['question']}\n\n"
+                f"Следующий шаг: {scenario['next_step']}\n\n"
+                f"Что записать в CRM: {scenario['crm_action']}\n\n"
                 f"Чего избегать: {scenario['avoid']}"
             )
             docs.append({
