@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -69,6 +69,69 @@ async def create_deal(session: AsyncSession, telegram_id: int, client_id: int, t
     return deal
 
 
+async def update_deal_details(
+    session: AsyncSession,
+    telegram_id: int,
+    deal_id: int,
+    *,
+    amount_minor: int | None = None,
+    contact_person: str | None = None,
+    next_step: str | None = None,
+    proposal_sent_at: date | str | None = None,
+) -> Deal | None:
+    row = await get_active_membership(session, telegram_id)
+    if row is None:
+        return None
+    user, membership, organization = row
+    query = select(Deal).where(
+        Deal.id == deal_id,
+        Deal.organization_id == membership.organization_id,
+    )
+    if not has_permission(membership, "deals.edit_all"):
+        if not has_permission(membership, "deals.edit_own"):
+            raise PermissionError("У вашей роли нет права изменять сделки.")
+        query = query.where(Deal.owner_user_id == user.id)
+    deal = (await session.execute(query)).scalar_one_or_none()
+    if deal is None:
+        return None
+    if amount_minor is not None:
+        if isinstance(amount_minor, bool) or not isinstance(amount_minor, int) or not 0 <= amount_minor <= 200_000_000_000:
+            raise ValueError("Сумма должна быть от 0 до 2 000 000 000 рублей.")
+        deal.amount_minor = amount_minor
+    if contact_person is not None:
+        clean = contact_person.strip()
+        if len(clean) > 160:
+            raise ValueError("Имя контактного лица не должно превышать 160 символов.")
+        deal.contact_person = clean or None
+    if next_step is not None:
+        clean = next_step.strip()
+        if len(clean) > 1000:
+            raise ValueError("Следующий шаг не должен превышать 1000 символов.")
+        deal.next_step = clean or None
+    if proposal_sent_at is not None:
+        if isinstance(proposal_sent_at, str):
+            raw = proposal_sent_at.strip()
+            try:
+                parsed_date = date.fromisoformat(raw) if raw else None
+            except ValueError as exc:
+                raise ValueError("Укажи дату в формате ГГГГ-ММ-ДД, например 2026-12-26.") from exc
+        elif isinstance(proposal_sent_at, date):
+            parsed_date = proposal_sent_at
+        else:
+            raise ValueError("Некорректная дата отправки предложения.")
+        deal.proposal_sent_at = parsed_date
+    session.add(Activity(
+        organization_id=organization.id,
+        actor_user_id=user.id,
+        client_id=deal.client_id,
+        deal_id=deal.id,
+        action="deal.details_updated",
+        details=f"Обновлены данные сделки #{deal.id}",
+    ))
+    await session.commit()
+    return deal
+
+
 async def list_deals(session: AsyncSession, telegram_id: int, limit: int = 20) -> list[Deal]:
     row = await get_active_membership(session, telegram_id)
     if row is None:
@@ -106,6 +169,25 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
     allowed_stages = {item["key"] for item in (pipeline.stages or [])}
     if stage not in allowed_stages:
         raise ValueError("Неизвестный этап сделки. Посмотри этапы её воронки.")
+    if stage != deal.stage:
+        requirements = (pipeline.stage_requirements or {}).get(stage, [])
+        if requirements:
+            client = (await session.execute(select(Client).where(
+                Client.id == deal.client_id,
+                Client.organization_id == membership.organization_id,
+            ))).scalar_one_or_none()
+            values = {
+                "amount": deal.amount_minor > 0,
+                "contact_person": bool((deal.contact_person or (client.contact_name if client else None) or "").strip()),
+                "next_step": bool((deal.next_step or "").strip()),
+                "proposal_sent_at": deal.proposal_sent_at is not None,
+                "client_phone": bool((client.phone if client else None) or ""),
+                "client_email": bool((client.email if client else None) or ""),
+            }
+            from app.services.pipelines import STAGE_REQUIREMENT_FIELDS
+            missing = [STAGE_REQUIREMENT_FIELDS[key] for key in requirements if not values.get(key, False)]
+            if missing:
+                raise ValueError("Перед переходом заполни обязательные поля: " + ", ".join(missing) + ".")
     clean_lost_reason = (lost_reason or "").strip()
     if stage == "lost" and not clean_lost_reason:
         raise ValueError("Для проигранной сделки укажи причину отказа.")
