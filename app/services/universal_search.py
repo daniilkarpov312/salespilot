@@ -14,8 +14,19 @@ def _normalize(value: str) -> str:
     return re.sub(r"\s+", " ", str(value).lower().replace("ё", "е")).strip()
 
 
+STOP_WORDS = {
+    "и", "а", "но", "в", "во", "на", "по", "с", "со", "у", "за", "для",
+    "что", "как", "это", "мне", "ли", "же", "бы", "к", "из", "от", "до",
+    "про", "под", "над", "при", "или", "чем", "где", "когда", "почему",
+    "объяснить", "расскажи", "покажи", "найди", "нужно", "хочу",
+}
+
+
 def _tokens(value: str) -> list[str]:
-    return re.findall(r"[а-яa-z0-9]+", _normalize(value))
+    return [
+        word for word in re.findall(r"[а-яa-z0-9]+", _normalize(value))
+        if len(word) > 2 and word not in STOP_WORDS
+    ]
 
 
 def _similarity(left: str, right: str) -> float:
