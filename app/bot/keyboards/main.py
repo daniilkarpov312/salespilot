@@ -1,4 +1,4 @@
-from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
 
 
 def _keyboard(rows: list[list[str]], placeholder: str) -> ReplyKeyboardMarkup:
@@ -287,6 +287,47 @@ def digest_settings_keyboard(enabled: bool) -> ReplyKeyboardMarkup:
         ["🕘 Время сводки", "🌍 Часовой пояс"],
         ["⬅️ В задачи"],
     ], "Настройки напоминаний")
+
+
+def deal_list_keyboard(items: list[tuple[int, str]]) -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton(
+            text=f"💼 {title[:34]} · #{deal_id}",
+            callback_data=f"deal:open:{deal_id}",
+        )]
+        for deal_id, title in items
+    ]
+    rows.append([InlineKeyboardButton(text="⬅️ К сделкам", callback_data="deal:menu")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def deal_card_keyboard(
+    deal_id: int,
+    can_edit: bool = True,
+    can_change_stage: bool = True,
+    client_id: int | None = None,
+) -> InlineKeyboardMarkup:
+    rows = []
+    if can_change_stage:
+        rows.append([InlineKeyboardButton(
+            text="🔄 Изменить этап",
+            callback_data=f"deal:stage:{deal_id}",
+        )])
+    if can_edit:
+        rows.append([InlineKeyboardButton(
+            text="✏️ Изменить данные",
+            callback_data=f"deal:edit:{deal_id}",
+        )])
+    if client_id is not None:
+        rows.append([InlineKeyboardButton(
+            text="👤 Открыть клиента",
+            callback_data=f"deal:client:{deal_id}",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="⬅️ К списку сделок",
+        callback_data="deal:list",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def deal_select_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
