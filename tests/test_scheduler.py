@@ -63,8 +63,8 @@ async def test_task_reminders_only_go_to_active_organization_members(monkeypatch
         def __init__(self):
             self.messages = []
 
-        async def send_message(self, chat_id, text):
-            self.messages.append((chat_id, text))
+        async def send_message(self, chat_id, text, **kwargs):
+            self.messages.append((chat_id, text, kwargs.get("reply_markup")))
 
     bot = FakeBot()
     await send_due_task_reminders(bot)
@@ -199,6 +199,7 @@ async def test_deal_followup_reminders_are_sent_once_and_rescheduled_dates_reset
     assert len(bot.messages) == 1
     assert bot.messages[0][0] == user_tg.id
     assert f"#{deal_id}" in bot.messages[0][1]
+    assert bot.messages[0][2].inline_keyboard[0][0].callback_data == f"deal:open:{deal_id}"
 
     async with factory() as session:
         deal = await session.get(Deal, deal_id)
