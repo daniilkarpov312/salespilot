@@ -16,7 +16,7 @@ from app.services.clients import (
     add_client, add_client_note, get_client, list_client_notes, list_clients,
     list_client_activity, set_client_archived, set_client_followup, update_client_field,
 )
-from app.services.deals import create_deal, list_deal_history, list_deals, update_deal_stage
+from app.services.deals import create_deal, list_deal_history, list_deals, update_deal_details, update_deal_stage
 from app.services.pipelines import add_pipeline_stage, create_pipeline, list_pipelines, list_pipeline_stages, remove_pipeline_stage
 from app.services.sales_targets import get_sales_target_progress, set_sales_target
 from app.services.tasks import complete_task, create_task, list_tasks, update_task
@@ -93,6 +93,17 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert len(deals) == 1
         assert deals[0].id == deal.id
         assert deals[0].amount_minor == 1250000
+        next_contact = datetime.now(timezone.utc) + timedelta(days=2)
+        scheduled_deal = await update_deal_details(
+            session, telegram_user.id, deal.id, next_contact_at=next_contact
+        )
+        assert scheduled_deal is not None
+        assert scheduled_deal.next_contact_at.replace(tzinfo=timezone.utc) == next_contact
+        cleared_deal = await update_deal_details(
+            session, telegram_user.id, deal.id, clear_next_contact_at=True
+        )
+        assert cleared_deal is not None
+        assert cleared_deal.next_contact_at is None
         assert await update_deal_stage(session, telegram_user.id, deal.id, "negotiation") is True
         with pytest.raises(ValueError, match="причину"):
             await update_deal_stage(session, telegram_user.id, deal.id, "lost")
