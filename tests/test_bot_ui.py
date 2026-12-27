@@ -627,7 +627,7 @@ async def test_deal_card_task_shortcut_starts_client_linked_task_form(monkeypatc
     from app.bot.handlers import deals
     from app.bot.handlers.deals import DealTaskForm
 
-    deal = SimpleNamespace(id=17, title="Поставка")
+    deal = SimpleNamespace(id=17, title="Поставка", client_id=42)
     client = SimpleNamespace(id=42, name="ООО Вектор", owner_user_id=7001)
     user = SimpleNamespace(id=7001)
     membership = SimpleNamespace(role="manager", permissions={})
