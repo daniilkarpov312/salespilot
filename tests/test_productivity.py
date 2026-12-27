@@ -73,6 +73,14 @@ async def test_my_day_uses_user_timezone_and_only_returns_owned_due_items():
             session, owner.id, other_client.id,
             datetime(2026, 12, 27, 18, 0, tzinfo=timezone.utc),
         )
+        linked_task = await create_task(
+            session, manager.id, "Подготовить предложение", client_id=today_client.id
+        )
+        assert linked_task.client_id == today_client.id
+        with pytest.raises(ValueError, match="Клиент не найден или нет доступа"):
+            await create_task(
+                session, manager.id, "Чужой клиент", client_id=other_client.id
+            )
 
         result = await get_my_day_items(session, manager.id, now=now)
 
