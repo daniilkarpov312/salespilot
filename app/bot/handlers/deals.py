@@ -2,15 +2,18 @@ from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 from app.bot.keyboards.main import (
     deal_select_keyboard, deal_stage_keyboard, pipeline_select_keyboard,
     deal_client_select_keyboard, deal_details_fields_keyboard,
+    deal_list_keyboard, deal_card_keyboard,
     deals_menu_keyboard, clients_menu_keyboard,
 )
 from app.database.session import SessionFactory
-from app.services.deals import create_deal, list_deals, update_deal_details, update_deal_stage
-from app.services.clients import list_clients
+from app.services.deals import create_deal, get_deal, list_deals, update_deal_details, update_deal_stage
+from app.services.clients import get_client, list_clients
+from app.services.accounts import get_active_membership
+from app.services.permissions import has_permission
 from app.services.pipelines import list_pipelines, list_pipeline_stages
 
 from app.bot.ui import send_screen
@@ -312,19 +315,175 @@ async def deals_handler(message: Message) -> None:
         return
     async with SessionFactory() as session:
         deals = await list_deals(session, message.from_user.id)
-        pipelines = await list_pipelines(session, message.from_user.id)
     if not deals:
         await send_screen(message, "Сделок пока нет. Нажми «Новая сделка», чтобы создать первую.", reply_markup=deals_menu_keyboard())
         return
-    pipeline_map = {item.id: item for item in pipelines}
-    lines = ["💼 Последние сделки:"]
-    for deal in deals:
-        pipeline = pipeline_map.get(deal.pipeline_id)
-        stage_labels = {item["key"]: item["label"] for item in (pipeline.stages or [])} if pipeline else {}
-        pipeline_name = pipeline.name if pipeline else "Основная"
-        lines.append(f"#{deal.id} · {deal.title} · {deal.amount_minor / 100:,.2f} {deal.currency} · {stage_labels.get(deal.stage, deal.stage)} · {pipeline_name}")
-    lines.append("")
-    await send_screen(message, "\n".join(lines), reply_markup=deals_menu_keyboard())
+    await send_screen(
+        message,
+        f"💼 Сделки · {len(deals)}\nВыбери сделку, чтобы открыть подробную карточку и быстрые действия.",
+        reply_markup=deal_list_keyboard([(deal.id, deal.title) for deal in deals]),
+    )
+
+
+async def _send_deal_list(target: Message, telegram_id: int) -> None:
+    async with SessionFactory() as session:
+        deals = await list_deals(session, telegram_id)
+    if not deals:
+        await send_screen(target, "Сделок пока нет.", reply_markup=deals_menu_keyboard())
+        return
+    await send_screen(
+        target,
+        f"💼 Сделки · {len(deals)}\nВыбери сделку, чтобы открыть подробную карточку и быстрые действия.",
+        reply_markup=deal_list_keyboard([(deal.id, deal.title) for deal in deals]),
+    )
+
+
+async def _send_deal_card(target: Message, telegram_id: int, deal_id: int) -> bool:
+    async with SessionFactory() as session:
+        deal = await get_deal(session, telegram_id, deal_id)
+        if deal is None:
+            return False
+        pipelines = await list_pipelines(session, telegram_id)
+        client = await get_client(session, telegram_id, deal.client_id)
+        context = await get_active_membership(session, telegram_id)
+
+    pipeline = next((item for item in pipelines if item.id == deal.pipeline_id), None)
+    stage_label = deal.stage
+    if pipeline:
+        stage_label = next(
+            (item["label"] for item in (pipeline.stages or []) if item["key"] == deal.stage),
+            deal.stage,
+        )
+    lines = [
+        f"💼 Сделка #{deal.id} · {deal.title}",
+        "",
+        f"💰 Сумма: {deal.amount_minor / 100:,.2f} {deal.currency}".replace(",", " "),
+        f"📍 Этап: {stage_label}",
+        f"🧭 Воронка: {pipeline.name if pipeline else 'Основная'}",
+    ]
+    if client:
+        lines.append(f"👤 Клиент: {client.name}")
+    if deal.contact_person:
+        lines.append(f"Контактное лицо: {deal.contact_person}")
+    if deal.next_step:
+        lines.append(f"🧭 Следующий шаг: {deal.next_step}")
+    if deal.proposal_sent_at:
+        lines.append(f"📅 Предложение отправлено: {deal.proposal_sent_at:%d.%m.%Y}")
+    if deal.lost_reason:
+        lines.append(f"Причина отказа: {deal.lost_reason}")
+    if deal.closed_at:
+        lines.append(f"Закрыта: {deal.closed_at:%d.%m.%Y}")
+
+    membership = context[1] if context else None
+    can_edit = bool(
+        membership and (
+            has_permission(membership, "deals.edit_all")
+            or (
+                deal.owner_user_id == context[0].id
+                and has_permission(membership, "deals.edit_own")
+            )
+        )
+    )
+    await send_screen(
+        target,
+        "\n".join(lines),
+        reply_markup=deal_card_keyboard(
+            deal.id,
+            can_edit=can_edit,
+            can_change_stage=can_edit,
+            client_id=deal.client_id if client else None,
+        ),
+    )
+    return True
+
+
+@router.callback_query(F.data.startswith("deal:"))
+async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
+    if callback.from_user is None or callback.message is None or callback.data is None:
+        await callback.answer()
+        return
+    parts = callback.data.split(":")
+    if len(parts) < 2:
+        await callback.answer("Некорректное действие.", show_alert=True)
+        return
+    action = parts[1]
+    if action in {"list", "menu"}:
+        await state.clear()
+        if action == "list":
+            await _send_deal_list(callback.message, callback.from_user.id)
+        else:
+            await send_screen(callback.message, "💼 Сделки", reply_markup=deals_menu_keyboard())
+        await callback.answer()
+        return
+    if len(parts) != 3 or not parts[2].isdigit():
+        await callback.answer("Некорректный номер сделки.", show_alert=True)
+        return
+    deal_id = int(parts[2])
+    if action == "open":
+        await state.clear()
+        if not await _send_deal_card(callback.message, callback.from_user.id, deal_id):
+            await callback.answer("Сделка не найдена или нет доступа.", show_alert=True)
+            return
+        await callback.answer()
+        return
+    if action == "client":
+        async with SessionFactory() as session:
+            deal = await get_deal(session, callback.from_user.id, deal_id)
+            client = await get_client(session, callback.from_user.id, deal.client_id) if deal else None
+        if client is None:
+            await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
+            return
+        from app.bot.handlers.crm import _client_card_keyboard_for_user, _client_card_text
+        from app.bot.handlers.crm import _user_timezone_name
+
+        zone_name = await _user_timezone_name(callback.from_user.id)
+        await send_screen(
+            callback.message,
+            _client_card_text(client, zone_name),
+            reply_markup=await _client_card_keyboard_for_user(callback.from_user.id, client, client.is_archived),
+        )
+        await callback.answer()
+        return
+    if action in {"stage", "edit"}:
+        async with SessionFactory() as session:
+            deal = await get_deal(session, callback.from_user.id, deal_id)
+            context = await get_active_membership(session, callback.from_user.id)
+        if deal is None or context is None:
+            await callback.answer("Сделка не найдена или нет доступа.", show_alert=True)
+            return
+        membership = context[1]
+        can_edit = (
+            has_permission(membership, "deals.edit_all")
+            or (
+                deal.owner_user_id == context[0].id
+                and has_permission(membership, "deals.edit_own")
+            )
+        )
+        if not can_edit:
+            await callback.answer("Нет права изменять эту сделку.", show_alert=True)
+            return
+        await state.clear()
+        if action == "stage":
+            async with SessionFactory() as session:
+                stages = await list_pipeline_stages(session, callback.from_user.id, deal.pipeline_id)
+            await state.update_data(deal_id=deal.id)
+            await state.set_state(DealStageForm.stage)
+            await send_screen(
+                callback.message,
+                f"Сделка: {deal.title}\nВыбери новый этап:",
+                reply_markup=deal_stage_keyboard([(item["key"], item["label"]) for item in stages]),
+            )
+        else:
+            await state.update_data(details_deal_id=deal.id)
+            await state.set_state(DealDetailsForm.field)
+            await send_screen(
+                callback.message,
+                f"Сделка: {deal.title}\nВыбери поле для изменения:",
+                reply_markup=deal_details_fields_keyboard(),
+            )
+        await callback.answer()
+        return
+    await callback.answer("Неизвестное действие.", show_alert=True)
 
 
 async def update_stage_handler(message: Message) -> None:
