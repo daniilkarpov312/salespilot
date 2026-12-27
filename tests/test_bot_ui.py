@@ -700,7 +700,7 @@ async def test_deal_task_form_creates_task_linked_to_client(monkeypatch):
     await deals.deal_task_title_handler(message, state)
 
     create.assert_awaited_once()
-    assert create.await_args.args[:3] == (create.await_args.args[0], 7001, "Согласовать поставку")
+    assert create.await_args.args[1:] == (7001, "Согласовать поставку")
     assert create.await_args.kwargs == {"client_id": 42}
     render_card.assert_awaited_once()
     assert render_card.await_args.args[1:3] == (7001, 17)
