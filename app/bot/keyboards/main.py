@@ -306,6 +306,7 @@ def deal_card_keyboard(
     can_edit: bool = True,
     can_change_stage: bool = True,
     client_id: int | None = None,
+    can_create_task: bool = False,
 ) -> InlineKeyboardMarkup:
     rows = []
     if can_change_stage:
@@ -323,6 +324,11 @@ def deal_card_keyboard(
             text="👤 Открыть клиента",
             callback_data=f"deal:client:{deal_id}",
         )])
+        if can_create_task:
+            rows.append([InlineKeyboardButton(
+                text="📌 Создать задачу",
+                callback_data=f"deal:task:{deal_id}",
+            )])
     rows.append([InlineKeyboardButton(
         text="⬅️ К списку сделок",
         callback_data="deal:list",
