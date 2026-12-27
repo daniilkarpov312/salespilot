@@ -12,6 +12,7 @@ from app.services.accounts import (
 )
 from app.services.clients import add_client, set_client_followup
 from app.services.productivity import get_my_day_items
+from app.services.tasks import list_client_tasks
 from app.services.tasks import create_task
 
 
@@ -77,6 +78,12 @@ async def test_my_day_uses_user_timezone_and_only_returns_owned_due_items():
             session, manager.id, "Подготовить предложение", client_id=today_client.id
         )
         assert linked_task.client_id == today_client.id
+        assert [item.id for item in await list_client_tasks(
+            session, manager.id, today_client.id
+        )] == [linked_task.id]
+        assert [item.id for item in await list_client_tasks(
+            session, owner.id, today_client.id
+        )] == [linked_task.id]
         with pytest.raises(ValueError, match="Клиент не найден или нет доступа"):
             await create_task(
                 session, manager.id, "Чужой клиент", client_id=other_client.id
