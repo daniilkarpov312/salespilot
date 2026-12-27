@@ -442,6 +442,10 @@ async def _send_deal_card(
         and client
         and has_permission(membership, "tasks.create")
         and (
+            has_permission(membership, "clients.view_own")
+            or has_permission(membership, "clients.view_all")
+        )
+        and (
             client.owner_user_id == context[0].id
             or has_permission(membership, "clients.view_all")
         )
@@ -535,6 +539,10 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
         membership = context[1]
         can_create_task = (
             has_permission(membership, "tasks.create")
+            and (
+                has_permission(membership, "clients.view_own")
+                or has_permission(membership, "clients.view_all")
+            )
             and (
                 client.owner_user_id == context[0].id
                 or has_permission(membership, "clients.view_all")
