@@ -468,7 +468,7 @@ async def test_client_card_task_shortcut_starts_linked_task_form(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_deal_card_renders_context_and_quick_actions(monkeypatch):
-    from datetime import date
+    from datetime import date, datetime, timezone
     from app.bot.handlers import deals
 
     deal = SimpleNamespace(
