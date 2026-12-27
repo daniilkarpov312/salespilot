@@ -411,6 +411,7 @@ async def _send_deal_card(
             can_change_stage=can_edit,
             client_id=deal.client_id if client else None,
             can_create_task=can_create_task,
+            is_closed=deal.stage in {"won", "lost"},
         ),
     )
     return True
@@ -490,7 +491,7 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
         )
         await callback.answer()
         return
-    if action in {"stage", "edit"}:
+    if action in {"stage", "edit", "won", "lost"}:
         async with SessionFactory() as session:
             deal = await get_deal(session, callback.from_user.id, deal_id)
             context = await get_active_membership(session, callback.from_user.id)
@@ -509,6 +510,29 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
             await callback.answer("Нет права изменять эту сделку.", show_alert=True)
             return
         await state.clear()
+        if action == "won":
+            try:
+                async with SessionFactory() as session:
+                    changed = await update_deal_stage(session, callback.from_user.id, deal.id, "won")
+            except (ValueError, PermissionError) as exc:
+                await callback.answer(str(exc), show_alert=True)
+                return
+            if not changed:
+                await callback.answer("Сделка не найдена или нет доступа.", show_alert=True)
+                return
+            await _send_deal_card(callback.message, callback.from_user.id, deal.id, "🏆 Сделка успешно закрыта.")
+            await callback.answer("Сделка закрыта успешно.")
+            return
+        if action == "lost":
+            await state.update_data(deal_id=deal.id, stage_key="lost")
+            await state.set_state(DealStageForm.reason)
+            await send_screen(
+                callback.message,
+                f"Закрываем сделку «{deal.title}» как отказ. Укажи причину — это поможет понять, почему теряются продажи.",
+                reply_markup=deal_stage_keyboard([]),
+            )
+            await callback.answer()
+            return
         if action == "stage":
             async with SessionFactory() as session:
                 stages = await list_pipeline_stages(session, callback.from_user.id, deal.pipeline_id)
@@ -608,7 +632,9 @@ async def choose_stage_for_deal(message: Message, state: FSMContext) -> None:
     await _save_deal_stage(message, state, None)
 
 
-async def _save_deal_stage(message: Message, state: FSMContext, reason: str | None) -> None:
+async def _save_deal_stage(
+    message: Message, state: FSMContext, reason: str | None, return_to_card: bool = False
+) -> None:
     if message.from_user is None:
         return
     data = await state.get_data()
@@ -626,6 +652,10 @@ async def _save_deal_stage(message: Message, state: FSMContext, reason: str | No
         await send_screen(message, str(exc), reply_markup=deals_menu_keyboard())
         return
     await state.clear()
+    if changed and return_to_card and await _send_deal_card(
+        message, message.from_user.id, int(data["deal_id"]), "❌ Сделка закрыта как отказ."
+    ):
+        return
     await send_screen(
         message,
         "Этап сделки обновлён." if changed else "Сделка не найдена или нет доступа.",
@@ -639,7 +669,7 @@ async def deal_lost_reason_input(message: Message, state: FSMContext) -> None:
     if not reason:
         await send_screen(message, "Напиши короткую причину отказа.")
         return
-    await _save_deal_stage(message, state, reason)
+    await _save_deal_stage(message, state, reason, return_to_card=True)
 
 
 @router.message(DealStageForm.deal, F.text == "⬅️ К сделкам")
