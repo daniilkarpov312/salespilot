@@ -493,7 +493,7 @@ async def test_deal_card_renders_context_and_quick_actions(monkeypatch):
         stages=[{"key": "proposal", "label": "Предложение"}],
     )
     client = SimpleNamespace(id=42, name="ООО Вектор", owner_user_id=7001)
-    user = SimpleNamespace(id=7001)
+    user = SimpleNamespace(id=7001, timezone="UTC")
     membership = SimpleNamespace(role="owner", permissions={})
 
     class SessionContext:
