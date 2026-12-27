@@ -72,4 +72,8 @@ async def get_my_day_items(
         "end_utc": end_utc,
         "tasks": tasks,
         "followups": followups,
+        "can_complete_tasks": (
+            has_permission(membership, "tasks.complete_own")
+            or has_permission(membership, "tasks.complete_all")
+        ),
     }
