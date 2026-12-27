@@ -76,4 +76,8 @@ async def get_my_day_items(
             has_permission(membership, "tasks.complete_own")
             or has_permission(membership, "tasks.complete_all")
         ),
+        "can_view_clients": (
+            has_permission(membership, "clients.view_own")
+            or has_permission(membership, "clients.view_all")
+        ),
     }
