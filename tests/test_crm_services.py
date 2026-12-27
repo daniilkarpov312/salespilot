@@ -253,6 +253,9 @@ async def test_personal_workspace_client_deal_and_task_flow():
         )
         assert cleared_deal is not None
         assert cleared_deal.next_contact_at is None
+        deal_history = await list_deal_history(session, telegram_user.id, deal.id)
+        assert any(event.action == "deal.followup_scheduled" for event in deal_history)
+        assert any(event.action == "deal.followup_cleared" for event in deal_history)
 
     await engine.dispose()
 
