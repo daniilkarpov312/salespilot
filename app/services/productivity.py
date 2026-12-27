@@ -72,6 +72,7 @@ async def get_my_day_items(
             Deal.owner_user_id == user.id,
             Deal.closed_at.is_(None),
             (Deal.next_step.is_(None) | (Deal.next_step == "")),
+            Deal.next_contact_at.is_(None),
         ).order_by(Deal.created_at, Deal.id).limit(max(1, min(limit, 25)))
         result = await session.execute(deal_query)
         deals_without_next_step = list(result.scalars().all())
