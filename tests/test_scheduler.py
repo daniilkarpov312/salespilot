@@ -190,8 +190,8 @@ async def test_deal_followup_reminders_are_sent_once_and_rescheduled_dates_reset
         def __init__(self):
             self.messages = []
 
-        async def send_message(self, chat_id, text):
-            self.messages.append((chat_id, text))
+        async def send_message(self, chat_id, text, **kwargs):
+            self.messages.append((chat_id, text, kwargs.get("reply_markup")))
 
     bot = FakeBot()
     await send_deal_followup_reminders(bot)
