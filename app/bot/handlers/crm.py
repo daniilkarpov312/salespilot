@@ -356,6 +356,7 @@ async def _client_card_keyboard_for_user(
     )
     can_create_task = (
         has_permission(membership, "tasks.create")
+        and (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all"))
         and (owns_client or has_permission(membership, "clients.view_all"))
     )
     return _client_card_keyboard(
