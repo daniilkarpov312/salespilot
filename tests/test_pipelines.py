@@ -210,3 +210,11 @@ def test_stage_requirement_and_deal_detail_keyboards_are_button_driven():
     assert "🧭 Следующий шаг" in deal_labels
     assert "📅 Дата предложения" in deal_labels
     assert "✅ Готово" in deal_labels
+
+
+def test_quick_lost_reason_keyboard_has_contextual_placeholder():
+    from app.bot.keyboards.main import deal_lost_reason_keyboard
+
+    markup = deal_lost_reason_keyboard()
+    assert markup.keyboard[0][0].text == "⬅️ К карточке сделки"
+    assert markup.input_field_placeholder == "Укажите причину отказа или вернитесь к сделке"
