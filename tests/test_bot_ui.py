@@ -774,3 +774,17 @@ async def test_deal_next_contact_field_prompts_for_local_date_and_time(monkeypat
     markup = send.await_args.kwargs["reply_markup"]
     labels = [button.text for row in markup.keyboard for button in row]
     assert "🚫 Убрать дату" in labels
+
+
+@pytest.mark.parametrize(
+    "button",
+    [
+        "✏️ Данные сделки", "🔁 Повторяющаяся задача", "🏭 Отраслевые сценарии",
+        "📊 По воронкам", "📈 Конверсия по месяцам", "👥 Отчёт по команде",
+        "👤 Список сотрудников", "➕ Пригласить сотрудника", "➖ Удалить сотрудника",
+        "🔐 Безопасность", "📋 Список шаблонов", "🗂 Мои воронки",
+        "📋 Этапы воронки", "📌 Обязательные поля",
+    ],
+)
+def test_section_navigation_buttons_clear_unfinished_forms(button):
+    assert button in NAVIGATION_BUTTONS
