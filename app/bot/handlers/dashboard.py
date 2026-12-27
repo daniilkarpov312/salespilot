@@ -284,14 +284,11 @@ async def my_day_open_client(callback: CallbackQuery) -> None:
     if client is None:
         await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
         return
-    from app.bot.handlers.crm import _client_card_keyboard_for_user, _client_card_text
+    from app.bot.handlers.crm import _client_card_keyboard_for_user, _client_card_text_for_user
 
-    async with SessionFactory() as session:
-        context = await get_active_membership(session, callback.from_user.id)
-    zone_name = context[0].timezone if context else "UTC"
     await send_screen(
         callback.message,
-        _client_card_text(client, zone_name),
+        await _client_card_text_for_user(callback.from_user.id, client),
         reply_markup=await _client_card_keyboard_for_user(callback.from_user.id, client, client.is_archived),
     )
     await callback.answer()
