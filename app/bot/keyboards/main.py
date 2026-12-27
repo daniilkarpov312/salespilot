@@ -350,6 +350,10 @@ def deal_task_input_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([["⬅️ К карточке сделки"]], "Введите задачу или вернитесь к сделке")
 
 
+def deal_task_due_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([["🚫 Без срока"], ["⬅️ К карточке сделки"]], "Укажите срок задачи или оставьте его пустым")
+
+
 def deal_lost_reason_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([["⬅️ К карточке сделки"]], "Укажите причину отказа или вернитесь к сделке")
 
