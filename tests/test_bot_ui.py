@@ -464,3 +464,68 @@ async def test_client_card_task_shortcut_starts_linked_task_form(monkeypatch):
     send.assert_awaited_once()
     assert "ООО Вектор" in send.await_args.args[1]
     assert "задачу" in send.await_args.args[1].lower()
+
+
+@pytest.mark.asyncio
+async def test_deal_card_renders_context_and_quick_actions(monkeypatch):
+    from datetime import date
+    from app.bot.handlers import deals
+
+    deal = SimpleNamespace(
+        id=17,
+        title="Поставка оборудования",
+        amount_minor=12500000,
+        currency="RUB",
+        stage="proposal",
+        pipeline_id=3,
+        client_id=42,
+        owner_user_id=7001,
+        contact_person="Анна",
+        next_step="Согласовать сроки",
+        proposal_sent_at=date(2026, 12, 26),
+        lost_reason=None,
+        closed_at=None,
+    )
+    pipeline = SimpleNamespace(
+        id=3,
+        name="B2B",
+        stages=[{"key": "proposal", "label": "Предложение"}],
+    )
+    client = SimpleNamespace(id=42, name="ООО Вектор")
+    user = SimpleNamespace(id=7001)
+    membership = SimpleNamespace(role="owner", permissions={})
+
+    class SessionContext:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(deals, "SessionFactory", SessionContext)
+    monkeypatch.setattr(deals, "get_deal", AsyncMock(return_value=deal))
+    monkeypatch.setattr(deals, "list_pipelines", AsyncMock(return_value=[pipeline]))
+    monkeypatch.setattr(deals, "get_client", AsyncMock(return_value=client))
+    monkeypatch.setattr(
+        deals, "get_active_membership",
+        AsyncMock(return_value=(user, membership, SimpleNamespace(id=1))),
+    )
+    monkeypatch.setattr(deals, "has_permission", lambda *_args: True)
+    send = AsyncMock()
+    monkeypatch.setattr(deals, "send_screen", send)
+    target = SimpleNamespace()
+
+    assert await deals._send_deal_card(target, 7001, 17) is True
+
+    body = send.await_args.args[1]
+    assert "Поставка оборудования" in body
+    assert "12 500.00 RUB" in body
+    assert "Предложение" in body
+    assert "ООО Вектор" in body
+    assert "Согласовать сроки" in body
+    callbacks = [
+        button.callback_data
+        for row in send.await_args.kwargs["reply_markup"].inline_keyboard
+        for button in row
+    ]
+    assert callbacks == ["deal:stage:17", "deal:edit:17", "deal:client:17", "deal:list"]
