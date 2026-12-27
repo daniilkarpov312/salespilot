@@ -9,7 +9,7 @@ from aiogram.types import Message
 from sqlalchemy import select
 
 from app.bot.keyboards.main import tasks_menu_keyboard, task_list_keyboard, digest_settings_keyboard, recurrence_choice_keyboard, task_edit_due_keyboard
-from app.database.models import User
+from app.database.models import Client, User
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.tasks import complete_task, create_task, list_tasks, update_task
@@ -183,6 +183,16 @@ async def tasks_handler(message: Message) -> None:
     async with SessionFactory() as session:
         tasks = await list_tasks(session, message.from_user.id)
         context = await get_active_membership(session, message.from_user.id)
+        client_ids = {task.client_id for task in tasks if task.client_id is not None}
+        client_names = {}
+        if context and client_ids:
+            result = await session.execute(
+                select(Client.id, Client.name).where(
+                    Client.organization_id == context[2].id,
+                    Client.id.in_(client_ids),
+                )
+            )
+            client_names = dict(result.all())
     if not tasks:
         await send_screen(message, "🎉 Активных задач нет. Нажми «Новая задача», чтобы создать первую.", reply_markup=tasks_menu_keyboard())
         return
@@ -198,7 +208,11 @@ async def tasks_handler(message: Message) -> None:
             due = "без срока"
         repeat_label = {"daily": "ежедневно", "weekly": "еженедельно", "monthly": "ежемесячно"}.get(task.recurrence_rule)
         repeat_text = f" · {repeat_label} до {task.recurrence_until.strftime('%d.%m.%Y')}" if repeat_label and task.recurrence_until else ""
-        lines.append(f"#{task.id} · {task.title} · {due}{repeat_text}")
+        client_text = (
+            f" · {client_names.get(task.client_id, f'клиент #{task.client_id}')}"
+            if task.client_id is not None else ""
+        )
+        lines.append(f"#{task.id} · {task.title} · {due}{repeat_text}{client_text}")
     lines.append("")
     await send_screen(message, "\n".join(lines), reply_markup=task_list_keyboard([(task.id, task.title) for task in tasks]))
 
