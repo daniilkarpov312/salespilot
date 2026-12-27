@@ -907,6 +907,40 @@ async def profile_handler(message: Message) -> None:
     )
 
 
+@router.message(ClientTaskForm.title, F.text != "/cancel")
+async def client_task_title_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    title = (message.text or "").strip()
+    if not 2 <= len(title) <= 200:
+        await send_screen(message, "Название задачи должно содержать от 2 до 200 символов. Попробуй ещё раз.")
+        return
+    data = await state.get_data()
+    client_id = data.get("client_id")
+    if not isinstance(client_id, int):
+        await state.clear()
+        await send_screen(message, "Не удалось определить клиента. Открой его карточку и попробуй снова.")
+        return
+    try:
+        async with SessionFactory() as session:
+            task = await create_task(
+                session,
+                message.from_user.id,
+                title,
+                client_id=client_id,
+            )
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await send_screen(message, str(exc), reply_markup=clients_menu_keyboard())
+        return
+    await state.clear()
+    await send_screen(
+        message,
+        f"✅ Задача #{task.id} создана и привязана к клиенту.\\n{task.title}",
+        reply_markup=_client_return_keyboard(client_id),
+    )
+
+
 @router.message(ClientFollowupForm.value, F.text != "/cancel")
 async def client_followup_value_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
