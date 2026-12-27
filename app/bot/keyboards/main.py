@@ -307,9 +307,15 @@ def deal_card_keyboard(
     can_change_stage: bool = True,
     client_id: int | None = None,
     can_create_task: bool = False,
+    is_closed: bool = False,
 ) -> InlineKeyboardMarkup:
     rows = []
     if can_change_stage:
+        if not is_closed:
+            rows.extend([
+                [InlineKeyboardButton(text="🏆 Успешно закрыть", callback_data=f"deal:won:{deal_id}")],
+                [InlineKeyboardButton(text="❌ Закрыть как отказ", callback_data=f"deal:lost:{deal_id}")],
+            ])
         rows.append([InlineKeyboardButton(
             text="🔄 Изменить этап",
             callback_data=f"deal:stage:{deal_id}",
