@@ -174,6 +174,44 @@ async def send_client_followup_reminders(bot: Bot) -> None:
 
 
 
+async def send_deal_followup_reminders(bot: Bot) -> None:
+    async with SessionFactory() as session:
+        result = await session.execute(
+            select(Deal, User)
+            .join(User, User.id == Deal.owner_user_id)
+            .join(
+                Membership,
+                (Membership.user_id == User.id)
+                & (Membership.organization_id == Deal.organization_id)
+                & Membership.is_active.is_(True),
+            )
+            .where(
+                Deal.closed_at.is_(None),
+                Deal.next_contact_at.is_not(None),
+                Deal.next_contact_at <= datetime.now(timezone.utc),
+                Deal.next_contact_reminded_at.is_(None),
+            )
+            .order_by(Deal.next_contact_at, Deal.id)
+            .limit(100)
+        )
+        for deal, user in result.all():
+            try:
+                await bot.send_message(
+                    user.telegram_id,
+                    f"📞 Пора связаться по сделке #{deal.id}: {deal.title}"
+                    f"\nОткрой раздел «Сделки» в меню SalesPilot и найди карточку #{deal.id}.",
+                )
+            except TelegramForbiddenError:
+                deal.next_contact_reminded_at = datetime.now(timezone.utc)
+                logger.info("User %s has blocked the bot; deal reminder skipped", user.telegram_id)
+            except Exception:
+                logger.exception("Could not send deal follow-up reminder for %s", deal.id)
+                continue
+            else:
+                deal.next_contact_reminded_at = datetime.now(timezone.utc)
+        await session.commit()
+
+
 async def create_daily_sqlite_backup() -> None:
     settings = get_settings()
     database_url = settings.database_url
@@ -224,6 +262,16 @@ def create_scheduler(bot: Bot) -> AsyncIOScheduler:
         seconds=30,
         args=[bot],
         id="salespilot_client_followup_reminders",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        send_deal_followup_reminders,
+        "interval",
+        seconds=30,
+        args=[bot],
+        id="salespilot_deal_followup_reminders",
         replace_existing=True,
         max_instances=1,
         coalesce=True,
