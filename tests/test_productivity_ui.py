@@ -23,7 +23,7 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
     task = SimpleNamespace(
         id=71,
         title="Позвонить по предложению",
-        client_id=None,
+        client_id=44,
         due_at=datetime(2026, 12, 26, 20, 0),  # SQLite returns naive datetimes.
     )
     client = SimpleNamespace(
@@ -42,6 +42,7 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
             "tasks": [task],
             "followups": [client],
             "can_complete_tasks": True,
+            "can_view_clients": False,
         }),
     )
     send = AsyncMock()
@@ -53,6 +54,8 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
     send.assert_awaited_once()
     assert "Просроченные задачи · 1" in send.await_args.args[1]
     assert "Позвонить по предложению" in send.await_args.args[1]
+    assert "есть связанный клиент" in send.await_args.args[1]
+    assert "клиент #44" not in send.await_args.args[1]
     assert "Контакты на сегодня · 1" in send.await_args.args[1]
     assert "ООО Вектор" in send.await_args.args[1]
     markup = send.await_args.kwargs["reply_markup"]
