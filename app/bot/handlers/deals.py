@@ -503,7 +503,14 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
         else:
             for event in events:
                 stamp = event.created_at.strftime("%d.%m.%Y %H:%M") if event.created_at else "дата неизвестна"
-                label = event.action.replace(".", " ")
+                action_labels = {
+                    "deal.created": "Сделка создана",
+                    "deal.stage_changed": "Изменён этап сделки",
+                    "deal.details_updated": "Обновлены данные сделки",
+                    "deal.followup_scheduled": "Назначен следующий контакт",
+                    "deal.followup_cleared": "Удалена дата следующего контакта",
+                }
+                label = action_labels.get(event.action, event.action.replace(".", " "))
                 lines.append(f"• {stamp} · {label}")
                 if event.details:
                     lines.append(f"  {event.details[:500]}")
