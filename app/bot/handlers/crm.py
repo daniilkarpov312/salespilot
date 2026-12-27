@@ -256,18 +256,18 @@ def _client_card_text(
                 due = due_value.strftime("%d.%m %H:%M UTC")
         task_lines.append(f"• #{task.id} · {task.title} · {due}")
     tasks_section = (
-        "\\n\\n📌 Активные задачи:\\n" + "\\n".join(task_lines)
+        "\n\n📌 Активные задачи:\n" + "\n".join(task_lines)
         if task_lines else ""
     )
     return (
-        f"{heading} #{client.id}\\n"
-        f"Тип: {type_label}\\n{name_label}: {client.name}\\n"
-        f"Телефон: {client.phone or 'не указан'}\\n"
-        f"Email: {client.email or 'не указан'}\\nКомпания: {client.company_name or '—'}\\n"
-        f"Контактное лицо: {client.contact_name or '—'}\\nИНН: {client.tax_id or '—'}\\n"
-        f"Адрес: {client.address or '—'}\\nСфера: {client.industry or '—'}\\n"
-        f"Источник: {client.source or '—'}\\nГород: {client.city or '—'}\\n"
-        f"Комментарий: {client.comment or '—'}\\nСтатус: {client.status}\\n"
+        f"{heading} #{client.id}\n"
+        f"Тип: {type_label}\n{name_label}: {client.name}\n"
+        f"Телефон: {client.phone or 'не указан'}\n"
+        f"Email: {client.email or 'не указан'}\nКомпания: {client.company_name or '—'}\n"
+        f"Контактное лицо: {client.contact_name or '—'}\nИНН: {client.tax_id or '—'}\n"
+        f"Адрес: {client.address or '—'}\nСфера: {client.industry or '—'}\n"
+        f"Источник: {client.source or '—'}\nГород: {client.city or '—'}\n"
+        f"Комментарий: {client.comment or '—'}\nСтатус: {client.status}\n"
         f"Следующий контакт: {next_contact} ({timezone_name})"
         f"{tasks_section}"
     )
