@@ -17,6 +17,7 @@ from app.services.clients import (
     list_clients, set_client_archived, transfer_client, update_client_field,
 )
 from app.services.permissions import has_permission
+from app.services.tasks import create_task
 
 from app.bot.ui import send_screen
 
@@ -55,6 +56,10 @@ class ClientNoteForm(StatesGroup):
 
 class ClientFollowupForm(StatesGroup):
     value = State()
+
+
+class ClientTaskForm(StatesGroup):
+    title = State()
 
 
 @router.message(F.text.in_({"➕ Добавить", "➕ Добавить клиента"}))
@@ -272,6 +277,7 @@ def _client_card_keyboard(
     can_note: bool = True,
     can_archive: bool = True,
     can_followup: bool = True,
+    can_create_task: bool = True,
 ) -> InlineKeyboardMarkup:
     rows = []
     if can_edit and not archived:
@@ -289,6 +295,8 @@ def _client_card_keyboard(
         )])
     if can_followup and can_edit and not archived:
         rows.append([InlineKeyboardButton(text="📅 Запланировать контакт", callback_data=f"client:followup:{client_id}")])
+    if can_create_task and not archived:
+        rows.append([InlineKeyboardButton(text="📌 Создать задачу", callback_data=f"client:task:{client_id}")])
     rows.append([InlineKeyboardButton(text="⬅️ К списку клиентов", callback_data="client:back:0")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -299,7 +307,9 @@ async def _client_card_keyboard_for_user(
     async with SessionFactory() as session:
         context = await get_active_membership(session, telegram_id)
     if context is None:
-        return _client_card_keyboard(client.id, archived, False, False, False, False)
+        return _client_card_keyboard(
+            client.id, archived, False, False, False, False, can_create_task=False
+        )
     user, membership, _organization = context
     owns_client = client.owner_user_id == user.id
     can_edit = (
@@ -314,6 +324,10 @@ async def _client_card_keyboard_for_user(
         has_permission(membership, "clients.archive")
         and (owns_client or has_permission(membership, "clients.edit_all"))
     )
+    can_create_task = (
+        has_permission(membership, "tasks.create")
+        and (owns_client or has_permission(membership, "clients.view_all"))
+    )
     return _client_card_keyboard(
         client.id,
         archived,
@@ -321,6 +335,7 @@ async def _client_card_keyboard_for_user(
         can_note=can_note,
         can_archive=can_archive,
         can_followup=can_edit,
+        can_create_task=can_create_task,
     )
 
 
@@ -340,7 +355,7 @@ def _parse_client_callback(data: str) -> tuple[str, int, str | None] | None:
         if len(parts) != 4 or parts[3] not in allowed:
             return None
         return action, int(parts[2]), parts[3]
-    if len(parts) != 3 or action not in {"open", "edit", "note", "notes", "history", "archive", "restore", "followup"}:
+    if len(parts) != 3 or action not in {"open", "edit", "note", "notes", "history", "archive", "restore", "followup", "task"}:
         return None
     return action, int(parts[2]), None
 
@@ -355,7 +370,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         await callback.answer("Некорректное действие или ID.", show_alert=True)
         return
     action, client_id, field = parsed
-    if action in {"open", "edit", "field", "note", "notes", "history", "archive", "restore"}:
+    if action in {"open", "edit", "field", "note", "notes", "history", "archive", "restore", "task"}:
         await state.clear()
     if action == "add":
         await state.clear()
@@ -411,7 +426,7 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
     if client is None:
         await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
         return
-    if action in {"edit", "field", "followup", "note"}:
+    if action in {"edit", "field", "followup", "note", "task"}:
         async with SessionFactory() as session:
             context = await get_active_membership(session, callback.from_user.id)
         if context is None:
@@ -433,6 +448,23 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         if action == "note" and not can_note:
             await callback.answer("У тебя нет права добавлять заметки к этому клиенту.", show_alert=True)
             return
+        can_create_task = (
+            has_permission(membership, "tasks.create")
+            and (owns_client or has_permission(membership, "clients.view_all"))
+        )
+        if action == "task" and not can_create_task:
+            await callback.answer("Нет права создавать задачу по этому клиенту.", show_alert=True)
+            return
+    if action == "task":
+        await state.update_data(client_id=client_id)
+        await state.set_state(ClientTaskForm.title)
+        await send_screen(
+            callback.message,
+            f"Напиши задачу по клиенту «{client.name}». Например: позвонить, подготовить предложение или уточнить решение.",
+            reply_markup=_client_return_keyboard(client_id),
+        )
+        await callback.answer()
+        return
     if action == "followup":
         await state.update_data(client_id=client_id)
         await state.set_state(ClientFollowupForm.value)
