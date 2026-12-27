@@ -480,13 +480,11 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
         if client is None:
             await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
             return
-        from app.bot.handlers.crm import _client_card_keyboard_for_user, _client_card_text
-        from app.bot.handlers.crm import _user_timezone_name
+        from app.bot.handlers.crm import _client_card_keyboard_for_user, _client_card_text_for_user
 
-        zone_name = await _user_timezone_name(callback.from_user.id)
         await send_screen(
             callback.message,
-            _client_card_text(client, zone_name),
+            await _client_card_text_for_user(callback.from_user.id, client),
             reply_markup=await _client_card_keyboard_for_user(callback.from_user.id, client, client.is_archived),
         )
         await callback.answer()
