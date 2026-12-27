@@ -529,8 +529,8 @@ async def test_deal_card_renders_context_and_quick_actions(monkeypatch):
         for button in row
     ]
     assert callbacks == [
-        "deal:stage:17", "deal:edit:17", "deal:client:17",
-        "deal:task:17", "deal:list",
+        "deal:won:17", "deal:lost:17", "deal:stage:17",
+        "deal:edit:17", "deal:client:17", "deal:task:17", "deal:list",
     ]
 
 
