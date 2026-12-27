@@ -186,7 +186,12 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
             return
         for item in items[:8]:
             due = _local_datetime(item.due_at, zone).strftime("%H:%M %d.%m")
-            linked_client = f" · клиент #{item.client_id}" if item.client_id is not None else ""
+            linked_client = ""
+            if item.client_id is not None:
+                linked_client = (
+                    f" · клиент #{item.client_id}"
+                    if data["can_view_clients"] else " · есть связанный клиент"
+                )
             lines.append(f"• #{item.id} · {item.title} · {due}{linked_client}")
         if len(items) > 8:
             lines.append(f"Ещё {len(items) - 8} задач — смотри в разделе «Задачи».")
