@@ -311,12 +311,14 @@ async def transfer_client(
         client.contact_reminded_at = None
     for deal in active_deals:
         deal.owner_user_id = target_user.id
-        # The new owner must receive any pending follow-up notification.
-        deal.next_contact_reminded_at = None
+        if previous_owner_id != target_user.id:
+            # The new owner must receive any pending follow-up notification.
+            deal.next_contact_reminded_at = None
     for task in open_tasks:
         task.owner_user_id = target_user.id
-        # A reminder sent to the previous owner must not suppress the new one.
-        task.reminded_at = None
+        if previous_owner_id != target_user.id:
+            # A reminder sent to the previous owner must not suppress the new one.
+            task.reminded_at = None
     session.add(Activity(
         organization_id=organization.id,
         actor_user_id=actor.id,
