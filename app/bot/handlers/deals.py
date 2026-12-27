@@ -393,6 +393,15 @@ async def _send_deal_card(
             )
         )
     )
+    can_create_task = bool(
+        membership
+        and client
+        and has_permission(membership, "tasks.create")
+        and (
+            client.owner_user_id == context[0].id
+            or has_permission(membership, "clients.view_all")
+        )
+    )
     await send_screen(
         target,
         "\n".join(lines),
@@ -401,6 +410,7 @@ async def _send_deal_card(
             can_edit=can_edit,
             can_change_stage=can_edit,
             client_id=deal.client_id if client else None,
+            can_create_task=can_create_task,
         ),
     )
     return True
