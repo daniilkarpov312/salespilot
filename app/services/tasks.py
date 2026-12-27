@@ -117,6 +117,44 @@ async def list_tasks(session: AsyncSession, telegram_id: int, limit: int = 20) -
     return list(result.scalars().all())
 
 
+async def list_client_tasks(
+    session: AsyncSession,
+    telegram_id: int,
+    client_id: int,
+    limit: int = 5,
+) -> list[Task]:
+    context = await get_active_membership(session, telegram_id)
+    if context is None:
+        return []
+    user, membership, organization = context
+    if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
+        return []
+    if not (has_permission(membership, "tasks.view_own") or has_permission(membership, "tasks.view_all")):
+        return []
+
+    client_query = select(Client.id).where(
+        Client.id == client_id,
+        Client.organization_id == organization.id,
+        Client.is_archived.is_(False),
+    )
+    if not has_permission(membership, "clients.view_all"):
+        client_query = client_query.where(Client.owner_user_id == user.id)
+    if (await session.execute(client_query)).scalar_one_or_none() is None:
+        return []
+
+    query = select(Task).where(
+        Task.organization_id == organization.id,
+        Task.client_id == client_id,
+        Task.status == "open",
+    )
+    if not has_permission(membership, "tasks.view_all"):
+        query = query.where(Task.owner_user_id == user.id)
+    result = await session.execute(
+        query.order_by(Task.due_at.is_(None), Task.due_at, Task.id.desc()).limit(max(1, min(limit, 20)))
+    )
+    return list(result.scalars().all())
+
+
 async def complete_task(session: AsyncSession, telegram_id: int, task_id: int) -> bool:
     row = await get_active_membership(session, telegram_id)
     if row is None:
