@@ -82,6 +82,22 @@ async def test_my_day_uses_user_timezone_and_only_returns_owned_due_items():
             session, manager.id, today_client.id, "Сделка с планом", 200000,
         )
         deal_with_next_step.next_step = "Отправить предложение"
+        overdue_deal_followup = await create_deal(
+            session, manager.id, today_client.id, "Просроченный контакт по сделке", 100000,
+        )
+        overdue_deal_followup.next_contact_at = datetime(2026, 12, 26, 18, 0, tzinfo=timezone.utc)
+        today_deal_followup = await create_deal(
+            session, manager.id, today_client.id, "Контакт по сделке сегодня", 100000,
+        )
+        today_deal_followup.next_contact_at = datetime(2026, 12, 27, 19, 0, tzinfo=timezone.utc)
+        tomorrow_deal_followup = await create_deal(
+            session, manager.id, today_client.id, "Контакт по сделке завтра", 100000,
+        )
+        tomorrow_deal_followup.next_contact_at = datetime(2026, 12, 27, 21, 0, tzinfo=timezone.utc)
+        other_deal_followup = await create_deal(
+            session, owner.id, other_client.id, "Чужой контакт по сделке", 100000,
+        )
+        other_deal_followup.next_contact_at = datetime(2026, 12, 27, 18, 0, tzinfo=timezone.utc)
         await session.commit()
 
         linked_task = await create_task(
@@ -111,6 +127,11 @@ async def test_my_day_uses_user_timezone_and_only_returns_owned_due_items():
         assert tomorrow_task.id not in {task.id for task in result["tasks"]}
         assert [deal.id for deal in result["deals_without_next_step"]] == [deal_with_no_next_step.id]
         assert deal_with_next_step.id not in {deal.id for deal in result["deals_without_next_step"]}
+        assert [deal.id for deal in result["deals_due_followup"]] == [
+            overdue_deal_followup.id, today_deal_followup.id,
+        ]
+        assert tomorrow_deal_followup.id not in {deal.id for deal in result["deals_due_followup"]}
+        assert other_deal_followup.id not in {deal.id for deal in result["deals_due_followup"]}
 
     await engine.dispose()
 
