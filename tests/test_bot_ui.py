@@ -788,3 +788,34 @@ async def test_deal_next_contact_field_prompts_for_local_date_and_time(monkeypat
 )
 def test_section_navigation_buttons_clear_unfinished_forms(button):
     assert button in NAVIGATION_BUTTONS
+
+
+@pytest.mark.asyncio
+async def test_opening_deal_history_clears_unfinished_form(monkeypatch):
+    from app.bot.handlers import deals
+
+    class FakeSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+    monkeypatch.setattr(deals, "SessionFactory", lambda: FakeSession())
+    monkeypatch.setattr(deals, "get_deal", AsyncMock(return_value=SimpleNamespace(id=17, title="Проверка")))
+    monkeypatch.setattr(deals, "list_deal_history", AsyncMock(return_value=[]))
+    send = AsyncMock()
+    monkeypatch.setattr(deals, "send_screen", send)
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=12345),
+        message=SimpleNamespace(),
+        data="deal:history:17",
+        answer=AsyncMock(),
+    )
+    state = SimpleNamespace(clear=AsyncMock())
+
+    await deals.deal_card_actions(callback, state)
+
+    state.clear.assert_awaited_once()
+    send.assert_awaited_once()
+    callback.answer.assert_awaited_once()
