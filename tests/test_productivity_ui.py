@@ -26,7 +26,8 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
         client_id=44,
         due_at=datetime(2026, 12, 26, 20, 0),  # SQLite returns naive datetimes.
     )
-    deal = SimpleNamespace(id=92, title="Сделка без следующего шага")\n    client = SimpleNamespace(
+    deal = SimpleNamespace(id=92, title="Сделка без следующего шага")
+    client = SimpleNamespace(
         id=81,
         name="ООО Вектор",
         next_contact_at=datetime(2026, 12, 27, 18, 0),
@@ -40,7 +41,9 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
             "local_date": date(2026, 12, 27),
             "start_utc": datetime(2026, 12, 26, 21, 0, tzinfo=timezone.utc),
             "tasks": [task],
-            "followups": [client],\n            "deals_without_next_step": [deal],\n            "can_view_deals": True,
+            "followups": [client],
+            "deals_without_next_step": [deal],
+            "can_view_deals": True,
             "can_complete_tasks": True,
             "can_view_clients": False,
         }),
@@ -57,7 +60,9 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
     assert "есть связанный клиент" in send.await_args.args[1]
     assert "клиент #44" not in send.await_args.args[1]
     assert "Контакты на сегодня · 1" in send.await_args.args[1]
-    assert "ООО Вектор" in send.await_args.args[1]\n    assert "Сделки без следующего шага · 1" in send.await_args.args[1]\n    assert "Сделка без следующего шага" in send.await_args.args[1]
+    assert "ООО Вектор" in send.await_args.args[1]
+    assert "Сделки без следующего шага · 1" in send.await_args.args[1]
+    assert "Сделка без следующего шага" in send.await_args.args[1]
     markup = send.await_args.kwargs["reply_markup"]
     callbacks = [
         button.callback_data
@@ -65,7 +70,8 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
         for button in row
     ]
     assert "myday:task_done:71" in callbacks
-    assert "myday:client:81" in callbacks\n    assert "deal:open:92" in callbacks
+    assert "myday:client:81" in callbacks
+    assert "deal:open:92" in callbacks
     assert "myday:refresh" in callbacks
     assert "myday:home" in callbacks
 
