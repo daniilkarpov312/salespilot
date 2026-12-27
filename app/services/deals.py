@@ -110,12 +110,21 @@ async def update_deal_details(
         if len(clean) > 1000:
             raise ValueError("Следующий шаг не должен превышать 1000 символов.")
         deal.next_step = clean or None
+    activity_action = "deal.details_updated"
+    activity_details = f"Обновлены данные сделки #{deal.id}"
     if next_contact_at is not None:
         if next_contact_at.tzinfo is None or next_contact_at.utcoffset() is None:
             raise ValueError("Дата следующего контакта должна содержать часовой пояс.")
         deal.next_contact_at = next_contact_at.astimezone(timezone.utc)
+        activity_action = "deal.followup_scheduled"
+        activity_details = (
+            f"Следующий контакт назначен: "
+            f"{deal.next_contact_at:%d.%m.%Y %H:%M} UTC"
+        )
     elif clear_next_contact_at:
         deal.next_contact_at = None
+        activity_action = "deal.followup_cleared"
+        activity_details = "Дата следующего контакта удалена."
     if proposal_sent_at is not None:
         if isinstance(proposal_sent_at, str):
             raw = proposal_sent_at.strip()
@@ -133,8 +142,8 @@ async def update_deal_details(
         actor_user_id=user.id,
         client_id=deal.client_id,
         deal_id=deal.id,
-        action="deal.details_updated",
-        details=f"Обновлены данные сделки #{deal.id}",
+        action=activity_action,
+        details=activity_details,
     ))
     await session.commit()
     return deal
