@@ -734,3 +734,41 @@ def test_deal_task_back_button_preserves_form_for_its_handler():
     label = "⬅️ К карточке сделки"
     assert label in NAVIGATION_BUTTONS
     assert label in STATEFUL_NAVIGATION_BUTTONS
+
+
+def test_deal_details_menu_exposes_next_contact_and_clear_action():
+    from app.bot.keyboards.main import deal_details_fields_keyboard, deal_next_contact_keyboard
+
+    detail_labels = [
+        button.text
+        for row in deal_details_fields_keyboard().keyboard
+        for button in row
+    ]
+    clear_labels = [
+        button.text
+        for row in deal_next_contact_keyboard().keyboard
+        for button in row
+    ]
+    assert "📞 Следующий контакт" in detail_labels
+    assert "🚫 Убрать дату" in clear_labels
+    assert "⬅️ К сделкам" in clear_labels
+
+
+@pytest.mark.asyncio
+async def test_deal_next_contact_field_prompts_for_local_date_and_time(monkeypatch):
+    from app.bot.handlers import deals
+    from app.bot.handlers.deals import DealDetailsForm
+
+    send = AsyncMock()
+    monkeypatch.setattr(deals, "send_screen", send)
+    state = SimpleNamespace(update_data=AsyncMock(), set_state=AsyncMock())
+    message = SimpleNamespace(text="📞 Следующий контакт")
+
+    await deals.choose_deal_detail_field(message, state)
+
+    state.update_data.assert_awaited_once_with(details_field="next_contact_at")
+    state.set_state.assert_awaited_once_with(DealDetailsForm.value)
+    assert "ДД.ММ.ГГГГ ЧЧ:ММ" in send.await_args.args[1]
+    markup = send.await_args.kwargs["reply_markup"]
+    labels = [button.text for row in markup.keyboard for button in row]
+    assert "🚫 Убрать дату" in labels
