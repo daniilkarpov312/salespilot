@@ -174,10 +174,11 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
         "",
     ]
 
-    overdue_tasks = [item for item in tasks if item.due_at and item.due_at < start_utc]
-    today_tasks = [item for item in tasks if item.due_at and item.due_at >= start_utc]
-    overdue_followups = [item for item in followups if item.next_contact_at and item.next_contact_at < start_utc]
-    today_followups = [item for item in followups if item.next_contact_at and item.next_contact_at >= start_utc]
+    local_date = data["local_date"]
+    overdue_tasks = [item for item in tasks if item.due_at and _local_datetime(item.due_at, zone).date() < local_date]
+    today_tasks = [item for item in tasks if item.due_at and _local_datetime(item.due_at, zone).date() == local_date]
+    overdue_followups = [item for item in followups if item.next_contact_at and _local_datetime(item.next_contact_at, zone).date() < local_date]
+    today_followups = [item for item in followups if item.next_contact_at and _local_datetime(item.next_contact_at, zone).date() == local_date]
 
     def add_task_section(title: str, items: list) -> None:
         lines.extend([title])
@@ -221,7 +222,10 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
             text=f"👤 Открыть · {item.name[:24]}",
             callback_data=f"myday:client:{item.id}",
         )])
-    buttons.append([InlineKeyboardButton(text="🔄 Обновить", callback_data="myday:refresh")])
+    buttons.extend([
+        [InlineKeyboardButton(text="🔄 Обновить", callback_data="myday:refresh")],
+        [InlineKeyboardButton(text="🏠 Главное меню", callback_data="myday:home")],
+    ])
     await send_screen(
         message,
         "\\n".join(lines),
@@ -285,4 +289,15 @@ async def my_day_open_client(callback: CallbackQuery) -> None:
         _client_card_text(client, zone_name),
         reply_markup=await _client_card_keyboard_for_user(callback.from_user.id, client, client.is_archived),
     )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "myday:home")
+async def my_day_home(callback: CallbackQuery) -> None:
+    if callback.message is not None:
+        await send_screen(
+            callback.message,
+            "Главное меню SalesPilot",
+            reply_markup=main_menu_keyboard(),
+        )
     await callback.answer()
