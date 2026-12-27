@@ -936,7 +936,7 @@ async def client_task_title_handler(message: Message, state: FSMContext) -> None
     await state.clear()
     await send_screen(
         message,
-        f"✅ Задача #{task.id} создана и привязана к клиенту.\\n{task.title}",
+        f"✅ Задача #{task.id} создана и привязана к клиенту.\n{task.title}",
         reply_markup=_client_return_keyboard(client_id),
     )
 
