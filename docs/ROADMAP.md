@@ -55,6 +55,7 @@
 - [x] Expanded offline objection library with button-driven scenarios for real estate, B2B supply, services and retail/e-commerce, indexed by typo-tolerant universal search
 - [x] Automatic daily file-backed SQLite backups in production with online backup API, integrity checks, rotation and freshness monitoring
 - [ ] Off-host/provider-managed backup integration and a restore drill on the actual FadeHost deployment
+- [x] One-tap personal My Day dashboard with overdue/today tasks, client follow-ups, timezone-aware grouping and inline quick actions
 - [x] Runtime database/migration/backup healthcheck, Docker health status, CI healthcheck verification and end-to-end team workflow acceptance test
 
 ## Later
