@@ -491,7 +491,7 @@ async def test_deal_card_renders_context_and_quick_actions(monkeypatch):
         name="B2B",
         stages=[{"key": "proposal", "label": "Предложение"}],
     )
-    client = SimpleNamespace(id=42, name="ООО Вектор")
+    client = SimpleNamespace(id=42, name="ООО Вектор", owner_user_id=7001)
     user = SimpleNamespace(id=7001)
     membership = SimpleNamespace(role="owner", permissions={})
 
@@ -528,7 +528,10 @@ async def test_deal_card_renders_context_and_quick_actions(monkeypatch):
         for row in send.await_args.kwargs["reply_markup"].inline_keyboard
         for button in row
     ]
-    assert callbacks == ["deal:stage:17", "deal:edit:17", "deal:client:17", "deal:list"]
+    assert callbacks == [
+        "deal:stage:17", "deal:edit:17", "deal:client:17",
+        "deal:task:17", "deal:list",
+    ]
 
 
 @pytest.mark.asyncio
