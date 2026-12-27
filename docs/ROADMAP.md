@@ -56,6 +56,8 @@
 - [x] Automatic daily file-backed SQLite backups in production with online backup API, integrity checks, rotation and freshness monitoring
 - [ ] Off-host/provider-managed backup integration and a restore drill on the actual FadeHost deployment
 - [x] One-tap personal My Day dashboard with overdue/today tasks, client follow-ups, timezone-aware grouping and inline quick actions
+- [x] Create tasks directly from client cards with organization/ownership checks and linked-client context in task lists
+- [x] Interactive deal list and deal cards with permission-scoped quick actions for stage changes, editing and opening the linked client
 - [x] Runtime database/migration/backup healthcheck, Docker health status, CI healthcheck verification and end-to-end team workflow acceptance test
 
 ## Later
