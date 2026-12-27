@@ -469,7 +469,7 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
         await state.set_state(DealTaskForm.title)
         await send_screen(
             callback.message,
-            f"Создать задачу по сделке «{deal.title}» и клиенту «{client.name}». Напиши, что нужно сделать.",
+            f"Создать задачу для клиента «{client.name}» из сделки «{deal.title}». Напиши, что нужно сделать.",
             reply_markup=deal_task_input_keyboard(),
         )
         await callback.answer()
@@ -722,5 +722,5 @@ async def deal_task_title_handler(message: Message, state: FSMContext) -> None:
         message,
         message.from_user.id,
         deal_id,
-        notice=f"✅ Задача #{task.id} создана: {task.title}",
+        notice=f"✅ Задача #{task.id} создана и привязана к клиенту: {task.title}",
     )
