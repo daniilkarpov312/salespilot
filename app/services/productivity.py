@@ -52,6 +52,19 @@ async def get_my_day_items(
         )
         tasks = list(result.scalars().all())
 
+    deals_due_followup: list[Deal] = []
+    if has_permission(membership, "deals.view_own") or has_permission(membership, "deals.view_all"):
+        result = await session.execute(
+            select(Deal).where(
+                Deal.organization_id == organization.id,
+                Deal.owner_user_id == user.id,
+                Deal.closed_at.is_(None),
+                Deal.next_contact_at.is_not(None),
+                Deal.next_contact_at < end_utc,
+            ).order_by(Deal.next_contact_at, Deal.id).limit(max(1, min(limit, 25)))
+        )
+        deals_due_followup = list(result.scalars().all())
+
     deals_without_next_step: list[Deal] = []
     if has_permission(membership, "deals.view_own") or has_permission(membership, "deals.view_all"):
         deal_query = select(Deal).where(
@@ -84,6 +97,7 @@ async def get_my_day_items(
         "tasks": tasks,
         "followups": followups,
         "deals_without_next_step": deals_without_next_step,
+        "deals_due_followup": deals_due_followup,
         "can_view_deals": (
             has_permission(membership, "deals.view_own")
             or has_permission(membership, "deals.view_all")
