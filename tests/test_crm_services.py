@@ -93,17 +93,6 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert len(deals) == 1
         assert deals[0].id == deal.id
         assert deals[0].amount_minor == 1250000
-        next_contact = datetime.now(timezone.utc) + timedelta(days=2)
-        scheduled_deal = await update_deal_details(
-            session, telegram_user.id, deal.id, next_contact_at=next_contact
-        )
-        assert scheduled_deal is not None
-        assert scheduled_deal.next_contact_at.replace(tzinfo=timezone.utc) == next_contact
-        cleared_deal = await update_deal_details(
-            session, telegram_user.id, deal.id, clear_next_contact_at=True
-        )
-        assert cleared_deal is not None
-        assert cleared_deal.next_contact_at is None
         assert await update_deal_stage(session, telegram_user.id, deal.id, "negotiation") is True
         with pytest.raises(ValueError, match="причину"):
             await update_deal_stage(session, telegram_user.id, deal.id, "lost")
@@ -253,6 +242,17 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert any(item.name == "Новый импортированный клиент" for item in await list_clients(session, telegram_user.id))
         audit = await list_audit_events(session, telegram_user.id)
         assert any(event.action == "client.note" for event, _actor in audit)
+        next_contact = datetime.now(timezone.utc) + timedelta(days=2)
+        scheduled_deal = await update_deal_details(
+            session, telegram_user.id, deal.id, next_contact_at=next_contact
+        )
+        assert scheduled_deal is not None
+        assert scheduled_deal.next_contact_at.replace(tzinfo=timezone.utc) == next_contact
+        cleared_deal = await update_deal_details(
+            session, telegram_user.id, deal.id, clear_next_contact_at=True
+        )
+        assert cleared_deal is not None
+        assert cleared_deal.next_contact_at is None
 
     await engine.dispose()
 
