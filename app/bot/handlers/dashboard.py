@@ -1,13 +1,19 @@
 from aiogram import F, Router
 
-from aiogram.types import Message
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.bot.keyboards.main import analytics_menu_keyboard, analytics_pipeline_keyboard
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+
+from app.bot.keyboards.main import analytics_menu_keyboard, analytics_pipeline_keyboard, main_menu_keyboard
 from app.database.session import SessionFactory
 from app.services.analytics import get_dashboard_stats, get_conversion_trend, get_team_sales_report
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 from app.services.pipelines import list_pipelines
+from app.services.productivity import get_my_day_items
+from app.services.tasks import complete_task
+from app.services.clients import get_client
 
 from app.bot.ui import send_screen
 
@@ -139,3 +145,144 @@ async def team_sales_report_handler(message: Message) -> None:
             )
     lines.extend(["", "Учитываются закрытые сделки: успешные и проигранные."])
     await send_screen(message, "\n".join(lines), reply_markup=analytics_menu_keyboard())
+
+
+def _local_datetime(value: datetime, zone: ZoneInfo) -> datetime:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(zone)
+
+
+async def _render_my_day(message: Message, telegram_id: int) -> None:
+    async with SessionFactory() as session:
+        data = await get_my_day_items(session, telegram_id)
+    if data is None:
+        await send_screen(message, "Сначала открой главное меню.", reply_markup=main_menu_keyboard())
+        return
+
+    try:
+        zone = ZoneInfo(data["timezone"])
+    except ZoneInfoNotFoundError:
+        zone = ZoneInfo("UTC")
+
+    tasks = data["tasks"]
+    followups = data["followups"]
+    start_utc = data["start_utc"]
+    lines = [
+        f"☀️ Мой день · {data['local_date'].strftime('%d.%m.%Y')}",
+        f"Часовой пояс: {data['timezone']}",
+        "",
+    ]
+
+    overdue_tasks = [item for item in tasks if item.due_at and item.due_at < start_utc]
+    today_tasks = [item for item in tasks if item.due_at and item.due_at >= start_utc]
+    overdue_followups = [item for item in followups if item.next_contact_at and item.next_contact_at < start_utc]
+    today_followups = [item for item in followups if item.next_contact_at and item.next_contact_at >= start_utc]
+
+    def add_task_section(title: str, items: list) -> None:
+        lines.extend([title])
+        if not items:
+            lines.append("— нет")
+            return
+        for item in items[:8]:
+            due = _local_datetime(item.due_at, zone).strftime("%H:%M %d.%m")
+            lines.append(f"• #{item.id} · {item.title} · {due}")
+        if len(items) > 8:
+            lines.append(f"Ещё {len(items) - 8} задач — смотри в разделе «Задачи».")
+
+    def add_followup_section(title: str, items: list) -> None:
+        lines.extend([title])
+        if not items:
+            lines.append("— нет")
+            return
+        for item in items[:8]:
+            due = _local_datetime(item.next_contact_at, zone).strftime("%H:%M %d.%m")
+            lines.append(f"• #{item.id} · {item.name} · {due}")
+        if len(items) > 8:
+            lines.append(f"Ещё {len(items) - 8} контактов — смотри в разделе «Клиенты».")
+
+    add_task_section(f"⚠️ Просроченные задачи · {len(overdue_tasks)}", overdue_tasks)
+    lines.append("")
+    add_task_section(f"📅 Задачи на сегодня · {len(today_tasks)}", today_tasks)
+    lines.append("")
+    add_followup_section(f"☎️ Просроченные контакты · {len(overdue_followups)}", overdue_followups)
+    lines.append("")
+    add_followup_section(f"🤝 Контакты на сегодня · {len(today_followups)}", today_followups)
+
+    buttons = []
+    if data["can_complete_tasks"]:
+        for item in (overdue_tasks + today_tasks)[:8]:
+            buttons.append([InlineKeyboardButton(
+                text=f"✅ Выполнить · {item.title[:24]}",
+                callback_data=f"myday:task_done:{item.id}",
+            )])
+    for item in (overdue_followups + today_followups)[:8]:
+        buttons.append([InlineKeyboardButton(
+            text=f"👤 Открыть · {item.name[:24]}",
+            callback_data=f"myday:client:{item.id}",
+        )])
+    buttons.append([InlineKeyboardButton(text="🔄 Обновить", callback_data="myday:refresh")])
+    await send_screen(
+        message,
+        "\\n".join(lines),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
+    )
+
+
+@router.message(F.text == "☀️ Мой день")
+async def my_day_handler(message: Message) -> None:
+    if message.from_user is None:
+        return
+    await _render_my_day(message, message.from_user.id)
+
+
+@router.callback_query(F.data == "myday:refresh")
+async def my_day_refresh(callback: CallbackQuery) -> None:
+    if callback.message is not None and callback.from_user is not None:
+        await _render_my_day(callback.message, callback.from_user.id)
+    await callback.answer("Обновлено")
+
+
+@router.callback_query(F.data.startswith("myday:task_done:"))
+async def my_day_complete_task(callback: CallbackQuery) -> None:
+    if callback.from_user is None or callback.message is None:
+        await callback.answer()
+        return
+    raw_id = callback.data.rsplit(":", 1)[-1]
+    if not raw_id.isdigit():
+        await callback.answer("Задача не распознана.", show_alert=True)
+        return
+    async with SessionFactory() as session:
+        completed = await complete_task(session, callback.from_user.id, int(raw_id))
+    if not completed:
+        await callback.answer("Задача уже выполнена или нет доступа.", show_alert=True)
+        return
+    await callback.answer("Задача выполнена")
+    await _render_my_day(callback.message, callback.from_user.id)
+
+
+@router.callback_query(F.data.startswith("myday:client:"))
+async def my_day_open_client(callback: CallbackQuery) -> None:
+    if callback.from_user is None or callback.message is None:
+        await callback.answer()
+        return
+    raw_id = callback.data.rsplit(":", 1)[-1]
+    if not raw_id.isdigit():
+        await callback.answer("Клиент не распознан.", show_alert=True)
+        return
+    async with SessionFactory() as session:
+        client = await get_client(session, callback.from_user.id, int(raw_id))
+    if client is None:
+        await callback.answer("Клиент не найден или нет доступа.", show_alert=True)
+        return
+    from app.bot.handlers.crm import _client_card_keyboard_for_user, _client_card_text
+
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, callback.from_user.id)
+    zone_name = context[0].timezone if context else "UTC"
+    await send_screen(
+        callback.message,
+        _client_card_text(client, zone_name),
+        reply_markup=await _client_card_keyboard_for_user(callback.from_user.id, client, client.is_archived),
+    )
+    await callback.answer()
