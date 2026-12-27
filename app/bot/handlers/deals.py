@@ -6,7 +6,7 @@ from aiogram.types import CallbackQuery, Message
 from app.bot.keyboards.main import (
     deal_select_keyboard, deal_stage_keyboard, pipeline_select_keyboard,
     deal_client_select_keyboard, deal_details_fields_keyboard,
-    deal_list_keyboard, deal_card_keyboard, deal_task_input_keyboard,
+    deal_list_keyboard, deal_card_keyboard, deal_task_input_keyboard, deal_lost_reason_keyboard,
     deals_menu_keyboard, clients_menu_keyboard,
 )
 from app.database.session import SessionFactory
@@ -529,7 +529,7 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
             await send_screen(
                 callback.message,
                 f"Закрываем сделку «{deal.title}» как отказ. Укажи причину — это поможет понять, почему теряются продажи.",
-                reply_markup=deal_task_input_keyboard(),
+                reply_markup=deal_lost_reason_keyboard(),
             )
             await callback.answer()
             return
