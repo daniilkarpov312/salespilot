@@ -519,7 +519,7 @@ async def test_deal_card_renders_context_and_quick_actions(monkeypatch):
 
     body = send.await_args.args[1]
     assert "Поставка оборудования" in body
-    assert "12 500.00 RUB" in body
+    assert "125 000.00 RUB" in body
     assert "Предложение" in body
     assert "ООО Вектор" in body
     assert "Согласовать сроки" in body
