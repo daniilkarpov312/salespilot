@@ -10,7 +10,7 @@ from app.bot.keyboards.main import (
     deals_menu_keyboard, clients_menu_keyboard,
 )
 from app.database.session import SessionFactory
-from app.services.deals import create_deal, get_deal, list_deals, update_deal_details, update_deal_stage
+from app.services.deals import create_deal, get_deal, list_deals, update_deal_details, update_deal_stage, list_deal_history
 from app.services.tasks import create_task
 from app.services.clients import get_client, list_clients
 from app.services.accounts import get_active_membership
@@ -444,6 +444,31 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
         if not await _send_deal_card(callback.message, callback.from_user.id, deal_id):
             await callback.answer("Сделка не найдена или нет доступа.", show_alert=True)
             return
+        await callback.answer()
+        return
+    if action == "history":
+        async with SessionFactory() as session:
+            deal = await get_deal(session, callback.from_user.id, deal_id)
+            events = await list_deal_history(session, callback.from_user.id, deal_id) if deal else []
+        if deal is None:
+            await callback.answer("Сделка не найдена или нет доступа.", show_alert=True)
+            return
+        lines = [f"🕘 История сделки #{deal.id} · {deal.title}", ""]
+        if not events:
+            lines.append("История пока пуста.")
+        else:
+            for event in events:
+                stamp = event.created_at.strftime("%d.%m.%Y %H:%M") if event.created_at else "дата неизвестна"
+                label = event.action.replace(".", " ")
+                lines.append(f"• {stamp} · {label}")
+                if event.details:
+                    lines.append(f"  {event.details[:500]}")
+                lines.append(f"  Сотрудник ID: {event.actor_user_id}")
+        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="⬅️ К карточке сделки", callback_data=f"deal:open:{deal_id}")
+        ]])
+        await send_screen(callback.message, "\n".join(lines), reply_markup=keyboard)
         await callback.answer()
         return
     if action == "task":
