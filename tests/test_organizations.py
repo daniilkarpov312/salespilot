@@ -246,6 +246,12 @@ async def test_owner_can_remove_member_without_deleting_account_or_crm_history()
             owner_user_id=staff_user.id, title="Завершённая задача сотрудника", status="done",
         )
         session.add_all([staff_deal, staff_closed_deal, staff_task, staff_completed_task])
+        reminder_sent_at = datetime.now(timezone.utc)
+        staff_client.contact_reminded_at = reminder_sent_at
+        staff_deal.next_contact_reminded_at = reminder_sent_at
+        staff_closed_deal.next_contact_reminded_at = reminder_sent_at
+        staff_task.reminded_at = reminder_sent_at
+        staff_completed_task.reminded_at = reminder_sent_at
         await session.commit()
         staff_membership = (await session.execute(
             select(Membership).where(
@@ -294,9 +300,15 @@ async def test_owner_can_remove_member_without_deleting_account_or_crm_history()
         for record in (staff_deal, staff_task):
             await session.refresh(record)
             assert record.owner_user_id == owner_user.id
+        assert staff_deal.next_contact_reminded_at is None
+        assert staff_task.reminded_at is None
         for record in (staff_closed_deal, staff_completed_task):
             await session.refresh(record)
             assert record.owner_user_id == staff_user.id
+        assert staff_closed_deal.next_contact_reminded_at is not None
+        assert staff_completed_task.reminded_at is not None
+        await session.refresh(staff_client)
+        assert staff_client.contact_reminded_at is None
         assert (await session.execute(
             select(Activity).where(
                 Activity.organization_id == organization.id,
