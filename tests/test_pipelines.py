@@ -168,7 +168,7 @@ def test_deal_list_and_card_keyboards_offer_fast_navigation():
         for button in row
     ]
     assert callbacks == [
-        "deal:won:17", "deal:lost:17", "deal:stage:17",
+        "deal:won:17", "deal:lost:17", "deal:stage:17", "deal:history:17",
         "deal:edit:17", "deal:client:17", "deal:task:17", "deal:list",
     ]
 
@@ -177,7 +177,7 @@ def test_deal_list_and_card_keyboards_offer_fast_navigation():
         button.callback_data
         for row in read_only.inline_keyboard
         for button in row
-    ] == ["deal:list"]
+    ] == ["deal:history:17", "deal:list"]
 
     closed = deal_card_keyboard(17, can_edit=True, can_change_stage=True, is_closed=True)
     closed_callbacks = [
