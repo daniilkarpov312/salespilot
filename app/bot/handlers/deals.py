@@ -11,6 +11,7 @@ from app.bot.keyboards.main import (
 )
 from app.database.session import SessionFactory
 from app.services.deals import create_deal, get_deal, list_deals, update_deal_details, update_deal_stage
+from app.services.tasks import create_task
 from app.services.clients import get_client, list_clients
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
@@ -38,6 +39,10 @@ class DealDetailsForm(StatesGroup):
     deal = State()
     field = State()
     value = State()
+
+
+class DealTaskForm(StatesGroup):
+    title = State()
 
 
 @router.message(F.text == "➕ Новая сделка")
@@ -338,7 +343,9 @@ async def _send_deal_list(target: Message, telegram_id: int) -> None:
     )
 
 
-async def _send_deal_card(target: Message, telegram_id: int, deal_id: int) -> bool:
+async def _send_deal_card(
+    target: Message, telegram_id: int, deal_id: int, notice: str | None = None
+) -> bool:
     async with SessionFactory() as session:
         deal = await get_deal(session, telegram_id, deal_id)
         if deal is None:
@@ -373,6 +380,8 @@ async def _send_deal_card(target: Message, telegram_id: int, deal_id: int) -> bo
         lines.append(f"Причина отказа: {deal.lost_reason}")
     if deal.closed_at:
         lines.append(f"Закрыта: {deal.closed_at:%d.%m.%Y}")
+    if notice:
+        lines.extend(["", notice])
 
     membership = context[1] if context else None
     can_edit = bool(
@@ -424,6 +433,34 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
         if not await _send_deal_card(callback.message, callback.from_user.id, deal_id):
             await callback.answer("Сделка не найдена или нет доступа.", show_alert=True)
             return
+        await callback.answer()
+        return
+    if action == "task":
+        async with SessionFactory() as session:
+            deal = await get_deal(session, callback.from_user.id, deal_id)
+            client = await get_client(session, callback.from_user.id, deal.client_id) if deal else None
+            context = await get_active_membership(session, callback.from_user.id)
+        if deal is None or client is None or context is None:
+            await callback.answer("Сделка или клиент не найдены либо нет доступа.", show_alert=True)
+            return
+        membership = context[1]
+        can_create_task = (
+            has_permission(membership, "tasks.create")
+            and (
+                client.owner_user_id == context[0].id
+                or has_permission(membership, "clients.view_all")
+            )
+        )
+        if not can_create_task:
+            await callback.answer("Нет права создавать задачу по этому клиенту.", show_alert=True)
+            return
+        await state.clear()
+        await state.update_data(client_id=client.id, deal_id=deal.id)
+        await state.set_state(DealTaskForm.title)
+        await send_screen(
+            callback.message,
+            f"Создать задачу по сделке «{deal.title}» и клиенту «{client.name}». Напиши, что нужно сделать.",
+        )
         await callback.answer()
         return
     if action == "client":
@@ -628,3 +665,39 @@ async def back_to_deal_selection(message: Message, state: FSMContext) -> None:
 async def cancel_new_deal_pipeline(message: Message, state: FSMContext) -> None:
     await state.clear()
     await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
+
+
+@router.message(DealTaskForm.title, F.text != "/cancel")
+async def deal_task_title_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    title = (message.text or "").strip()
+    if not 2 <= len(title) <= 200:
+        await send_screen(message, "Название задачи должно содержать от 2 до 200 символов. Попробуй ещё раз.")
+        return
+    data = await state.get_data()
+    client_id = data.get("client_id")
+    deal_id = data.get("deal_id")
+    if not isinstance(client_id, int) or not isinstance(deal_id, int):
+        await state.clear()
+        await send_screen(message, "Не удалось определить сделку или клиента. Открой карточку сделки и попробуй снова.")
+        return
+    try:
+        async with SessionFactory() as session:
+            task = await create_task(
+                session,
+                message.from_user.id,
+                title,
+                client_id=client_id,
+            )
+    except (ValueError, PermissionError) as exc:
+        await state.clear()
+        await send_screen(message, str(exc), reply_markup=deals_menu_keyboard())
+        return
+    await state.clear()
+    await _send_deal_card(
+        message,
+        message.from_user.id,
+        deal_id,
+        notice=f"✅ Задача #{task.id} создана: {task.title}",
+    )
