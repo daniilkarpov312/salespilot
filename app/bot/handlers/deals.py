@@ -1,12 +1,14 @@
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiogram.types import CallbackQuery, Message
 from app.bot.keyboards.main import (
     deal_select_keyboard, deal_stage_keyboard, pipeline_select_keyboard,
     deal_client_select_keyboard, deal_details_fields_keyboard,
-    deal_list_keyboard, deal_card_keyboard, deal_task_input_keyboard, deal_lost_reason_keyboard,
+    deal_list_keyboard, deal_card_keyboard, deal_task_input_keyboard, deal_task_due_keyboard, deal_lost_reason_keyboard,
     deals_menu_keyboard, clients_menu_keyboard,
 )
 from app.database.session import SessionFactory
@@ -43,6 +45,7 @@ class DealDetailsForm(StatesGroup):
 
 class DealTaskForm(StatesGroup):
     title = State()
+    due = State()
 
 
 @router.message(F.text == "➕ Новая сделка")
@@ -774,22 +777,62 @@ async def deal_task_title_handler(message: Message, state: FSMContext) -> None:
         await state.clear()
         await send_screen(message, "Не удалось определить сделку или клиента. Открой карточку сделки и попробуй снова.")
         return
+    await state.update_data(task_title=title)
+    await state.set_state(DealTaskForm.due)
+    await send_screen(
+        message,
+        "Когда нужно выполнить задачу? Укажи дату и время в формате ДД.ММ.ГГГГ ЧЧ:ММ или выбери «Без срока».",
+        reply_markup=deal_task_due_keyboard(),
+    )
+
+
+@router.message(DealTaskForm.due, F.text == "⬅️ К карточке сделки")
+async def back_from_deal_task_due(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        await state.clear()
+        return
+    data = await state.get_data()
+    deal_id = data.get("deal_id")
+    await state.clear()
+    if not isinstance(deal_id, int) or not await _send_deal_card(message, message.from_user.id, deal_id):
+        await send_screen(message, "Сделка не найдена или нет доступа.", reply_markup=deals_menu_keyboard())
+
+
+@router.message(DealTaskForm.due)
+async def deal_task_due_handler(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    data = await state.get_data()
+    client_id, deal_id = data.get("client_id"), data.get("deal_id")
+    title = data.get("task_title")
+    if not all(isinstance(value, int) for value in (client_id, deal_id)) or not isinstance(title, str):
+        await state.clear()
+        await send_screen(message, "Не удалось определить сделку или клиента. Открой карточку сделки и попробуй снова.")
+        return
+    raw = (message.text or "").strip()
+    due_at = None
+    if raw != "🚫 Без срока":
+        try:
+            async with SessionFactory() as session:
+                context = await get_active_membership(session, message.from_user.id)
+            if context is None:
+                raise ValueError("Рабочее пространство не найдено.")
+            zone = ZoneInfo(context[0].timezone or "UTC")
+            local_due = datetime.strptime(raw, "%d.%m.%Y %H:%M").replace(tzinfo=zone)
+            due_at = local_due.astimezone(timezone.utc)
+            if due_at <= datetime.now(timezone.utc):
+                await send_screen(message, "Срок должен быть в будущем. Укажи дату и время ещё раз или выбери «Без срока».", reply_markup=deal_task_due_keyboard())
+                return
+        except (ValueError, ZoneInfoNotFoundError):
+            await send_screen(message, "Не удалось распознать дату. Используй формат ДД.ММ.ГГГГ ЧЧ:ММ, например 28.12.2026 14:30.", reply_markup=deal_task_due_keyboard())
+            return
     try:
         async with SessionFactory() as session:
-            task = await create_task(
-                session,
-                message.from_user.id,
-                title,
-                client_id=client_id,
-            )
+            task = await create_task(session, message.from_user.id, title, due_at=due_at, client_id=client_id)
     except (ValueError, PermissionError) as exc:
         await state.clear()
         await send_screen(message, str(exc), reply_markup=deals_menu_keyboard())
         return
     await state.clear()
-    await _send_deal_card(
-        message,
-        message.from_user.id,
-        deal_id,
-        notice=f"✅ Задача #{task.id} создана и привязана к клиенту: {task.title}",
-    )
+    due_label = f" · срок {due_at.astimezone(ZoneInfo(context[0].timezone or \"UTC\")).strftime(\"%d.%m.%Y %H:%M\")}" if due_at and context else ""
+    await _send_deal_card(message, message.from_user.id, deal_id, notice=f"✅ Задача #{task.id} создана и привязана к клиенту: {task.title}{due_label}")
