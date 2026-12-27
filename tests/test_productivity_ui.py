@@ -27,6 +27,10 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
         due_at=datetime(2026, 12, 26, 20, 0),  # SQLite returns naive datetimes.
     )
     deal = SimpleNamespace(id=92, title="Сделка без следующего шага")
+    due_deal = SimpleNamespace(
+        id=93, title="Сделка с просроченным контактом",
+        next_contact_at=datetime(2026, 12, 26, 17, 0),
+    )
     client = SimpleNamespace(
         id=81,
         name="ООО Вектор",
@@ -43,6 +47,7 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
             "tasks": [task],
             "followups": [client],
             "deals_without_next_step": [deal],
+            "deals_due_followup": [due_deal],
             "can_view_deals": True,
             "can_complete_tasks": True,
             "can_view_clients": False,
@@ -63,6 +68,8 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
     assert "ООО Вектор" in send.await_args.args[1]
     assert "Сделки без следующего шага · 1" in send.await_args.args[1]
     assert "Сделка без следующего шага" in send.await_args.args[1]
+    assert "Просроченные контакты по сделкам · 1" in send.await_args.args[1]
+    assert "Сделка с просроченным контактом" in send.await_args.args[1]
     markup = send.await_args.kwargs["reply_markup"]
     callbacks = [
         button.callback_data
@@ -72,6 +79,7 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
     assert "myday:task_done:71" in callbacks
     assert "myday:client:81" in callbacks
     assert "deal:open:92" in callbacks
+    assert callbacks.count("deal:open:93") == 1
     assert "myday:refresh" in callbacks
     assert "myday:home" in callbacks
 
