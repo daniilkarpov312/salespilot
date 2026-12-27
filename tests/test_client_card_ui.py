@@ -48,6 +48,7 @@ def test_client_callback_parser_rejects_unknown_fields_and_malformed_ids(client_
     assert parse_client_callback("client:field:not-a-number:name") is None
     assert parse_client_callback("client:archive:12:extra") is None
     assert parse_client_callback("other:open:12") is None
+    assert parse_client_callback("client:task:12") == ("task", 12, None)
 
 
 def test_client_card_keyboard_hides_actions_without_permissions(client_ui):
@@ -58,6 +59,7 @@ def test_client_card_keyboard_hides_actions_without_permissions(client_ui):
         can_note=False,
         can_archive=False,
         can_followup=False,
+        can_create_task=False,
     )
     labels = [button.text for row in markup.inline_keyboard for button in row]
 
@@ -65,6 +67,7 @@ def test_client_card_keyboard_hides_actions_without_permissions(client_ui):
     assert "📝 Добавить заметку" not in labels
     assert "🗂 В архив" not in labels
     assert "📅 Запланировать контакт" not in labels
+    assert "📌 Создать задачу" not in labels
     assert "📚 История" in labels
     assert "📒 Заметки" in labels
     assert "⬅️ К списку клиентов" in labels
@@ -117,3 +120,10 @@ def test_client_card_distinguishes_person_and_company(client_ui, client_type, he
     assert heading in text
     assert f"Тип: {type_label}" in text
     assert name_label in text
+
+
+def test_client_card_shows_quick_task_action_when_allowed(client_ui):
+    client_card_keyboard, _, _ = client_ui
+    markup = client_card_keyboard(12, can_create_task=True)
+    labels = [button.text for row in markup.inline_keyboard for button in row]
+    assert "📌 Создать задачу" in labels
