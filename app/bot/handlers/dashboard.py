@@ -166,7 +166,8 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
         zone = ZoneInfo("UTC")
 
     tasks = data["tasks"]
-    followups = data["followups"]\n    deals_without_next_step = data.get("deals_without_next_step", [])
+    followups = data["followups"]
+    deals_without_next_step = data.get("deals_without_next_step", [])
     lines = [
         f"☀️ Мой день · {data['local_date'].strftime('%d.%m.%Y')}",
         f"Часовой пояс: {data['timezone']}",
@@ -248,7 +249,7 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
     ])
     await send_screen(
         message,
-        "\\n".join(lines),
+        "\n".join(lines),
         reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
     )
 
