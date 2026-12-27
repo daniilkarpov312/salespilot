@@ -8,7 +8,7 @@ from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.services.accounts import get_or_create_user
 from app.services.clients import add_client
-from app.services.deals import create_deal, update_deal_details, update_deal_stage
+from app.services.deals import create_deal, get_deal, update_deal_details, update_deal_stage
 from app.services.pipelines import (
     add_pipeline_stage, list_pipeline_stages, list_pipelines, move_pipeline_stage,
     remove_pipeline_stage, set_pipeline_stage_requirements,
@@ -119,6 +119,47 @@ async def test_stage_requirements_block_transition_until_deal_fields_are_filled(
         assert await update_deal_stage(session, telegram_user.id, deal.id, "proposal") is True
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_get_deal_returns_only_a_deal_visible_in_the_active_workspace():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    telegram_user = SimpleNamespace(id=990003, username="deal_card", first_name="Deal Card")
+
+    async with factory() as session:
+        await get_or_create_user(session, telegram_user)
+        client = await add_client(session, telegram_user.id, "Клиент карточки")
+        deal = await create_deal(session, telegram_user.id, client.id, "Карточка сделки", 125000)
+        assert await get_deal(session, telegram_user.id, deal.id) == deal
+        assert await get_deal(session, telegram_user.id, deal.id + 100000) is None
+
+    await engine.dispose()
+
+
+def test_deal_list_and_card_keyboards_offer_fast_navigation():
+    from app.bot.keyboards.main import deal_card_keyboard, deal_list_keyboard
+
+    listing = deal_list_keyboard([(17, "Поставка оборудования")])
+    assert listing.inline_keyboard[0][0].callback_data == "deal:open:17"
+    assert listing.inline_keyboard[-1][0].callback_data == "deal:menu"
+
+    card = deal_card_keyboard(17, can_edit=True, can_change_stage=True, client_id=42)
+    callbacks = [
+        button.callback_data
+        for row in card.inline_keyboard
+        for button in row
+    ]
+    assert callbacks == ["deal:stage:17", "deal:edit:17", "deal:client:17", "deal:list"]
+
+    read_only = deal_card_keyboard(17, can_edit=False, can_change_stage=False)
+    assert [
+        button.callback_data
+        for row in read_only.inline_keyboard
+        for button in row
+    ] == ["deal:list"]
 
 
 def test_stage_requirement_and_deal_detail_keyboards_are_button_driven():
