@@ -131,7 +131,10 @@ async def test_personal_workspace_client_deal_and_task_flow():
         assert await remove_pipeline_stage(session, telegram_user.id, "demo") is True
 
         due_at = datetime.now(timezone.utc) + timedelta(hours=1)
-        task = await create_task(session, telegram_user.id, "Позвонить клиенту", due_at)
+        task = await create_task(
+            session, telegram_user.id, "Позвонить клиенту", due_at, client_id=client.id
+        )
+        assert task.client_id == client.id
         task.reminded_at = datetime.now(timezone.utc)
         await session.flush()
         tasks = await list_tasks(session, telegram_user.id)
