@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.database.base import Base
 from app.database import models  # noqa: F401
-from app.database.models import Client, Membership, Task, User
+from app.database.models import Client, Deal, Membership, Task, User
 from app.services.accounts import get_or_create_user
 from app.services.clients import add_client, set_client_followup
 
@@ -16,7 +16,7 @@ os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN_FOR_SCHEDULER_TESTS")
 
 from app.scheduler import (
     create_scheduler, send_client_followup_reminders, send_daily_digests,
-    send_due_task_reminders,
+    send_due_task_reminders, send_deal_followup_reminders,
 )  # noqa: E402
 
 
@@ -159,3 +159,55 @@ def test_daily_backup_job_is_not_added_for_development_or_postgresql(monkeypatch
     )
     postgres_scheduler = create_scheduler(object())
     assert all(item.id != "salespilot_sqlite_daily_backup" for item in postgres_scheduler.get_jobs())
+
+
+@pytest.mark.asyncio
+async def test_deal_followup_reminders_are_sent_once_and_rescheduled_dates_reset(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    user_tg = SimpleNamespace(id=990021, username="deal-reminder", first_name="Deal")
+
+    async with factory() as session:
+        user, organization = await get_or_create_user(session, user_tg)
+        client = await add_client(session, user_tg.id, "Клиент для сделки", "+79990001123")
+        deal = Deal(
+            organization_id=organization.id,
+            client_id=client.id,
+            owner_user_id=user.id,
+            title="Продажа оборудования",
+            stage="negotiation",
+            next_contact_at=datetime.now(timezone.utc) - timedelta(minutes=1),
+        )
+        session.add(deal)
+        await session.commit()
+        deal_id = deal.id
+
+    monkeypatch.setattr("app.scheduler.SessionFactory", factory)
+
+    class FakeBot:
+        def __init__(self):
+            self.messages = []
+
+        async def send_message(self, chat_id, text):
+            self.messages.append((chat_id, text))
+
+    bot = FakeBot()
+    await send_deal_followup_reminders(bot)
+    await send_deal_followup_reminders(bot)
+    assert len(bot.messages) == 1
+    assert bot.messages[0][0] == user_tg.id
+    assert f"#{deal_id}" in bot.messages[0][1]
+
+    async with factory() as session:
+        deal = await session.get(Deal, deal_id)
+        assert deal.next_contact_reminded_at is not None
+        deal.next_contact_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        deal.next_contact_reminded_at = None
+        await session.commit()
+
+    await send_deal_followup_reminders(bot)
+    assert len(bot.messages) == 2
+
+    await engine.dispose()
