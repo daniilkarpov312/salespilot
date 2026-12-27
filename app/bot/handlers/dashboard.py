@@ -167,7 +167,6 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
 
     tasks = data["tasks"]
     followups = data["followups"]
-    start_utc = data["start_utc"]
     lines = [
         f"☀️ Мой день · {data['local_date'].strftime('%d.%m.%Y')}",
         f"Часовой пояс: {data['timezone']}",
