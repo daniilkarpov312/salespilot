@@ -1,0 +1,96 @@
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from app.database.base import Base
+from app.database import models  # noqa: F401
+from app.services.accounts import (
+    accept_invitation, create_invitation, create_organization, get_or_create_user,
+)
+from app.services.clients import add_client, set_client_followup
+from app.services.productivity import get_my_day_items
+from app.services.tasks import create_task
+
+
+@pytest.mark.asyncio
+async def test_my_day_uses_user_timezone_and_only_returns_owned_due_items():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    owner = SimpleNamespace(id=995001, username="day_owner", first_name="Owner")
+    manager = SimpleNamespace(id=995002, username="day_manager", first_name="Manager")
+    now = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
+
+    async with factory() as session:
+        owner_user, _ = await get_or_create_user(session, owner)
+        owner_user.timezone = "Europe/Moscow"
+        await create_organization(session, owner.id, "Мой день")
+        invitation = await create_invitation(session, owner.id, "manager")
+        await accept_invitation(session, manager, invitation.token)
+
+        overdue_task = await create_task(
+            session, manager.id, "Просроченный звонок",
+            datetime(2026, 12, 26, 20, 0, tzinfo=timezone.utc),
+        )
+        today_task = await create_task(
+            session, manager.id, "Звонок сегодня",
+            datetime(2026, 12, 27, 20, 0, tzinfo=timezone.utc),
+        )
+        tomorrow_task = await create_task(
+            session, manager.id, "Завтрашняя задача",
+            datetime(2026, 12, 27, 21, 0, tzinfo=timezone.utc),
+        )
+        await create_task(
+            session, owner.id, "Чужая задача",
+            datetime(2026, 12, 27, 18, 0, tzinfo=timezone.utc),
+        )
+
+        overdue_client = await add_client(session, manager.id, "Просроченный контакт")
+        today_client = await add_client(session, manager.id, "Контакт сегодня")
+        tomorrow_client = await add_client(session, manager.id, "Контакт завтра")
+        other_client = await add_client(session, owner.id, "Чужой контакт")
+        await set_client_followup(
+            session, manager.id, overdue_client.id,
+            datetime(2026, 12, 26, 19, 0, tzinfo=timezone.utc),
+        )
+        await set_client_followup(
+            session, manager.id, today_client.id,
+            datetime(2026, 12, 27, 20, 30, tzinfo=timezone.utc),
+        )
+        await set_client_followup(
+            session, manager.id, tomorrow_client.id,
+            datetime(2026, 12, 27, 21, 0, tzinfo=timezone.utc),
+        )
+        await set_client_followup(
+            session, owner.id, other_client.id,
+            datetime(2026, 12, 27, 18, 0, tzinfo=timezone.utc),
+        )
+
+        result = await get_my_day_items(session, manager.id, now=now)
+
+        assert result is not None
+        assert result["timezone"] == "Europe/Moscow"
+        assert result["local_date"].isoformat() == "2026-12-27"
+        assert [task.id for task in result["tasks"]] == [overdue_task.id, today_task.id]
+        assert [client.id for client in result["followups"]] == [
+            overdue_client.id, today_client.id,
+        ]
+        assert tomorrow_task.id not in {task.id for task in result["tasks"]}
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_my_day_returns_none_without_active_workspace():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as session:
+        result = await get_my_day_items(session, 995099)
+        assert result is None
+    await engine.dispose()
