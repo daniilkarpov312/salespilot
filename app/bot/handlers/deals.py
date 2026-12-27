@@ -529,7 +529,7 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
             await send_screen(
                 callback.message,
                 f"Закрываем сделку «{deal.title}» как отказ. Укажи причину — это поможет понять, почему теряются продажи.",
-                reply_markup=deal_stage_keyboard([]),
+                reply_markup=deal_task_input_keyboard(),
             )
             await callback.answer()
             return
@@ -661,6 +661,20 @@ async def _save_deal_stage(
         "Этап сделки обновлён." if changed else "Сделка не найдена или нет доступа.",
         reply_markup=deals_menu_keyboard(),
     )
+
+
+@router.message(DealStageForm.reason, F.text == "⬅️ К карточке сделки")
+async def cancel_quick_lost_reason(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        await state.clear()
+        return
+    data = await state.get_data()
+    deal_id = data.get("deal_id")
+    await state.clear()
+    if not isinstance(deal_id, int) or not await _send_deal_card(
+        message, message.from_user.id, deal_id
+    ):
+        await send_screen(message, "Сделка не найдена или нет доступа.", reply_markup=deals_menu_keyboard())
 
 
 @router.message(DealStageForm.reason, F.text != "⬅️ К выбору сделки")
