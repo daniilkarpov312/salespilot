@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -105,6 +106,12 @@ async def test_multiple_workspaces_invitation_and_switching():
         open_task = Task(organization_id=team.id, client_id=client.id, owner_user_id=owner_user.id, title="Открытая", status="open")
         completed_task = Task(organization_id=team.id, client_id=client.id, owner_user_id=owner_user.id, title="Завершённая", status="done")
         session.add_all([deal, closed_deal, open_task, completed_task])
+        reminder_sent_at = datetime.now(timezone.utc)
+        client.contact_reminded_at = reminder_sent_at
+        deal.next_contact_reminded_at = reminder_sent_at
+        closed_deal.next_contact_reminded_at = reminder_sent_at
+        open_task.reminded_at = reminder_sent_at
+        completed_task.reminded_at = reminder_sent_at
         await session.commit()
         staff_context = await get_active_membership(session, staff_tg.id)
         staff_context[1].permissions = {
@@ -135,9 +142,15 @@ async def test_multiple_workspaces_invitation_and_switching():
         await session.refresh(open_task)
         await session.refresh(completed_task)
         assert deal.owner_user_id == staff_user.id
+        assert deal.next_contact_reminded_at is None
         assert closed_deal.owner_user_id == owner_user.id
+        assert closed_deal.next_contact_reminded_at == reminder_sent_at
         assert open_task.owner_user_id == staff_user.id
+        assert open_task.reminded_at is None
         assert completed_task.owner_user_id == owner_user.id
+        assert completed_task.reminded_at == reminder_sent_at
+        await session.refresh(client)
+        assert client.contact_reminded_at is None
         assert (await session.execute(select(Activity).where(Activity.client_id == client.id, Activity.action == "client.transferred"))).scalar_one_or_none() is not None
         staff_clients = await list_clients(session, staff_tg.id)
         assert [item.id for item in staff_clients] == [client.id]
