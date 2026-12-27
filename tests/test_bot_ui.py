@@ -529,3 +529,91 @@ async def test_deal_card_renders_context_and_quick_actions(monkeypatch):
         for button in row
     ]
     assert callbacks == ["deal:stage:17", "deal:edit:17", "deal:client:17", "deal:list"]
+
+
+@pytest.mark.asyncio
+async def test_deal_card_stage_shortcut_checks_permission_and_opens_stage_picker(monkeypatch):
+    from app.bot.handlers import deals
+    from app.bot.handlers.deals import DealStageForm
+
+    deal = SimpleNamespace(id=17, title="Поставка", pipeline_id=3, owner_user_id=7001)
+    user = SimpleNamespace(id=7001)
+    membership = SimpleNamespace(role="owner", permissions={})
+    stages = [{"key": "proposal", "label": "Предложение"}]
+
+    class SessionContext:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(deals, "SessionFactory", SessionContext)
+    monkeypatch.setattr(deals, "get_deal", AsyncMock(return_value=deal))
+    monkeypatch.setattr(
+        deals, "get_active_membership",
+        AsyncMock(return_value=(user, membership, SimpleNamespace(id=1))),
+    )
+    monkeypatch.setattr(deals, "has_permission", lambda *_args: True)
+    monkeypatch.setattr(deals, "list_pipeline_stages", AsyncMock(return_value=stages))
+    send = AsyncMock()
+    monkeypatch.setattr(deals, "send_screen", send)
+    state = SimpleNamespace(
+        clear=AsyncMock(),
+        update_data=AsyncMock(),
+        set_state=AsyncMock(),
+    )
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=7001),
+        message=SimpleNamespace(),
+        data="deal:stage:17",
+        answer=AsyncMock(),
+    )
+
+    await deals.deal_card_actions(callback, state)
+
+    state.clear.assert_awaited_once()
+    state.update_data.assert_awaited_once_with(deal_id=17)
+    state.set_state.assert_awaited_once_with(DealStageForm.stage)
+    assert "Поставка" in send.await_args.args[1]
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_deal_card_edit_action_is_denied_without_deal_edit_permission(monkeypatch):
+    from app.bot.handlers import deals
+
+    deal = SimpleNamespace(id=17, title="Поставка", owner_user_id=7001)
+    user = SimpleNamespace(id=7001)
+    membership = SimpleNamespace(role="observer", permissions={})
+
+    class SessionContext:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(deals, "SessionFactory", SessionContext)
+    monkeypatch.setattr(deals, "get_deal", AsyncMock(return_value=deal))
+    monkeypatch.setattr(
+        deals, "get_active_membership",
+        AsyncMock(return_value=(user, membership, SimpleNamespace(id=1))),
+    )
+    monkeypatch.setattr(deals, "has_permission", lambda *_args: False)
+    state = SimpleNamespace(clear=AsyncMock(), update_data=AsyncMock(), set_state=AsyncMock())
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=7001),
+        message=SimpleNamespace(),
+        data="deal:edit:17",
+        answer=AsyncMock(),
+    )
+
+    await deals.deal_card_actions(callback, state)
+
+    callback.answer.assert_awaited_once_with(
+        "Нет права изменять эту сделку.", show_alert=True
+    )
+    state.clear.assert_not_awaited()
+    state.update_data.assert_not_awaited()
+    state.set_state.assert_not_awaited()
