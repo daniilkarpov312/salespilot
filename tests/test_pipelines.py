@@ -136,6 +136,19 @@ async def test_get_deal_returns_only_a_deal_visible_in_the_active_workspace():
         assert await get_deal(session, telegram_user.id, deal.id) == deal
         assert await get_deal(session, telegram_user.id, deal.id + 100000) is None
 
+        assert await update_deal_stage(session, telegram_user.id, deal.id, "won") is True
+        assert deal.stage == "won"
+        assert deal.closed_at is not None
+        assert deal.lost_reason is None
+
+        lost_deal = await create_deal(session, telegram_user.id, client.id, "Сделка с отказом", 25000)
+        assert await update_deal_stage(
+            session, telegram_user.id, lost_deal.id, "lost", "Выбрали конкурента"
+        ) is True
+        assert lost_deal.stage == "lost"
+        assert lost_deal.closed_at is not None
+        assert lost_deal.lost_reason == "Выбрали конкурента"
+
     await engine.dispose()
 
 
@@ -155,8 +168,8 @@ def test_deal_list_and_card_keyboards_offer_fast_navigation():
         for button in row
     ]
     assert callbacks == [
-        "deal:stage:17", "deal:edit:17", "deal:client:17",
-        "deal:task:17", "deal:list",
+        "deal:won:17", "deal:lost:17", "deal:stage:17",
+        "deal:edit:17", "deal:client:17", "deal:task:17", "deal:list",
     ]
 
     read_only = deal_card_keyboard(17, can_edit=False, can_change_stage=False)
@@ -165,6 +178,13 @@ def test_deal_list_and_card_keyboards_offer_fast_navigation():
         for row in read_only.inline_keyboard
         for button in row
     ] == ["deal:list"]
+
+    closed = deal_card_keyboard(17, can_edit=True, can_change_stage=True, is_closed=True)
+    closed_callbacks = [
+        button.callback_data for row in closed.inline_keyboard for button in row
+    ]
+    assert "deal:won:17" not in closed_callbacks
+    assert "deal:lost:17" not in closed_callbacks
 
 
 def test_stage_requirement_and_deal_detail_keyboards_are_button_driven():
