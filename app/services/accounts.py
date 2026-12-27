@@ -334,6 +334,8 @@ async def remove_member(
     for deal in owned_deals:
         previous_owner_id = deal.owner_user_id
         deal.owner_user_id = actor.id
+        # A reminder addressed to the removed member must be eligible for the owner.
+        deal.next_contact_reminded_at = None
         session.add(Activity(
             organization_id=organization.id,
             actor_user_id=actor.id,
@@ -352,6 +354,8 @@ async def remove_member(
     for task in owned_open_tasks:
         previous_owner_id = task.owner_user_id
         task.owner_user_id = actor.id
+        # Reassign pending reminders along with the open task.
+        task.reminded_at = None
         session.add(Activity(
             organization_id=organization.id,
             actor_user_id=actor.id,
