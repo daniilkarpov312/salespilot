@@ -77,6 +77,8 @@ async def update_deal_details(
     amount_minor: int | None = None,
     contact_person: str | None = None,
     next_step: str | None = None,
+    next_contact_at: datetime | None = None,
+    clear_next_contact_at: bool = False,
     proposal_sent_at: date | str | None = None,
 ) -> Deal | None:
     row = await get_active_membership(session, telegram_id)
@@ -108,6 +110,12 @@ async def update_deal_details(
         if len(clean) > 1000:
             raise ValueError("Следующий шаг не должен превышать 1000 символов.")
         deal.next_step = clean or None
+    if next_contact_at is not None:
+        if next_contact_at.tzinfo is None or next_contact_at.utcoffset() is None:
+            raise ValueError("Дата следующего контакта должна содержать часовой пояс.")
+        deal.next_contact_at = next_contact_at.astimezone(timezone.utc)
+    elif clear_next_contact_at:
+        deal.next_contact_at = None
     if proposal_sent_at is not None:
         if isinstance(proposal_sent_at, str):
             raw = proposal_sent_at.strip()
