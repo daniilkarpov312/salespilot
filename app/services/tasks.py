@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Activity, Task
+from app.database.models import Activity, Client, Task
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
@@ -33,6 +33,7 @@ async def create_task(
     due_at: datetime | None = None,
     recurrence_rule: str = "none",
     recurrence_until: date | None = None,
+    client_id: int | None = None,
 ) -> Task:
     row = await get_active_membership(session, telegram_id)
     if row is None:
@@ -59,9 +60,24 @@ async def create_task(
             raise ValueError("Дата окончания повторения не может быть раньше первого срока.")
     if not has_permission(membership, "tasks.create"):
         raise PermissionError("У вашей роли нет права создавать задачи.")
+    linked_client = None
+    if client_id is not None:
+        if not (has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all")):
+            raise PermissionError("У твоей роли нет права связывать задачу с клиентом.")
+        client_query = select(Client).where(
+            Client.id == client_id,
+            Client.organization_id == membership.organization_id,
+            Client.is_archived.is_(False),
+        )
+        if not has_permission(membership, "clients.view_all"):
+            client_query = client_query.where(Client.owner_user_id == user.id)
+        linked_client = (await session.execute(client_query)).scalar_one_or_none()
+        if linked_client is None:
+            raise ValueError("Клиент не найден или нет доступа.")
     task = Task(
         organization_id=membership.organization_id,
         owner_user_id=user.id,
+        client_id=linked_client.id if linked_client else None,
         title=clean_title,
         due_at=due_at,
         recurrence_rule=recurrence_rule,
@@ -73,8 +89,12 @@ async def create_task(
         organization_id=membership.organization_id,
         actor_user_id=user.id,
         task_id=task.id,
+        client_id=linked_client.id if linked_client else None,
         action="task.created",
-        details=f"Создана задача: {task.title}",
+        details=(
+            f"Создана задача по клиенту #{linked_client.id}: {task.title}"
+            if linked_client else f"Создана задача: {task.title}"
+        ),
     ))
     await session.commit()
     return task
