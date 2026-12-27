@@ -89,13 +89,59 @@ async def send_daily_digests(bot: Bot) -> None:
                     Task.due_at < next_day,
                 )
             )
+            now_utc = datetime.now(timezone.utc)
             overdue = await session.scalar(
                 select(func.count()).select_from(Task).where(
                     Task.organization_id == organization.id,
                     Task.owner_user_id == active_user.id,
                     Task.status == "open",
                     Task.due_at.is_not(None),
-                    Task.due_at < datetime.now(timezone.utc),
+                    Task.due_at < now_utc,
+                )
+            )
+            client_contacts_today = await session.scalar(
+                select(func.count()).select_from(Client).where(
+                    Client.organization_id == organization.id,
+                    Client.owner_user_id == active_user.id,
+                    Client.is_archived.is_(False),
+                    Client.next_contact_at >= day_start,
+                    Client.next_contact_at < next_day,
+                )
+            )
+            client_contacts_overdue = await session.scalar(
+                select(func.count()).select_from(Client).where(
+                    Client.organization_id == organization.id,
+                    Client.owner_user_id == active_user.id,
+                    Client.is_archived.is_(False),
+                    Client.next_contact_at.is_not(None),
+                    Client.next_contact_at < day_start,
+                )
+            )
+            deal_contacts_today = await session.scalar(
+                select(func.count()).select_from(Deal).where(
+                    Deal.organization_id == organization.id,
+                    Deal.owner_user_id == active_user.id,
+                    Deal.closed_at.is_(None),
+                    Deal.next_contact_at >= day_start,
+                    Deal.next_contact_at < next_day,
+                )
+            )
+            deal_contacts_overdue = await session.scalar(
+                select(func.count()).select_from(Deal).where(
+                    Deal.organization_id == organization.id,
+                    Deal.owner_user_id == active_user.id,
+                    Deal.closed_at.is_(None),
+                    Deal.next_contact_at.is_not(None),
+                    Deal.next_contact_at < day_start,
+                )
+            )
+            deals_without_next_step = await session.scalar(
+                select(func.count()).select_from(Deal).where(
+                    Deal.organization_id == organization.id,
+                    Deal.owner_user_id == active_user.id,
+                    Deal.closed_at.is_(None),
+                    Deal.next_contact_at.is_(None),
+                    (Deal.next_step.is_(None) | (Deal.next_step == "")),
                 )
             )
             active_deals = await session.scalar(
@@ -115,10 +161,13 @@ async def send_daily_digests(bot: Bot) -> None:
             text = (
                 f"☀️ Твой день · {organization.name}\n\n"
                 f"📅 Задач сегодня: {tasks_due or 0}\n"
-                f"⚠️ Просрочено: {overdue or 0}\n"
-                f"💼 Активных сделок: {active_deals or 0}\n"
+                f"⚠️ Просроченных задач: {overdue or 0}\n"
+                f"📞 Контакты с клиентами: сегодня {client_contacts_today or 0} · просрочено {client_contacts_overdue or 0}\n"
+                f"💼 Контакты по сделкам: сегодня {deal_contacts_today or 0} · просрочено {deal_contacts_overdue or 0}\n"
+                f"🧭 Сделок без следующего шага: {deals_without_next_step or 0}\n"
+                f"📊 Активных сделок: {active_deals or 0}\n"
                 f"👥 Твоих клиентов: {client_count or 0}\n\n"
-                "Открой раздел «Задачи» в меню SalesPilot, чтобы продолжить."
+                "Открой «Мой день» в меню SalesPilot, чтобы продолжить."
             )
             try:
                 await bot.send_message(user.telegram_id, text)
