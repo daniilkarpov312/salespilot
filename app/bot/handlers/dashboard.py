@@ -166,7 +166,7 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
         zone = ZoneInfo("UTC")
 
     tasks = data["tasks"]
-    followups = data["followups"]
+    followups = data["followups"]\n    deals_without_next_step = data.get("deals_without_next_step", [])
     lines = [
         f"☀️ Мой день · {data['local_date'].strftime('%d.%m.%Y')}",
         f"Часовой пояс: {data['timezone']}",
@@ -214,6 +214,15 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
     add_followup_section(f"☎️ Просроченные контакты · {len(overdue_followups)}", overdue_followups)
     lines.append("")
     add_followup_section(f"🤝 Контакты на сегодня · {len(today_followups)}", today_followups)
+    lines.append("")
+    lines.append(f"🧭 Сделки без следующего шага · {len(deals_without_next_step)}")
+    if not deals_without_next_step:
+        lines.append("— нет")
+    else:
+        for item in deals_without_next_step[:8]:
+            lines.append(f"• #{item.id} · {item.title}")
+        if len(deals_without_next_step) > 8:
+            lines.append(f"Ещё {len(deals_without_next_step) - 8} сделок — смотри в разделе «Сделки».")
 
     buttons = []
     if data["can_complete_tasks"]:
@@ -221,6 +230,12 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
             buttons.append([InlineKeyboardButton(
                 text=f"✅ Выполнить · {item.title[:24]}",
                 callback_data=f"myday:task_done:{item.id}",
+            )])
+    if data.get("can_view_deals", False):
+        for item in deals_without_next_step[:8]:
+            buttons.append([InlineKeyboardButton(
+                text=f"💼 Открыть сделку · #{item.id}",
+                callback_data=f"deal:open:{item.id}",
             )])
     for item in (overdue_followups + today_followups)[:8]:
         buttons.append([InlineKeyboardButton(
