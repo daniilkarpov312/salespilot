@@ -229,8 +229,8 @@ async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: in
                 "contact_person": bool((deal.contact_person or (client.contact_name if client else None) or "").strip()),
                 "next_step": bool((deal.next_step or "").strip()),
                 "proposal_sent_at": deal.proposal_sent_at is not None,
-                "client_phone": bool((client.phone if client else None) or ""),
-                "client_email": bool((client.email if client else None) or ""),
+                "client_phone": bool((client.phone if client else None) and (client.phone or "").strip()),
+                "client_email": bool((client.email if client else None) and (client.email or "").strip()),
             }
             from app.services.pipelines import STAGE_REQUIREMENT_FIELDS
             missing = [STAGE_REQUIREMENT_FIELDS[key] for key in requirements if not values.get(key, False)]
