@@ -482,6 +482,7 @@ async def test_deal_card_renders_context_and_quick_actions(monkeypatch):
         owner_user_id=7001,
         contact_person="Анна",
         next_step="Согласовать сроки",
+        next_contact_at=datetime(2026, 12, 28, 11, 30, tzinfo=timezone.utc),
         proposal_sent_at=date(2026, 12, 26),
         lost_reason=None,
         closed_at=None,
@@ -523,6 +524,7 @@ async def test_deal_card_renders_context_and_quick_actions(monkeypatch):
     assert "Предложение" in body
     assert "ООО Вектор" in body
     assert "Согласовать сроки" in body
+    assert "Следующий контакт: 28.12.2026 11:30" in body
     callbacks = [
         button.callback_data
         for row in send.await_args.kwargs["reply_markup"].inline_keyboard
