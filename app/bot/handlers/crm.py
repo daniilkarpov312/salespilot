@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.bot.keyboards.main import clients_menu_keyboard, main_menu_keyboard, more_menu_keyboard, client_filter_fields_keyboard
-from app.database.models import Client
+from app.database.models import Client, Task
 from app.database.session import SessionFactory
 from app.services.accounts import get_active_membership
 from app.services.analytics import get_dashboard_stats
@@ -17,7 +17,7 @@ from app.services.clients import (
     list_clients, set_client_archived, transfer_client, update_client_field,
 )
 from app.services.permissions import has_permission
-from app.services.tasks import create_task
+from app.services.tasks import create_task, list_client_tasks
 
 from app.bot.ui import send_screen
 
@@ -207,8 +207,11 @@ async def client_detail_handler(message: Message) -> None:
     if client is None:
         await send_screen(message, "Клиент не найден или нет доступа.")
         return
-    zone_name = await _user_timezone_name(message.from_user.id)
-    await send_screen(message, _client_card_text(client, zone_name), reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived))
+    await send_screen(
+        message,
+        await _client_card_text_for_user(message.from_user.id, client),
+        reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived),
+    )
 
 
 
@@ -227,7 +230,9 @@ async def _user_timezone_name(telegram_id: int) -> str:
     return context[0].timezone if context else "UTC"
 
 
-def _client_card_text(client: Client, timezone_name: str = "UTC") -> str:
+def _client_card_text(
+    client: Client, timezone_name: str = "UTC", tasks: list[Task] | None = None
+) -> str:
     next_contact = "не запланирован"
     if client.next_contact_at:
         try:
@@ -238,17 +243,42 @@ def _client_card_text(client: Client, timezone_name: str = "UTC") -> str:
     heading = "🏢 Карточка компании" if is_company else "👤 Карточка клиента"
     name_label = "Название" if is_company else "Имя"
     type_label = "Компания (B2B)" if is_company else "Физическое лицо (B2C)"
-    return (
-        f"{heading} #{client.id}\n"
-        f"Тип: {type_label}\n{name_label}: {client.name}\n"
-        f"Телефон: {client.phone or 'не указан'}\n"
-        f"Email: {client.email or 'не указан'}\nКомпания: {client.company_name or '—'}\n"
-        f"Контактное лицо: {client.contact_name or '—'}\nИНН: {client.tax_id or '—'}\n"
-        f"Адрес: {client.address or '—'}\nСфера: {client.industry or '—'}\n"
-        f"Источник: {client.source or '—'}\nГород: {client.city or '—'}\n"
-        f"Комментарий: {client.comment or '—'}\nСтатус: {client.status}\n"
-        f"Следующий контакт: {next_contact} ({timezone_name})"
+    task_lines = []
+    for task in tasks or []:
+        due = "без срока"
+        if task.due_at:
+            due_value = task.due_at
+            if due_value.tzinfo is None:
+                due_value = due_value.replace(tzinfo=timezone.utc)
+            try:
+                due = due_value.astimezone(ZoneInfo(timezone_name)).strftime("%d.%m %H:%M")
+            except ZoneInfoNotFoundError:
+                due = due_value.strftime("%d.%m %H:%M UTC")
+        task_lines.append(f"• #{task.id} · {task.title} · {due}")
+    tasks_section = (
+        "\\n\\n📌 Активные задачи:\\n" + "\\n".join(task_lines)
+        if task_lines else ""
     )
+    return (
+        f"{heading} #{client.id}\\n"
+        f"Тип: {type_label}\\n{name_label}: {client.name}\\n"
+        f"Телефон: {client.phone or 'не указан'}\\n"
+        f"Email: {client.email or 'не указан'}\\nКомпания: {client.company_name or '—'}\\n"
+        f"Контактное лицо: {client.contact_name or '—'}\\nИНН: {client.tax_id or '—'}\\n"
+        f"Адрес: {client.address or '—'}\\nСфера: {client.industry or '—'}\\n"
+        f"Источник: {client.source or '—'}\\nГород: {client.city or '—'}\\n"
+        f"Комментарий: {client.comment or '—'}\\nСтатус: {client.status}\\n"
+        f"Следующий контакт: {next_contact} ({timezone_name})"
+        f"{tasks_section}"
+    )
+
+
+async def _client_card_text_for_user(telegram_id: int, client: Client) -> str:
+    async with SessionFactory() as session:
+        context = await get_active_membership(session, telegram_id)
+        tasks = await list_client_tasks(session, telegram_id, client.id)
+    timezone_name = context[0].timezone if context else "UTC"
+    return _client_card_text(client, timezone_name, tasks)
 
 
 def _client_list_keyboard(clients: list[Client]) -> InlineKeyboardMarkup:
@@ -472,9 +502,8 @@ async def client_card_actions(callback: CallbackQuery, state: FSMContext) -> Non
         await callback.answer()
         return
     if action == "open":
-        zone_name = await _user_timezone_name(callback.from_user.id)
         await send_screen(callback.message, 
-            _client_card_text(client, zone_name),
+            await _client_card_text_for_user(callback.from_user.id, client),
             reply_markup=await _client_card_keyboard_for_user(callback.from_user.id, client, client.is_archived),
         )
     elif action == "edit":
@@ -582,8 +611,11 @@ async def client_edit_value_handler(message: Message, state: FSMContext) -> None
     async with SessionFactory() as session:
         client = await get_client(session, message.from_user.id, client_id)
     if client:
-        zone_name = await _user_timezone_name(message.from_user.id)
-        await send_screen(message, "✅ Данные обновлены.\n\n" + _client_card_text(client, zone_name), reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived))
+        await send_screen(
+            message,
+            "✅ Данные обновлены.\n\n" + await _client_card_text_for_user(message.from_user.id, client),
+            reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived),
+        )
 
 
 @router.message(ClientNoteForm.value, F.text != "/cancel")
@@ -978,7 +1010,11 @@ async def client_followup_value_handler(message: Message, state: FSMContext) -> 
     if client:
         zone_name = await _user_timezone_name(message.from_user.id)
         status = "Напоминание о контакте отменено." if due_at is None else f"Контакт запланирован на {raw_value} ({zone_name})."
-        await send_screen(message, status + "\n\n" + _client_card_text(client, zone_name), reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived))
+        await send_screen(
+            message,
+            status + "\n\n" + await _client_card_text_for_user(message.from_user.id, client),
+            reply_markup=await _client_card_keyboard_for_user(message.from_user.id, client, client.is_archived),
+        )
 
 
 @router.message(F.text == "⚙️ Фильтр клиентов")
