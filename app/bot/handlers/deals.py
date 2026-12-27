@@ -6,7 +6,7 @@ from aiogram.types import CallbackQuery, Message
 from app.bot.keyboards.main import (
     deal_select_keyboard, deal_stage_keyboard, pipeline_select_keyboard,
     deal_client_select_keyboard, deal_details_fields_keyboard,
-    deal_list_keyboard, deal_card_keyboard,
+    deal_list_keyboard, deal_card_keyboard, deal_task_input_keyboard,
     deals_menu_keyboard, clients_menu_keyboard,
 )
 from app.database.session import SessionFactory
@@ -470,6 +470,7 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
         await send_screen(
             callback.message,
             f"Создать задачу по сделке «{deal.title}» и клиенту «{client.name}». Напиши, что нужно сделать.",
+            reply_markup=deal_task_input_keyboard(),
         )
         await callback.answer()
         return
@@ -675,7 +676,21 @@ async def cancel_new_deal_pipeline(message: Message, state: FSMContext) -> None:
     await send_screen(message, "💼 Сделки", reply_markup=deals_menu_keyboard())
 
 
-@router.message(DealTaskForm.title, F.text != "/cancel")
+@router.message(DealTaskForm.title, F.text == "⬅️ К карточке сделки")
+async def back_from_deal_task_form(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        await state.clear()
+        return
+    data = await state.get_data()
+    deal_id = data.get("deal_id")
+    await state.clear()
+    if not isinstance(deal_id, int) or not await _send_deal_card(
+        message, message.from_user.id, deal_id
+    ):
+        await send_screen(message, "Сделка не найдена или нет доступа.", reply_markup=deals_menu_keyboard())
+
+
+@router.message(DealTaskForm.title, F.text != "/cancel", F.text != "⬅️ К карточке сделки")
 async def deal_task_title_handler(message: Message, state: FSMContext) -> None:
     if message.from_user is None:
         return
