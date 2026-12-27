@@ -16,7 +16,7 @@ from app.services.clients import (
     add_client, add_client_note, get_client, list_client_notes, list_clients,
     list_client_activity, set_client_archived, set_client_followup, update_client_field,
 )
-from app.services.deals import create_deal, list_deals, update_deal_stage
+from app.services.deals import create_deal, list_deal_history, list_deals, update_deal_stage
 from app.services.pipelines import add_pipeline_stage, create_pipeline, list_pipelines, list_pipeline_stages, remove_pipeline_stage
 from app.services.sales_targets import get_sales_target_progress, set_sales_target
 from app.services.tasks import complete_task, create_task, list_tasks, update_task
@@ -100,6 +100,9 @@ async def test_personal_workspace_client_deal_and_task_flow():
             await update_deal_stage(session, telegram_user.id, deal.id, "lost", "Причина " * 300)
         assert await update_deal_stage(session, telegram_user.id, deal.id, "lost", "Не подошла цена") is True
         assert await update_deal_stage(session, telegram_user.id, deal.id, "won") is True
+        history = await list_deal_history(session, telegram_user.id, deal.id)
+        assert any(event.action == "deal.stage_changed" for event in history)
+        assert all(event.deal_id == deal.id for event in history)
         await session.refresh(deal)
         first_won_at = deal.closed_at
         assert first_won_at is not None
