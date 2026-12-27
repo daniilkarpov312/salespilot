@@ -7,6 +7,7 @@ from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.exceptions import TelegramForbiddenError
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import func, select
@@ -199,7 +200,13 @@ async def send_deal_followup_reminders(bot: Bot) -> None:
                 await bot.send_message(
                     user.telegram_id,
                     f"📞 Пора связаться по сделке #{deal.id}: {deal.title}"
-                    f"\nОткрой раздел «Сделки» в меню SalesPilot и найди карточку #{deal.id}.",
+                    f"\nОткрой карточку сделки одним нажатием.",
+                    reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                        InlineKeyboardButton(
+                            text="💼 Открыть сделку",
+                            callback_data=f"deal:open:{deal.id}",
+                        )
+                    ]]),
                 )
             except TelegramForbiddenError:
                 deal.next_contact_reminded_at = datetime.now(timezone.utc)
