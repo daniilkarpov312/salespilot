@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.database.base import Base
 from app.database import models  # noqa: F401
 from app.services.accounts import (
-    accept_invitation, create_invitation, create_organization, get_or_create_user,
+    accept_invitation, create_invitation, create_organization, get_active_membership,
+    get_or_create_user,
 )
 from app.services.clients import add_client, set_client_followup
 from app.services.productivity import get_my_day_items
@@ -31,6 +32,9 @@ async def test_my_day_uses_user_timezone_and_only_returns_owned_due_items():
         await create_organization(session, owner.id, "Мой день")
         invitation = await create_invitation(session, owner.id, "manager")
         await accept_invitation(session, manager, invitation.token)
+        manager_context = await get_active_membership(session, manager.id)
+        manager_context[0].timezone = "Europe/Moscow"
+        await session.commit()
 
         overdue_task = await create_task(
             session, manager.id, "Просроченный звонок",
