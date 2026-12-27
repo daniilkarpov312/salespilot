@@ -131,6 +131,7 @@ class Deal(Base):
     contact_person: Mapped[str | None] = mapped_column(String(160), nullable=True)
     next_step: Mapped[str | None] = mapped_column(Text, nullable=True)
     next_contact_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    next_contact_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     proposal_sent_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
