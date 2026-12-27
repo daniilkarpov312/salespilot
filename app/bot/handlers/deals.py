@@ -9,7 +9,7 @@ from app.bot.keyboards.main import (
     deal_select_keyboard, deal_stage_keyboard, pipeline_select_keyboard,
     deal_client_select_keyboard, deal_details_fields_keyboard,
     deal_list_keyboard, deal_card_keyboard, deal_task_input_keyboard, deal_task_due_keyboard, deal_lost_reason_keyboard,
-    deals_menu_keyboard, clients_menu_keyboard,
+    deals_menu_keyboard, clients_menu_keyboard, deal_next_contact_keyboard,
 )
 from app.database.session import SessionFactory
 from app.services.deals import create_deal, get_deal, list_deals, update_deal_details, update_deal_stage, list_deal_history
@@ -218,7 +218,7 @@ async def choose_deal_for_details(message: Message, state: FSMContext) -> None:
 
 
 @router.message(DealDetailsForm.field, F.text.in_({
-    "💰 Сумма сделки", "👤 Контактное лицо", "🧭 Следующий шаг", "📅 Дата предложения"
+    "💰 Сумма сделки", "👤 Контактное лицо", "🧭 Следующий шаг", "📅 Дата предложения", "📞 Следующий контакт"
 }))
 async def choose_deal_detail_field(message: Message, state: FSMContext) -> None:
     prompts = {
@@ -226,11 +226,16 @@ async def choose_deal_detail_field(message: Message, state: FSMContext) -> None:
         "👤 Контактное лицо": ("contact_person", "Введи имя контактного лица."),
         "🧭 Следующий шаг": ("next_step", "Напиши следующий шаг, например: «Позвонить и согласовать условия»."),
         "📅 Дата предложения": ("proposal_sent_at", "Укажи дату отправки предложения в формате ДД.ММ.ГГГГ, например 26.12.2026."),
+        "📞 Следующий контакт": ("next_contact_at", "Укажи дату и время следующего контакта в формате ДД.ММ.ГГГГ ЧЧ:ММ. Можно убрать ранее назначенную дату кнопкой ниже."),
     }
     key, prompt = prompts[message.text]
     await state.update_data(details_field=key)
     await state.set_state(DealDetailsForm.value)
-    await send_screen(message, prompt)
+    await send_screen(
+        message,
+        prompt,
+        reply_markup=deal_next_contact_keyboard() if key == "next_contact_at" else None,
+    )
 
 
 @router.message(DealDetailsForm.value, F.text != "⬅️ К сделкам")
@@ -258,6 +263,33 @@ async def save_deal_detail_field(message: Message, state: FSMContext) -> None:
             await send_screen(message, "Следующий шаг должен содержать от 1 до 1000 символов.")
             return
         kwargs["next_step"] = raw
+    elif field == "next_contact_at":
+        if raw == "🚫 Убрать дату":
+            kwargs["clear_next_contact_at"] = True
+        else:
+            try:
+                async with SessionFactory() as session:
+                    context = await get_active_membership(session, message.from_user.id)
+                if context is None:
+                    raise ValueError("Рабочее пространство не найдено.")
+                zone = ZoneInfo(context[0].timezone or "UTC")
+                local_contact = datetime.strptime(raw, "%d.%m.%Y %H:%M").replace(tzinfo=zone)
+                contact_at = local_contact.astimezone(timezone.utc)
+                if contact_at <= datetime.now(timezone.utc):
+                    await send_screen(
+                        message,
+                        "Дата следующего контакта должна быть в будущем. Укажи дату и время ещё раз.",
+                        reply_markup=deal_next_contact_keyboard(),
+                    )
+                    return
+                kwargs["next_contact_at"] = contact_at
+            except (ValueError, ZoneInfoNotFoundError):
+                await send_screen(
+                    message,
+                    "Не удалось распознать дату. Используй формат ДД.ММ.ГГГГ ЧЧ:ММ, например 28.12.2026 14:30.",
+                    reply_markup=deal_next_contact_keyboard(),
+                )
+                return
     elif field == "proposal_sent_at":
         try:
             kwargs["proposal_sent_at"] = datetime.strptime(raw, "%d.%m.%Y").date()
@@ -377,6 +409,15 @@ async def _send_deal_card(
         lines.append(f"Контактное лицо: {deal.contact_person}")
     if deal.next_step:
         lines.append(f"🧭 Следующий шаг: {deal.next_step}")
+    if deal.next_contact_at:
+        try:
+            display_zone = ZoneInfo(context[0].timezone or "UTC") if context else ZoneInfo("UTC")
+        except ZoneInfoNotFoundError:
+            display_zone = ZoneInfo("UTC")
+        local_contact = deal.next_contact_at
+        if local_contact.tzinfo is None:
+            local_contact = local_contact.replace(tzinfo=timezone.utc)
+        lines.append(f"📞 Следующий контакт: {local_contact.astimezone(display_zone):%d.%m.%Y %H:%M}")
     if deal.proposal_sent_at:
         lines.append(f"📅 Предложение отправлено: {deal.proposal_sent_at:%d.%m.%Y}")
     if deal.lost_reason:
