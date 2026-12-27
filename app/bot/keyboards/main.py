@@ -320,6 +320,10 @@ def deal_card_keyboard(
             text="🔄 Изменить этап",
             callback_data=f"deal:stage:{deal_id}",
         )])
+    rows.append([InlineKeyboardButton(
+        text="🕘 История сделки",
+        callback_data=f"deal:history:{deal_id}",
+    )])
     if can_edit:
         rows.append([InlineKeyboardButton(
             text="✏️ Изменить данные",
