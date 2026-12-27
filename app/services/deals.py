@@ -132,6 +132,22 @@ async def update_deal_details(
     return deal
 
 
+async def get_deal(session: AsyncSession, telegram_id: int, deal_id: int) -> Deal | None:
+    row = await get_active_membership(session, telegram_id)
+    if row is None:
+        return None
+    user, membership, organization = row
+    if not (has_permission(membership, "deals.view_own") or has_permission(membership, "deals.view_all")):
+        return None
+    query = select(Deal).where(
+        Deal.id == deal_id,
+        Deal.organization_id == organization.id,
+    )
+    if not has_permission(membership, "deals.view_all"):
+        query = query.where(Deal.owner_user_id == user.id)
+    return (await session.execute(query)).scalar_one_or_none()
+
+
 async def list_deals(session: AsyncSession, telegram_id: int, limit: int = 20) -> list[Deal]:
     row = await get_active_membership(session, telegram_id)
     if row is None:
