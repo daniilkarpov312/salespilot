@@ -162,6 +162,19 @@ async def list_deals(session: AsyncSession, telegram_id: int, limit: int = 20) -
     return list(result.scalars().all())
 
 
+async def list_deal_history(session: AsyncSession, telegram_id: int, deal_id: int, limit: int = 30) -> list[Activity]:
+    # Enforce the same organization and owner visibility rules as the deal card.
+    deal = await get_deal(session, telegram_id, deal_id)
+    if deal is None:
+        return []
+    result = await session.execute(
+        select(Activity).where(
+            Activity.organization_id == deal.organization_id,
+            Activity.deal_id == deal.id,
+        ).order_by(Activity.created_at.desc(), Activity.id.desc()).limit(max(1, min(limit, 100)))
+    )
+    return list(result.scalars().all())
+
 async def update_deal_stage(session: AsyncSession, telegram_id: int, deal_id: int,
                             stage: str, lost_reason: str | None = None) -> bool:
     row = await get_active_membership(session, telegram_id)
