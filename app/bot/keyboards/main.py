@@ -346,6 +346,10 @@ def deal_task_input_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([["⬅️ К карточке сделки"]], "Введите задачу или вернитесь к сделке")
 
 
+def deal_lost_reason_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([["⬅️ К карточке сделки"]], "Укажите причину отказа или вернитесь к сделке")
+
+
 def deal_select_keyboard(items: list[tuple[int, str]]) -> ReplyKeyboardMarkup:
     rows = [[f"💼 {title[:28]} · #{deal_id}"] for deal_id, title in items]
     rows.append(["⬅️ К сделкам"])
