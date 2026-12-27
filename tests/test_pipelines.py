@@ -10,7 +10,7 @@ from app.services.accounts import get_or_create_user
 from app.services.clients import add_client
 from app.services.deals import create_deal, get_deal, update_deal_details, update_deal_stage
 from app.services.pipelines import (
-    add_pipeline_stage, list_pipeline_stages, list_pipelines, move_pipeline_stage,
+    add_pipeline_stage, create_pipeline, list_pipeline_stages, list_pipelines, move_pipeline_stage,
     remove_pipeline_stage, set_pipeline_stage_requirements,
 )
 
@@ -238,9 +238,7 @@ async def test_stage_requirements_are_pipeline_specific_and_reject_whitespace_co
 
         pipelines = await list_pipelines(session, telegram_user.id)
         default_pipeline = next(item for item in pipelines if item.is_default)
-        second_pipeline = await __import__(
-            "app.services.pipelines", fromlist=["create_pipeline"]
-        ).create_pipeline(session, telegram_user.id, "Отдельная воронка")
+        second_pipeline = await create_pipeline(session, telegram_user.id, "Отдельная воронка")
 
         await set_pipeline_stage_requirements(
             session, telegram_user.id, default_pipeline.id, "proposal",
