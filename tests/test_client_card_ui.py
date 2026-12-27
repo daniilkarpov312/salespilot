@@ -162,3 +162,36 @@ def test_client_card_shows_linked_open_tasks(client_ui):
     assert "📌 Активные задачи:" in text
     assert "#71 · Подготовить предложение" in text
     assert "28.12 15:00" in text
+
+
+@pytest.mark.asyncio
+async def test_client_card_task_button_matches_client_visibility_permissions(monkeypatch, client_ui):
+    from unittest.mock import AsyncMock
+    from app.bot.handlers import crm
+
+    class FakeSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+    user = SimpleNamespace(id=501)
+    membership = SimpleNamespace()
+    allowed = {"clients.edit_own", "clients.note", "clients.archive", "tasks.create"}
+    monkeypatch.setattr(crm, "SessionFactory", lambda: FakeSession())
+    monkeypatch.setattr(
+        crm, "get_active_membership",
+        AsyncMock(return_value=(user, membership, SimpleNamespace(id=1))),
+    )
+    monkeypatch.setattr(crm, "has_permission", lambda _membership, permission: permission in allowed)
+    client = SimpleNamespace(id=12, owner_user_id=user.id)
+
+    markup = await crm._client_card_keyboard_for_user(12345, client)
+    labels = [button.text for row in markup.inline_keyboard for button in row]
+    assert "📌 Создать задачу" not in labels
+
+    allowed.add("clients.view_own")
+    markup = await crm._client_card_keyboard_for_user(12345, client)
+    labels = [button.text for row in markup.inline_keyboard for button in row]
+    assert "📌 Создать задачу" in labels
