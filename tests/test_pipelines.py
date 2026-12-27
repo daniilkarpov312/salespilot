@@ -146,13 +146,18 @@ def test_deal_list_and_card_keyboards_offer_fast_navigation():
     assert listing.inline_keyboard[0][0].callback_data == "deal:open:17"
     assert listing.inline_keyboard[-1][0].callback_data == "deal:menu"
 
-    card = deal_card_keyboard(17, can_edit=True, can_change_stage=True, client_id=42)
+    card = deal_card_keyboard(
+        17, can_edit=True, can_change_stage=True, client_id=42, can_create_task=True
+    )
     callbacks = [
         button.callback_data
         for row in card.inline_keyboard
         for button in row
     ]
-    assert callbacks == ["deal:stage:17", "deal:edit:17", "deal:client:17", "deal:list"]
+    assert callbacks == [
+        "deal:stage:17", "deal:edit:17", "deal:client:17",
+        "deal:task:17", "deal:list",
+    ]
 
     read_only = deal_card_keyboard(17, can_edit=False, can_change_stage=False)
     assert [
