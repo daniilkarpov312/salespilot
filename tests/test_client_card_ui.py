@@ -127,3 +127,37 @@ def test_client_card_shows_quick_task_action_when_allowed(client_ui):
     markup = client_card_keyboard(12, can_create_task=True)
     labels = [button.text for row in markup.inline_keyboard for button in row]
     assert "📌 Создать задачу" in labels
+
+
+def test_client_card_shows_linked_open_tasks(client_ui):
+    from datetime import datetime
+
+    _, _, client_card_text = client_ui
+    client = SimpleNamespace(
+        id=42,
+        client_type="person",
+        name="Иван Петров",
+        phone=None,
+        email=None,
+        company_name=None,
+        contact_name=None,
+        tax_id=None,
+        address=None,
+        industry=None,
+        source=None,
+        city=None,
+        comment=None,
+        status="new",
+        next_contact_at=None,
+    )
+    task = SimpleNamespace(
+        id=71,
+        title="Подготовить предложение",
+        due_at=datetime(2026, 12, 28, 12, 0),
+    )
+
+    text = client_card_text(client, "Europe/Moscow", [task])
+
+    assert "📌 Активные задачи:" in text
+    assert "#71 · Подготовить предложение" in text
+    assert "28.12 15:00" in text
