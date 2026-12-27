@@ -168,6 +168,7 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
     tasks = data["tasks"]
     followups = data["followups"]
     deals_without_next_step = data.get("deals_without_next_step", [])
+    deals_due_followup = data.get("deals_due_followup", [])
     lines = [
         f"☀️ Мой день · {data['local_date'].strftime('%d.%m.%Y')}",
         f"Часовой пояс: {data['timezone']}",
@@ -212,6 +213,30 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
     lines.append("")
     add_task_section(f"📅 Задачи на сегодня · {len(today_tasks)}", today_tasks)
     lines.append("")
+    overdue_deal_followups = [
+        item for item in deals_due_followup
+        if _local_datetime(item.next_contact_at, zone).date() < local_date
+    ]
+    today_deal_followups = [
+        item for item in deals_due_followup
+        if _local_datetime(item.next_contact_at, zone).date() == local_date
+    ]
+    lines.append(f"⚠️ Просроченные контакты по сделкам · {len(overdue_deal_followups)}")
+    if not overdue_deal_followups:
+        lines.append("— нет")
+    else:
+        for item in overdue_deal_followups[:8]:
+            due = _local_datetime(item.next_contact_at, zone).strftime("%H:%M %d.%m")
+            lines.append(f"• #{item.id} · {item.title} · {due}")
+    lines.append("")
+    lines.append(f"📞 Контакты по сделкам на сегодня · {len(today_deal_followups)}")
+    if not today_deal_followups:
+        lines.append("— нет")
+    else:
+        for item in today_deal_followups[:8]:
+            due = _local_datetime(item.next_contact_at, zone).strftime("%H:%M %d.%m")
+            lines.append(f"• #{item.id} · {item.title} · {due}")
+    lines.append("")
     add_followup_section(f"☎️ Просроченные контакты · {len(overdue_followups)}", overdue_followups)
     lines.append("")
     add_followup_section(f"🤝 Контакты на сегодня · {len(today_followups)}", today_followups)
@@ -233,6 +258,11 @@ async def _render_my_day(message: Message, telegram_id: int) -> None:
                 callback_data=f"myday:task_done:{item.id}",
             )])
     if data.get("can_view_deals", False):
+        for item in (overdue_deal_followups + today_deal_followups)[:8]:
+            buttons.append([InlineKeyboardButton(
+                text=f"📞 Сделка · #{item.id}",
+                callback_data=f"deal:open:{item.id}",
+            )])
         for item in deals_without_next_step[:8]:
             buttons.append([InlineKeyboardButton(
                 text=f"💼 Открыть сделку · #{item.id}",
