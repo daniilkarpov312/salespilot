@@ -620,3 +620,89 @@ async def test_deal_card_edit_action_is_denied_without_deal_edit_permission(monk
     state.clear.assert_not_awaited()
     state.update_data.assert_not_awaited()
     state.set_state.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_deal_card_task_shortcut_starts_client_linked_task_form(monkeypatch):
+    from app.bot.handlers import deals
+    from app.bot.handlers.deals import DealTaskForm
+
+    deal = SimpleNamespace(id=17, title="Поставка")
+    client = SimpleNamespace(id=42, name="ООО Вектор", owner_user_id=7001)
+    user = SimpleNamespace(id=7001)
+    membership = SimpleNamespace(role="manager", permissions={})
+
+    class SessionContext:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(deals, "SessionFactory", SessionContext)
+    monkeypatch.setattr(deals, "get_deal", AsyncMock(return_value=deal))
+    monkeypatch.setattr(deals, "get_client", AsyncMock(return_value=client))
+    monkeypatch.setattr(
+        deals, "get_active_membership",
+        AsyncMock(return_value=(user, membership, SimpleNamespace(id=1))),
+    )
+    monkeypatch.setattr(deals, "has_permission", lambda *_args: True)
+    send = AsyncMock()
+    monkeypatch.setattr(deals, "send_screen", send)
+    state = SimpleNamespace(
+        clear=AsyncMock(),
+        update_data=AsyncMock(),
+        set_state=AsyncMock(),
+    )
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=7001),
+        message=SimpleNamespace(),
+        data="deal:task:17",
+        answer=AsyncMock(),
+    )
+
+    await deals.deal_card_actions(callback, state)
+
+    state.update_data.assert_awaited_once_with(client_id=42, deal_id=17)
+    state.set_state.assert_awaited_once_with(DealTaskForm.title)
+    assert "Поставка" in send.await_args.args[1]
+    assert "ООО Вектор" in send.await_args.args[1]
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_deal_task_form_creates_task_linked_to_client(monkeypatch):
+    from app.bot.handlers import deals
+
+    task = SimpleNamespace(id=91, title="Согласовать поставку")
+
+    class SessionContext:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(deals, "SessionFactory", SessionContext)
+    create = AsyncMock(return_value=task)
+    monkeypatch.setattr(deals, "create_task", create)
+    render_card = AsyncMock(return_value=True)
+    monkeypatch.setattr(deals, "_send_deal_card", render_card)
+    state = SimpleNamespace(
+        get_data=AsyncMock(return_value={"client_id": 42, "deal_id": 17}),
+        clear=AsyncMock(),
+    )
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(id=7001),
+        text="Согласовать поставку",
+    )
+
+    await deals.deal_task_title_handler(message, state)
+
+    create.assert_awaited_once()
+    assert create.await_args.args[:3] == (create.await_args.args[0], 7001, "Согласовать поставку")
+    assert create.await_args.kwargs == {"client_id": 42}
+    render_card.assert_awaited_once()
+    assert render_card.await_args.args[1:3] == (7001, 17)
+    assert "Задача #91 создана" in render_card.await_args.kwargs["notice"]
+    state.clear.assert_awaited_once()
