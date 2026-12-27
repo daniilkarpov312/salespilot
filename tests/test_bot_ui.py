@@ -724,3 +724,11 @@ async def test_deal_task_form_back_returns_to_the_same_deal_card(monkeypatch):
 
     state.clear.assert_awaited_once()
     render_card.assert_awaited_once_with(message, 7001, 17)
+
+
+def test_deal_task_back_button_preserves_form_for_its_handler():
+    from app.bot.ui import STATEFUL_NAVIGATION_BUTTONS
+
+    label = "⬅️ К карточке сделки"
+    assert label in NAVIGATION_BUTTONS
+    assert label in STATEFUL_NAVIGATION_BUTTONS
