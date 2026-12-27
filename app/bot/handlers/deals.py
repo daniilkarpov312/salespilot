@@ -471,6 +471,8 @@ async def deal_card_actions(callback: CallbackQuery, state: FSMContext) -> None:
         await callback.answer("Некорректное действие.", show_alert=True)
         return
     action = parts[1]
+    if action in {"history", "client"}:
+        await state.clear()
     if action in {"list", "menu"}:
         await state.clear()
         if action == "list":
