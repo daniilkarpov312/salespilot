@@ -88,10 +88,11 @@ def test_client_card_keyboard_exposes_compact_actions():
     keyboard = _client_card_keyboard(42)
     labels = [button.text for row in keyboard.inline_keyboard for button in row]
     callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
-    assert labels == ["✏️ Редактировать", "📝 Добавить заметку", "📚 История", "📒 Заметки", "🗂 В архив", "📅 Запланировать контакт", "⬅️ К списку клиентов"]
+    assert labels == ["✏️ Редактировать", "📝 Добавить заметку", "📚 История", "📒 Заметки", "🗂 В архив", "📅 Запланировать контакт", "📌 Создать задачу", "⬅️ К списку клиентов"]
     assert callbacks == [
         "client:edit:42", "client:note:42", "client:history:42",
-        "client:notes:42", "client:archive:42", "client:followup:42", "client:back:0",
+        "client:notes:42", "client:archive:42", "client:followup:42",
+        "client:task:42", "client:back:0",
     ]
 
     archived = _client_card_keyboard(42, archived=True)
@@ -107,7 +108,8 @@ def test_client_card_keyboard_hides_actions_without_permissions():
     from app.bot.handlers.crm import _client_card_keyboard
 
     keyboard = _client_card_keyboard(
-        42, can_edit=False, can_note=False, can_archive=False, can_followup=False
+        42, can_edit=False, can_note=False, can_archive=False,
+        can_followup=False, can_create_task=False
     )
     callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
     assert callbacks == ["client:history:42", "client:notes:42", "client:back:0"]
@@ -179,7 +181,7 @@ def test_all_reply_keyboard_labels_are_defined_in_section_menus():
         "📋 Список клиентов", "➕ Добавить клиента", "🔎 Поиск клиента",
         "🏢 Добавить компанию", "🗂 Архив клиентов", "📝 Заметки",
         "📋 Список сделок", "➕ Новая сделка", "🧭 Воронка продаж",
-        "📋 Мои задачи", "➕ Новая задача", "⏰ Напоминания",
+        "📋 Мои задачи", "➕ Новая задача", "⏰ Напоминания", "☀️ Мой день",
         "🧠 Техники продаж", "🛡 Возражения", "💬 Шаблоны сообщений",
         "🔎 Найти по описанию", "😟 Жалобы и симптомы", "🦷 Услуги и лечение",
         "💬 Объяснения пациентам", "📚 Термины", "🧑‍💼 Помощь менеджеру",
