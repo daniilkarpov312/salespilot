@@ -1,0 +1,72 @@
+from datetime import date, datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.bot.keyboards.main import main_menu_keyboard
+from app.bot.ui import NAVIGATION_BUTTONS
+
+
+class _SessionContext:
+    async def __aenter__(self):
+        return object()
+
+    async def __aexit__(self, *_args):
+        return False
+
+
+@pytest.mark.asyncio
+async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatch):
+    from app.bot.handlers import dashboard
+
+    task = SimpleNamespace(
+        id=71,
+        title="Позвонить по предложению",
+        due_at=datetime(2026, 12, 26, 20, 0),  # SQLite returns naive datetimes.
+    )
+    client = SimpleNamespace(
+        id=81,
+        name="ООО Вектор",
+        next_contact_at=datetime(2026, 12, 27, 18, 0),
+    )
+    monkeypatch.setattr(dashboard, "SessionFactory", lambda: _SessionContext())
+    monkeypatch.setattr(
+        dashboard,
+        "get_my_day_items",
+        AsyncMock(return_value={
+            "timezone": "Europe/Moscow",
+            "local_date": date(2026, 12, 27),
+            "start_utc": datetime(2026, 12, 26, 21, 0, tzinfo=timezone.utc),
+            "tasks": [task],
+            "followups": [client],
+            "can_complete_tasks": True,
+        }),
+    )
+    send = AsyncMock()
+    monkeypatch.setattr(dashboard, "send_screen", send)
+    message = SimpleNamespace()
+
+    await dashboard._render_my_day(message, 12345)
+
+    send.assert_awaited_once()
+    assert "Просроченные задачи · 1" in send.await_args.args[1]
+    assert "Позвонить по предложению" in send.await_args.args[1]
+    assert "Контакты на сегодня · 1" in send.await_args.args[1]
+    assert "ООО Вектор" in send.await_args.args[1]
+    markup = send.await_args.kwargs["reply_markup"]
+    callbacks = [
+        button.callback_data
+        for row in markup.inline_keyboard
+        for button in row
+    ]
+    assert "myday:task_done:71" in callbacks
+    assert "myday:client:81" in callbacks
+    assert "myday:refresh" in callbacks
+    assert "myday:home" in callbacks
+
+
+def test_main_menu_has_one_tap_my_day_navigation():
+    labels = [button.text for row in main_menu_keyboard().keyboard for button in row]
+    assert "☀️ Мой день" in labels
+    assert "☀️ Мой день" in NAVIGATION_BUTTONS
