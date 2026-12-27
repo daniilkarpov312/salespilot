@@ -116,6 +116,7 @@ async def update_deal_details(
         if next_contact_at.tzinfo is None or next_contact_at.utcoffset() is None:
             raise ValueError("Дата следующего контакта должна содержать часовой пояс.")
         deal.next_contact_at = next_contact_at.astimezone(timezone.utc)
+        deal.next_contact_reminded_at = None
         activity_action = "deal.followup_scheduled"
         activity_details = (
             f"Следующий контакт назначен: "
@@ -123,6 +124,7 @@ async def update_deal_details(
         )
     elif clear_next_contact_at:
         deal.next_contact_at = None
+        deal.next_contact_reminded_at = None
         activity_action = "deal.followup_cleared"
         activity_details = "Дата следующего контакта удалена."
     if proposal_sent_at is not None:
