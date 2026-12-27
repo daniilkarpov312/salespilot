@@ -10,7 +10,7 @@ from app.services.accounts import (
     accept_invitation, create_invitation, create_organization, get_active_membership,
     get_or_create_user,
 )
-from app.services.clients import add_client, set_client_followup
+from app.services.clients import add_client, set_client_followup\nfrom app.services.deals import create_deal
 from app.services.productivity import get_my_day_items
 from app.services.tasks import list_client_tasks
 from app.services.tasks import create_task
@@ -74,6 +74,15 @@ async def test_my_day_uses_user_timezone_and_only_returns_owned_due_items():
             session, owner.id, other_client.id,
             datetime(2026, 12, 27, 18, 0, tzinfo=timezone.utc),
         )
+        deal_with_no_next_step = await create_deal(
+            session, manager.id, today_client.id, "Сделка без следующего шага", 150000,
+        )
+        deal_with_next_step = await create_deal(
+            session, manager.id, today_client.id, "Сделка с планом", 200000,
+        )
+        deal_with_next_step.next_step = "Отправить предложение"
+        await session.commit()
+
         linked_task = await create_task(
             session, manager.id, "Подготовить предложение", client_id=today_client.id
         )
@@ -98,7 +107,7 @@ async def test_my_day_uses_user_timezone_and_only_returns_owned_due_items():
         assert [client.id for client in result["followups"]] == [
             overdue_client.id, today_client.id,
         ]
-        assert tomorrow_task.id not in {task.id for task in result["tasks"]}
+        assert tomorrow_task.id not in {task.id for task in result["tasks"]}\n        assert [deal.id for deal in result["deals_without_next_step"]] == [deal_with_no_next_step.id]\n        assert deal_with_next_step.id not in {deal.id for deal in result["deals_without_next_step"]}
 
     await engine.dispose()
 
