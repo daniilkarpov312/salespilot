@@ -115,7 +115,7 @@ async def test_scheduled_messages_do_not_recommend_unsupported_slash_commands(mo
 
     assert len(bot.messages) == 2
     assert all("/tasks" not in text and "/client" not in text for _, text in bot.messages)
-    assert any("раздел «Задачи»" in text for _, text in bot.messages)
+    assert any("Задач сегодня:" in text and "Контакты по сделкам:" in text for _, text in bot.messages)
     assert any("раздел «Клиенты»" in text for _, text in bot.messages)
 
     await engine.dispose()
