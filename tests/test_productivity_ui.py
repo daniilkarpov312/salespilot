@@ -23,6 +23,7 @@ async def test_my_day_screen_shows_due_items_and_inline_quick_actions(monkeypatc
     task = SimpleNamespace(
         id=71,
         title="Позвонить по предложению",
+        client_id=None,
         due_at=datetime(2026, 12, 26, 20, 0),  # SQLite returns naive datetimes.
     )
     client = SimpleNamespace(
