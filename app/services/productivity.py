@@ -82,7 +82,12 @@ async def get_my_day_items(
         "start_utc": start_utc,
         "end_utc": end_utc,
         "tasks": tasks,
-        "followups": followups,\n        "deals_without_next_step": deals_without_next_step,\n        "can_view_deals": (\n            has_permission(membership, "deals.view_own")\n            or has_permission(membership, "deals.view_all")\n        ),
+        "followups": followups,
+        "deals_without_next_step": deals_without_next_step,
+        "can_view_deals": (
+            has_permission(membership, "deals.view_own")
+            or has_permission(membership, "deals.view_all")
+        ),
         "can_complete_tasks": (
             has_permission(membership, "tasks.complete_own")
             or has_permission(membership, "tasks.complete_all")
