@@ -706,3 +706,21 @@ async def test_deal_task_form_creates_task_linked_to_client(monkeypatch):
     assert render_card.await_args.args[1:3] == (7001, 17)
     assert "Задача #91 создана" in render_card.await_args.kwargs["notice"]
     state.clear.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_deal_task_form_back_returns_to_the_same_deal_card(monkeypatch):
+    from app.bot.handlers import deals
+
+    render_card = AsyncMock(return_value=True)
+    monkeypatch.setattr(deals, "_send_deal_card", render_card)
+    state = SimpleNamespace(
+        get_data=AsyncMock(return_value={"deal_id": 17, "client_id": 42}),
+        clear=AsyncMock(),
+    )
+    message = SimpleNamespace(from_user=SimpleNamespace(id=7001))
+
+    await deals.back_from_deal_task_form(message, state)
+
+    state.clear.assert_awaited_once()
+    render_card.assert_awaited_once_with(message, 7001, 17)
