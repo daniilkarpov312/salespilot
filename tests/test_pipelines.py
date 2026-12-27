@@ -218,3 +218,52 @@ def test_quick_lost_reason_keyboard_has_contextual_placeholder():
     markup = deal_lost_reason_keyboard()
     assert markup.keyboard[0][0].text == "⬅️ К карточке сделки"
     assert markup.input_field_placeholder == "Укажите причину отказа или вернитесь к сделке"
+
+
+
+@pytest.mark.asyncio
+async def test_stage_requirements_are_pipeline_specific_and_reject_whitespace_contacts():
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    telegram_user = SimpleNamespace(id=990004, username="pipeline_requirements", first_name="Requirements")
+
+    async with factory() as session:
+        await get_or_create_user(session, telegram_user)
+        client = await add_client(session, telegram_user.id, "Клиент с контактами")
+        client.phone = "   "
+        client.email = "  "
+        await session.flush()
+
+        pipelines = await list_pipelines(session, telegram_user.id)
+        default_pipeline = next(item for item in pipelines if item.is_default)
+        second_pipeline = await __import__(
+            "app.services.pipelines", fromlist=["create_pipeline"]
+        ).create_pipeline(session, telegram_user.id, "Отдельная воронка")
+
+        await set_pipeline_stage_requirements(
+            session, telegram_user.id, default_pipeline.id, "proposal",
+            ["client_phone", "client_email"],
+        )
+
+        default_deal = await create_deal(
+            session, telegram_user.id, client.id, "Сделка основной воронки", 10000,
+            pipeline_id=default_pipeline.id,
+        )
+        with pytest.raises(ValueError, match="Телефон клиента.*Email клиента"):
+            await update_deal_stage(session, telegram_user.id, default_deal.id, "proposal")
+
+        # The second pipeline has no rules for the same stage.
+        second_deal = await create_deal(
+            session, telegram_user.id, client.id, "Сделка второй воронки", 10000,
+            pipeline_id=second_pipeline.id,
+        )
+        assert await update_deal_stage(session, telegram_user.id, second_deal.id, "proposal") is True
+
+        client.phone = "+79990001122"
+        client.email = "client@example.com"
+        await session.flush()
+        assert await update_deal_stage(session, telegram_user.id, default_deal.id, "proposal") is True
+
+    await engine.dispose()
