@@ -270,6 +270,7 @@ def deal_details_fields_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([
         ["💰 Сумма сделки", "👤 Контактное лицо"],
         ["🧭 Следующий шаг", "📅 Дата предложения"],
+        ["📞 Следующий контакт"],
         ["✅ Готово", "⬅️ К сделкам"],
     ], "Какие данные изменить")
 
@@ -344,6 +345,10 @@ def deal_card_keyboard(
         callback_data="deal:list",
     )])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def deal_next_contact_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([["🚫 Убрать дату"], ["⬅️ К сделкам"]], "Дата и время следующего контакта")
 
 
 def deal_task_input_keyboard() -> ReplyKeyboardMarkup:
