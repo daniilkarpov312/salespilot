@@ -834,5 +834,8 @@ async def deal_task_due_handler(message: Message, state: FSMContext) -> None:
         await send_screen(message, str(exc), reply_markup=deals_menu_keyboard())
         return
     await state.clear()
-    due_label = f" · срок {due_at.astimezone(ZoneInfo(context[0].timezone or \"UTC\")).strftime(\"%d.%m.%Y %H:%M\")}" if due_at and context else ""
+    due_label = ""
+    if due_at and context:
+        local_due_label = due_at.astimezone(ZoneInfo(context[0].timezone or "UTC"))
+        due_label = f" · срок {local_due_label:%d.%m.%Y %H:%M}"
     await _send_deal_card(message, message.from_user.id, deal_id, notice=f"✅ Задача #{task.id} создана и привязана к клиенту: {task.title}{due_label}")
