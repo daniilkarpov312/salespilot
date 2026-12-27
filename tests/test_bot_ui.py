@@ -416,3 +416,51 @@ async def test_send_screen_removes_every_image_from_previous_gallery():
     _screen_images[2002] = [601, 602]
     await send_screen(message, "Новый экран")
     assert [call.kwargs["message_id"] for call in bot.delete_message.await_args_list] == [603, 601, 602]
+
+
+@pytest.mark.asyncio
+async def test_client_card_task_shortcut_starts_linked_task_form(monkeypatch):
+    from app.bot.handlers import crm
+    from app.bot.handlers.crm import ClientTaskForm
+
+    client = SimpleNamespace(id=12, name="ООО Вектор", owner_user_id=7001, is_archived=False)
+    user = SimpleNamespace(id=7001)
+    membership = SimpleNamespace(role="owner", permissions={})
+    callback_message = SimpleNamespace()
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=7001),
+        data="client:task:12",
+        message=callback_message,
+        answer=AsyncMock(),
+    )
+    state = SimpleNamespace(
+        clear=AsyncMock(),
+        update_data=AsyncMock(),
+        set_state=AsyncMock(),
+    )
+
+    class SessionContext:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(crm, "SessionFactory", SessionContext)
+    monkeypatch.setattr(crm, "get_client", AsyncMock(return_value=client))
+    monkeypatch.setattr(
+        crm, "get_active_membership",
+        AsyncMock(return_value=(user, membership, SimpleNamespace(id=1))),
+    )
+    send = AsyncMock()
+    monkeypatch.setattr(crm, "send_screen", send)
+
+    await crm.client_card_actions(callback, state)
+
+    state.clear.assert_awaited_once()
+    state.update_data.assert_awaited_once_with(client_id=12)
+    state.set_state.assert_awaited_once_with(ClientTaskForm.title)
+    callback.answer.assert_awaited_once()
+    send.assert_awaited_once()
+    assert "ООО Вектор" in send.await_args.args[1]
+    assert "задачу" in send.await_args.args[1].lower()
