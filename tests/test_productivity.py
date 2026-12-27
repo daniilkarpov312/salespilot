@@ -10,7 +10,8 @@ from app.services.accounts import (
     accept_invitation, create_invitation, create_organization, get_active_membership,
     get_or_create_user,
 )
-from app.services.clients import add_client, set_client_followup\nfrom app.services.deals import create_deal
+from app.services.clients import add_client, set_client_followup
+from app.services.deals import create_deal
 from app.services.productivity import get_my_day_items
 from app.services.tasks import list_client_tasks
 from app.services.tasks import create_task
@@ -107,7 +108,9 @@ async def test_my_day_uses_user_timezone_and_only_returns_owned_due_items():
         assert [client.id for client in result["followups"]] == [
             overdue_client.id, today_client.id,
         ]
-        assert tomorrow_task.id not in {task.id for task in result["tasks"]}\n        assert [deal.id for deal in result["deals_without_next_step"]] == [deal_with_no_next_step.id]\n        assert deal_with_next_step.id not in {deal.id for deal in result["deals_without_next_step"]}
+        assert tomorrow_task.id not in {task.id for task in result["tasks"]}
+        assert [deal.id for deal in result["deals_without_next_step"]] == [deal_with_no_next_step.id]
+        assert deal_with_next_step.id not in {deal.id for deal in result["deals_without_next_step"]}
 
     await engine.dispose()
 
