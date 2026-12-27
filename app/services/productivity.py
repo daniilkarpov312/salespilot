@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import Client, Task
+from app.database.models import Client, Deal, Task
 from app.services.accounts import get_active_membership
 from app.services.permissions import has_permission
 
@@ -52,6 +52,17 @@ async def get_my_day_items(
         )
         tasks = list(result.scalars().all())
 
+    deals_without_next_step: list[Deal] = []
+    if has_permission(membership, "deals.view_own") or has_permission(membership, "deals.view_all"):
+        deal_query = select(Deal).where(
+            Deal.organization_id == organization.id,
+            Deal.owner_user_id == user.id,
+            Deal.closed_at.is_(None),
+            (Deal.next_step.is_(None) | (Deal.next_step == "")),
+        ).order_by(Deal.created_at, Deal.id).limit(max(1, min(limit, 25)))
+        result = await session.execute(deal_query)
+        deals_without_next_step = list(result.scalars().all())
+
     followups: list[Client] = []
     if has_permission(membership, "clients.view_own") or has_permission(membership, "clients.view_all"):
         result = await session.execute(
@@ -71,7 +82,7 @@ async def get_my_day_items(
         "start_utc": start_utc,
         "end_utc": end_utc,
         "tasks": tasks,
-        "followups": followups,
+        "followups": followups,\n        "deals_without_next_step": deals_without_next_step,\n        "can_view_deals": (\n            has_permission(membership, "deals.view_own")\n            or has_permission(membership, "deals.view_all")\n        ),
         "can_complete_tasks": (
             has_permission(membership, "tasks.complete_own")
             or has_permission(membership, "tasks.complete_all")
